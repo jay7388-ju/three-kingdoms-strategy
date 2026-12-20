@@ -1,0 +1,19 @@
+.game { display: flex; flex-direction: column; height: 100vh; }
+.topbar { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: #2b2520; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
+.topbar .date { font-size: 20px; font-weight: 700; }
+.topbar .player { font-weight: 700; background: #f1e6cf; padding: 2px 10px; border-radius: 4px; }
+.topbar .end-turn { margin-left: auto; padding: 6px 18px; background: #a8322d; color: #fff; border: none; border-radius: 4px; font-size: 15px; cursor: pointer; font-family: inherit; }
+.body { display: flex; flex: 1; min-height: 0; }
+.map-host { flex: none; padding: 12px; }
+.map-host canvas { display: block; border: 2px solid #2b2520; max-width: 100%; height: auto; }
+.panel { flex: 1; min-width: 260px; padding: 16px 20px; overflow-y: auto; background: #e8dcc0; color: #2b2520; font-family: "Noto Serif KR", serif; }
+.panel h2 { margin: 0 0 4px; font-size: 26px; }
+.panel h3 { margin: 18px 0 6px; border-bottom: 1px solid #2b252055; }
+.panel table { border-collapse: collapse; width: 100%; }
+.panel th { text-align: left; font-weight: 600; padding: 3px 0; width: 90px; }
+.owner { font-weight: 700; margin: 0 0 10px; }
+.officers, .log { list-style: none; padding: 0; margin: 0; }
+.officers li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 14px; }
+.officers em { color: #a8322d; font-style: normal; }
+.log li { font-size: 13px; padding: 2px 0; opacity: .8; }
+.hint { opacity: .7; }

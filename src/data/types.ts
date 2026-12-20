@@ -1,0 +1,63 @@
+// 게임 데이터 형식. JSON 데이터 파일은 이 타입을 따른다.
+
+export type ForceId = string;
+export type CityId = string;
+export type OfficerId = string;
+
+/** 장수 능력치 (1~100) */
+export interface Stats {
+  leadership: number; // 통솔
+  war: number; // 무력
+  intelligence: number; // 지력
+  politics: number; // 정치
+  charisma: number; // 매력
+}
+
+export interface Officer {
+  id: OfficerId;
+  name: string; // 이름 (예: 조조)
+  courtesy?: string; // 자 (예: 맹덕)
+  birthYear: number;
+  stats: Stats;
+  forceId: ForceId | null; // null = 재야
+  cityId: CityId; // 현재 위치
+  loyalty: number; // 충성도 0~100 (군주는 100)
+  // 6단계 RPG 성장용 (지금은 기본값)
+  level: number;
+  exp: number;
+  skills: string[];
+}
+
+export interface City {
+  id: CityId;
+  name: string;
+  x: number; // 지도 좌표 (0~1000)
+  y: number; // 지도 좌표 (0~700)
+  forceId: ForceId | null; // null = 공백지
+  gold: number; // 금
+  food: number; // 병량
+  troops: number; // 병력
+  population: number; // 인구
+  agriculture: number; // 농업 (식량 수입)
+  commerce: number; // 상업 (금 수입)
+  defense: number; // 성벽 방어도
+  neighbors: CityId[]; // 길로 이어진 도시
+}
+
+export interface Force {
+  id: ForceId;
+  name: string; // 세력 이름 (예: 조조군)
+  rulerId: OfficerId;
+  color: string; // 지도 색 (#rrggbb)
+  isPlayer: boolean;
+}
+
+export interface Scenario {
+  id: string;
+  title: string;
+  startYear: number;
+  startMonth: number;
+  forces: Force[];
+  cities: City[];
+  officers: Officer[];
+}
