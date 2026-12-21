@@ -16,6 +16,7 @@ export interface UnitPlan {
   war: number;
   intelligence: number;
   training: number;
+  skills?: string[];
 }
 
 /** 기본 지형 (도시 정보가 없을 때) */
@@ -137,6 +138,9 @@ export function createBattle(opts: {
       intelligence: p.intelligence,
       training: p.training,
       confused: 0,
+      skills: p.skills ?? [],
+      exp: 0,
+      growth: {},
     };
   };
   return {
@@ -216,6 +220,7 @@ export function power(u: BattleUnit): number {
 
 function defenseMul(b: BattleState, u: BattleUnit): number {
   let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def;
+  if (u.skills?.includes('ironwall')) m *= 0.9;
   const t = tileAt(b, u.x, u.y);
   if (u.side === 'defend' && (t === 'castle' || t === 'keep')) m *= 1 - Math.min(0.35, b.cityDefense / 2500);
   return m;
@@ -230,7 +235,8 @@ function typeMul(a: UnitType, d: UnitType) {
 /** 예상 피해 (화면 표시용, 난수 없음) */
 export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): number {
   const ranged = dist(a, d) > 1;
-  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * typeMul(a.type, d.type) * defenseMul(b, d) * (ranged ? BATTLE.rangedRate : 1));
+  const skill = (a.type === 'cavalry' && a.skills?.includes('charge')) || (a.type === 'archer' && a.skills?.includes('archery')) ? 1.15 : 1;
+  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * typeMul(a.type, d.type) * defenseMul(b, d) * (ranged ? BATTLE.rangedRate : 1) * skill);
 }
 
 function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -284,11 +290,21 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
     msg += `, 반격 ${back.toLocaleString()}`;
   }
   if (!a.routed) a.morale = Math.min(100, a.morale + BATTLE.moraleWinGain);
+  earn(a, 4 + dmg / 300 + (d.routed ? 10 : 0), { war: 1, leadership: 1 });
+  earn(d, 2, { leadership: 1 });
   b.log.unshift(msg);
   a.moved = true;
   a.done = true;
   checkEnd(b);
   return b;
+}
+
+/** 전투 중 쌓은 경험치 (끝나면 장수에게 넘긴다) */
+export function earn(u: BattleUnit, exp: number, growth: BattleUnit['growth']) {
+  if (!u.officerId) return;
+  u.exp = (u.exp ?? 0) + exp;
+  u.growth = { ...(u.growth ?? {}) };
+  for (const k of Object.keys(growth) as (keyof BattleUnit['growth'])[]) u.growth[k] = (u.growth[k] ?? 0) + (growth[k] ?? 0);
 }
 
 export function waitUnit(b0: BattleState, unitId: string): BattleState {

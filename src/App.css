@@ -142,3 +142,20 @@
 .title-box .scenarios button { display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; }
 .title-box .scenarios button.on { border: 2px solid #a8322d; background: #fff3e6; }
 .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #a8322d; text-decoration: none; }
+.officers .oname { cursor: pointer; text-decoration: underline dotted #2b252066; text-underline-offset: 3px; }
+.officers .lv { font-size: 11px; padding: 0 4px; border: 1px solid #2b252055; border-radius: 3px; opacity: .8; }
+.duel-box.officer-box { max-width: 460px; width: 460px; text-align: left; }
+.officer-head { display: flex; gap: 14px; align-items: center; }
+.officer-head h2 { margin: 0; text-align: left; font-size: 26px; }
+.officer-head h2 small { font-size: 14px; opacity: .7; }
+.officer-seal { flex: none; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28px; font-weight: 700; border-radius: 50%; border: 2px solid #2b2520; }
+.level-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; }
+.bar.exp { width: 180px; }
+.bar.exp i { background: #6c9a5a; }
+.stat-table { width: 100%; border-collapse: collapse; }
+.stat-table th { text-align: left; width: 50px; font-weight: 600; padding: 2px 0; }
+.stat-table td.small { width: 80px; color: #1e6b3a; }
+.skills { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.skills li { padding: 2px 0; }
+.skills-line { color: #5a3a8a; }
+.officer-head h2 { letter-spacing: .04em; } .officer-head h2 small { letter-spacing: 0; margin-left: 6px; }

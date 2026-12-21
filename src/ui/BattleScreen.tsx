@@ -16,6 +16,7 @@ const afterBattle = (s: GameState) => {
   return t.outcome ? t : startNextPending(t);
 };
 import { j } from '../game/josa';
+import { SKILLS, type SkillId } from '../game/growth';
 import { describeProfile, terrainProfile } from '../data/terrain';
 
 interface Props {
@@ -180,6 +181,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move} · 사거리 {UNIT_INFO[u.type].range}</p>
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
+      {(u.skills ?? []).length > 0 && <p className="skills-line">특기 {(u.skills ?? []).map((id) => SKILLS[id as SkillId]?.name).filter(Boolean).join(' · ')}</p>}
       {mine && enemies.map((t) => (
         <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {estimateDamage(b, u, t).toLocaleString()}</p>
       ))}

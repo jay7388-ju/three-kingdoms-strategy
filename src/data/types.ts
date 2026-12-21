@@ -29,6 +29,8 @@ export interface Officer {
   level: number;
   exp: number;
   skills: string[];
+  growth?: Partial<Record<keyof Stats, number>>; // 다음 레벨업 때 오를 능력치를 가리는 단련 점수
+  feats?: { battles: number; wins: number; duels: number; captures: number }; // 전공
 }
 
 export interface City {

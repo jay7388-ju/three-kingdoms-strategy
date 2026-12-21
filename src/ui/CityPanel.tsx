@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExpeditionPanel } from './ExpeditionPanel';
+import { OfficerDialog } from './OfficerDialog';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
@@ -21,6 +22,8 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   const [expedition, setExpedition] = useState(false);
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [pending, setPending] = useState<CommandId | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const infoOfficer = info ? state.officers.find((x) => x.id === info) : undefined;
   const me = playerForce(state);
   const caps = devCaps(city);
   const owner = forceOf(state, city.forceId);
@@ -90,7 +93,8 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           return (
             <li key={o.id} className={`${mine ? 'pick' : ''} ${o.id === officerId ? 'on' : ''} ${done ? 'done' : ''}`}
               onClick={() => { if (mine) { setOfficerId(o.id === officerId ? null : o.id); setPending(null); } }}>
-              <b>{o.name}{ruler && <span className="tag">군주</span>}</b>
+              <b className="oname" title="장수 정보" onClick={(e) => { e.stopPropagation(); setInfo(o.id); }}>{o.name}{ruler && <span className="tag">군주</span>}</b>
+              <span className="lv">Lv{o.level}</span>
               <span className="st">{statLine(o)}</span>
               {!ruler && <span className={`loy ${o.loyalty < RULES.leaveLoyalty ? 'low' : ''}`}>충{o.loyalty}</span>}
               {mine && done && <span className="tag gray">완료</span>}
@@ -102,10 +106,10 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           );
         })}
         {free.map((o) => (
-          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
+          <li key={o.id}><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
         ))}
         {others.map((o) => (
-          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>{o.captiveOf ? '포로' : forceOf(state, o.forceId)?.name}</em></li>
+          <li key={o.id}><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>{o.captiveOf ? '포로' : forceOf(state, o.forceId)?.name}</em></li>
         ))}
         {here.length === 0 && <li className="none">없음</li>}
       </ul>
@@ -136,6 +140,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           )}
         </div>
       )}
+      {infoOfficer && <OfficerDialog state={state} officer={infoOfficer} onClose={() => setInfo(null)} />}
     </>
   );
 }

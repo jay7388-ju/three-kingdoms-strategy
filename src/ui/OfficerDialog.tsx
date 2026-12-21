@@ -1,0 +1,60 @@
+import type { Officer } from '../data/types';
+import { GROWTH, SKILLS, STAT_NAME, expProgress, type SkillId, type StatKey } from '../game/growth';
+import { cityById, forceOf, isRuler, type GameState } from '../game/state';
+
+/** 장수 정보 창: 능력치, 레벨, 특기, 전공 */
+export function OfficerDialog({ state, officer: o, onClose }: { state: GameState; officer: Officer; onClose: () => void }) {
+  const f = forceOf(state, o.forceId);
+  const age = state.year - o.birthYear;
+  const feats = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
+  const trained = (Object.keys(o.growth ?? {}) as StatKey[]).filter((k) => (o.growth![k] ?? 0) > 0)
+    .sort((a, b) => (o.growth![b] ?? 0) - (o.growth![a] ?? 0));
+  return (
+    <div className="duel" onClick={onClose}>
+      <div className="duel-box officer-box" onClick={(e) => e.stopPropagation()}>
+        <div className="officer-head">
+          <div className="officer-seal" style={{ background: f?.color ?? '#8a8178' }}>{o.name.slice(0, 1)}</div>
+          <div>
+            <h2>{o.name}{o.courtesy && <small> 자 {o.courtesy}</small>}</h2>
+            <p className="small">
+              {f ? f.name : '재야'}{isRuler(state, o.id) ? ' · 군주' : ''} · {cityById(state, o.cityId).name} · {age}세
+              {!isRuler(state, o.id) && o.forceId && ` · 충성 ${o.loyalty}`}
+            </p>
+          </div>
+        </div>
+
+        <div className="level-row">
+          <b>레벨 {o.level}</b>
+          <span className="bar exp"><i style={{ width: `${expProgress(o) * 100}%` }} /></span>
+          <small>{o.level >= GROWTH.maxLevel ? '최고 레벨' : `${o.exp} / ${GROWTH.expToNext(o.level)}`}</small>
+        </div>
+
+        <table className="stat-table">
+          <tbody>
+            {(Object.keys(STAT_NAME) as StatKey[]).map((k) => (
+              <tr key={k}>
+                <th>{STAT_NAME[k]}</th>
+                <td><span className="bar"><i style={{ width: `${o.stats[k]}%` }} /><b>{o.stats[k]}</b></span></td>
+                <td className="small">{trained[0] === k ? '다음에 +2' : trained[1] === k ? '다음에 +1' : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h3>특기</h3>
+        {o.skills.length === 0 && <p className="small">아직 없어요. 레벨 {GROWTH.skillLevels.join('·')}에 새로 익힐 수 있어요.</p>}
+        <ul className="skills">
+          {o.skills.map((id) => {
+            const sk = SKILLS[id as SkillId];
+            return sk ? <li key={id}><b>{sk.name}</b> <span className={`tag ${sk.kind === 'battle' ? '' : 'gray'}`}>{sk.kind === 'battle' ? '전투' : '내정'}</span> {sk.desc}</li> : null;
+          })}
+        </ul>
+
+        <h3>전공</h3>
+        <p className="small">출전 {feats.battles} · 승리 {feats.wins} · 일기토 승리 {feats.duels} · 사로잡음 {feats.captures}</p>
+        <p className="small hint">내정 명령을 하면 정치·매력·지력·통솔이, 전투에서 싸우면 무력·통솔이, 계략을 쓰면 지력이 단련돼요. 레벨이 오를 때 가장 많이 단련된 능력치가 올라요.</p>
+        <div className="battle-actions"><button className="end-turn" onClick={onClose}>닫기</button></div>
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { cityById, isRuler, officerById, rulerOf, type GameState } from './state
 import { j } from './josa';
 import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 import { devCaps } from '../data/terrain';
+import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 
 export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward';
 
@@ -64,10 +65,13 @@ const devGain = (s: GameState, o: Officer, current: number, cap: number = RULES.
   return Math.max(1, Math.round(base * (1 - current / (cap * RULES.devFalloff))));
 };
 
-function finish(s: GameState, o: Officer, message: string, ok = true): CommandResult {
-  if (ok) s.acted.push(o.id);
-  s.log = [message, ...s.log].slice(0, 80);
-  return { state: s, ok, message };
+/** 명령을 마친다: 행동을 쓰고, 경험치를 주고, 기록을 남긴다 */
+function finish(s: GameState, o: Officer, message: string, growth: Partial<Record<StatKey, number>> = {}): CommandResult {
+  s.acted.push(o.id);
+  const ups = gainExp(o, Object.keys(growth).length ? GROWTH.domesticExp : 0, growth);
+  const mine = !!s.forces.find((f) => f.id === o.forceId)?.isPlayer;
+  s.log = [...(mine ? ups : []), message, ...s.log].slice(0, 80);
+  return { state: s, ok: true, message: mine && ups.length ? `${message} · ${ups.join(' · ')}` : message };
 }
 
 /**
@@ -89,23 +93,25 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       const key = cmd === 'farm' ? 'agriculture' : cmd === 'trade' ? 'commerce' : 'defense';
       const before = c[key];
       const cap = devCaps(c)[key];
-      c[key] = Math.min(cap, before + devGain(s, o, before, cap));
+      const skill = cmd === 'farm' ? 'farming' : cmd === 'trade' ? 'commerce' : 'builder';
+      const gain = Math.round(devGain(s, o, before, cap) * (hasSkill(o, skill) ? 1.3 : 1));
+      c[key] = Math.min(cap, before + gain);
       const name = cmd === 'farm' ? '농업' : cmd === 'trade' ? '상업' : '방어';
-      return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}`);
+      return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}`, { politics: 1 });
     }
     case 'draft': {
       c.gold -= RULES.draftCost;
-      const want = RULES.draftBase + o.stats.charisma * RULES.draftPerCharisma;
+      const want = Math.round((RULES.draftBase + o.stats.charisma * RULES.draftPerCharisma) * (hasSkill(o, 'fame') ? 1.25 : 1));
       const got = Math.min(want, Math.floor(c.population * RULES.draftMaxPopShare));
       c.training = Math.floor((c.training * c.troops) / (c.troops + got));
       c.troops += got;
       c.population -= got;
-      return finish(s, o, `${c.name}: ${j(o.name, '이가')} 병사 ${got.toLocaleString()}명을 모았다 (훈련도 ${c.training})`);
+      return finish(s, o, `${c.name}: ${j(o.name, '이가')} 병사 ${got.toLocaleString()}명을 모았다 (훈련도 ${c.training})`, { charisma: 1 });
     }
     case 'train': {
       const before = c.training;
-      c.training = Math.min(100, before + 5 + Math.floor(o.stats.leadership / 10) + randInt(s, 0, 3));
-      return finish(s, o, `${c.name}: ${o.name}의 훈련으로 훈련도 ${before} → ${c.training}`);
+      c.training = Math.min(100, before + 5 + Math.floor(o.stats.leadership / 10) + randInt(s, 0, 3) + (hasSkill(o, 'drill') ? 3 : 0));
+      return finish(s, o, `${c.name}: ${o.name}의 훈련으로 훈련도 ${before} → ${c.training}`, { leadership: 1 });
     }
     case 'search': {
       const hidden = s.officers.filter((x) => x.cityId === c.id && x.hidden);
@@ -113,32 +119,32 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       if (hidden.length && nextRandom(s) < pFind) {
         const found = hidden[randInt(s, 0, hidden.length - 1)];
         found.hidden = false;
-        return finish(s, o, `${c.name}: ${j(o.name, '이가')} 재야의 인재 ${j(found.name, '을를')} 찾아냈다!`);
+        return finish(s, o, `${c.name}: ${j(o.name, '이가')} 재야의 인재 ${j(found.name, '을를')} 찾아냈다!`, { intelligence: 1 });
       }
       const roll = nextRandom(s);
       if (roll < 0.4) {
         const g = randInt(s, 50, 200);
         c.gold += g;
-        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 금 ${g} 획득`);
+        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 금 ${g} 획득`, { intelligence: 1 });
       }
       if (roll < 0.6) {
         const f = randInt(s, 500, 2000);
         c.food += f;
-        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 병량 ${f.toLocaleString()} 획득`);
+        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 병량 ${f.toLocaleString()} 획득`, { intelligence: 1 });
       }
-      return finish(s, o, `${c.name}: ${o.name}의 탐색은 성과가 없었다`);
+      return finish(s, o, `${c.name}: ${o.name}의 탐색은 성과가 없었다`, { intelligence: 1 });
     }
     case 'recruit': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : undefined;
       if (!t || t.forceId || t.hidden || t.captiveOf || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
       const ruler = rulerOf(s, o.forceId!);
-      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300));
+      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300 + (hasSkill(o, 'virtue') ? 0.1 : 0)));
       if (nextRandom(s) < p) {
         t.forceId = o.forceId;
         t.loyalty = 70 + randInt(s, 0, 15);
-        return finish(s, o, `${c.name}: ${j(t.name, '이가')} ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`);
+        return finish(s, o, `${c.name}: ${j(t.name, '이가')} ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`, { charisma: 1 });
       }
-      return finish(s, o, `${c.name}: ${j(t.name, '은는')} ${o.name}의 권유를 거절했다`);
+      return finish(s, o, `${c.name}: ${j(t.name, '은는')} ${o.name}의 권유를 거절했다`, { charisma: 1 });
     }
     case 'move': {
       const dest = targetId ? s.cities.find((x) => x.id === targetId) : undefined;
@@ -153,7 +159,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       if (!targetId) return { state, ok: false, message: '대상을 골라야 한다' };
       const r = cmd === 'sow' ? sow(s, o, targetId) : cmd === 'rumor' ? rumor(s, o, targetId) : sendEnvoy(s, o, cmd, targetId);
       if (!r.ok) return { state, ok: false, message: r.message };
-      return finish(s, o, r.message);
+      return finish(s, o, r.message, cmd === 'sow' || cmd === 'rumor' ? { intelligence: 1 } : { politics: 1, charisma: 1 });
     }
     case 'reward': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : o;

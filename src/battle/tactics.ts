@@ -1,5 +1,5 @@
 import { nextRandom, randInt } from '../game/random';
-import { alive, checkEnd, damage, rout, tileAt } from './battle';
+import { alive, checkEnd, damage, earn, rout, tileAt } from './battle';
 import { BATTLE, TACTICS, type TacticId } from './rules';
 import type { BattleState, BattleUnit, DuelRecord } from './types';
 import { j } from '../game/josa';
@@ -9,9 +9,11 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 
 /** 계략 성공 확률: 지력 차이로 정해진다 */
 export function tacticChance(u: BattleUnit, id: TacticId, t: BattleUnit): number {
-  if (id === 'rally') return Math.min(0.95, 0.5 + u.intelligence / 200);
+  const bonus = u.skills?.includes('strategist') ? 0.15 : 0;
+  if (id === 'rally') return Math.min(0.95, 0.5 + u.intelligence / 200 + bonus);
   const base = id === 'fire' ? 0.4 : 0.3;
-  return Math.max(0.05, Math.min(0.9, base + (u.intelligence - t.intelligence) / 100));
+  const guard = t.skills?.includes('insight') ? 0.15 : 0;
+  return Math.max(0.05, Math.min(0.9, base + (u.intelligence - t.intelligence) / 100 + bonus - guard));
 }
 
 /** 이 부대가 쓸 수 있는 계략 */
@@ -36,12 +38,15 @@ export function useTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId,
   const name = TACTICS[id].name;
   if (nextRandom(r) >= tacticChance(u, id, t)) {
     b.log.unshift(`${u.name}의 ${name} → ${t.name}: 실패`);
+    earn(u, 3, { intelligence: 1 });
     return b;
   }
+  earn(u, 10, { intelligence: 2 });
   if (id === 'fire') {
     const terrain = tileAt(b, t.x, t.y);
     const mul = terrain === 'forest' ? 1.5 : terrain === 'river' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
-    const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * (0.9 + nextRandom(r) * 0.2)));
+    const fm = u.skills?.includes('fireMaster') ? 1.3 : 1;
+    const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * fm * (0.9 + nextRandom(r) * 0.2)));
     b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);
     damage(b, r, t, loss, 8);
   } else if (id === 'confuse') {
@@ -50,7 +55,7 @@ export function useTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId,
     t.done = true;
     b.log.unshift(`${u.name}의 혼란 → ${t.name}: 부대가 혼란에 빠졌다!`);
   } else {
-    const gain = 10 + Math.floor(u.intelligence / 10);
+    const gain = Math.round((10 + Math.floor(u.intelligence / 10)) * (u.skills?.includes('inspire') ? 1.5 : 1));
     t.morale = Math.min(100, t.morale + gain);
     b.log.unshift(`${u.name}의 고무 → ${t.name}: 사기 +${gain}`);
   }
@@ -88,7 +93,7 @@ export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string):
   let aHp = 100, dHp = 100;
   const strike = (atk: BattleUnit, def: BattleUnit) => {
     const roll = nextRandom(r);
-    const hitChance = 0.55 + (atk.war - def.war) / 120;
+    const hitChance = 0.55 + (atk.war - def.war) / 120 + (atk.skills?.includes('duelist') ? 0.08 : 0);
     if (roll > hitChance) return { dmg: 0, text: `${j(def.name, '이가')} ${atk.name}의 공격을 막아냈다` };
     const crit = nextRandom(r) < 0.12 + Math.max(0, atk.war - 85) / 100;
     const dmg = Math.floor((8 + atk.war / 8 + randInt(r, 0, 6)) * (crit ? 2 : 1));
@@ -105,6 +110,9 @@ export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string):
   }
   const finish = (win: BattleUnit, lose: BattleUnit) => {
     win.morale = Math.min(100, win.morale + 20);
+    earn(win, 25, { war: 3 });
+    win.duelWins = (win.duelWins ?? 0) + 1;
+    earn(lose, 5, { war: 1 });
     b.log.unshift(`일기토: ${j(win.name, '이가')} ${j(lose.name, '을를')} 꺾었다!`);
     lose.morale = 0;
     damage(b, r, lose, Math.floor(lose.troops * 0.1), 0, BATTLE.duelCaptureBonus);

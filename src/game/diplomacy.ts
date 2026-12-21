@@ -1,5 +1,6 @@
 import type { City, Officer } from '../data/types';
 import { j } from './josa';
+import { hasSkill } from './growth';
 import { nextRandom, randInt } from './random';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
@@ -61,6 +62,7 @@ export function pactChance(s: GameState, envoy: Officer, targetForceId: string, 
   let p = DIPLO[kind].base + (envoy.stats.politics + envoy.stats.charisma - 120) / 300;
   p += Math.max(-0.2, Math.min(0.2, (ratio - 1) * 0.15)); // 우리가 강하면 상대가 응하기 쉽다
   if (commonThreat(s, me, targetForceId)) p += 0.15;
+  if (hasSkill(envoy, 'eloquence')) p += 0.1;
   return Math.max(0.05, Math.min(0.85, p));
 }
 

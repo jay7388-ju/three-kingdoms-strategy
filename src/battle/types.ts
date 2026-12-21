@@ -22,6 +22,10 @@ export interface BattleUnit {
   intelligence: number;
   training: number;
   confused: number; // 남은 혼란 일수. 혼란 중에는 행동할 수 없다
+  skills: string[]; // 장수 특기
+  exp: number; // 이번 전투에서 쌓은 경험치 (끝나면 장수에게 준다)
+  growth: Partial<Record<'leadership' | 'war' | 'intelligence' | 'politics' | 'charisma', number>>;
+  duelWins?: number;
 }
 
 export interface Capture {

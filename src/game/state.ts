@@ -4,6 +4,7 @@ import { nextRandom, randInt } from './random';
 import { RULES, type Difficulty } from './rules';
 import { j } from './josa';
 import { expirePacts } from './diplomacy';
+import { initialSkills } from './growth';
 
 export interface GameState {
   scenarioId: string;
@@ -49,7 +50,7 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     month: scenario.startMonth,
     forces,
     cities: structuredClone(scenario.cities),
-    officers: structuredClone(scenario.officers),
+    officers: structuredClone(scenario.officers).map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) })),
     acted: [],
     seed,
     battle: null,

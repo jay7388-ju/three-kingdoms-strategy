@@ -6,6 +6,7 @@ import { nextRandom, randInt } from './random';
 import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
 import { j } from './josa';
 import { pactBetween } from './diplomacy';
+import { GROWTH, gainExp } from './growth';
 import { terrainProfile } from '../data/terrain';
 
 export interface ExpeditionPick {
@@ -50,6 +51,7 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
 
 const plan = (o: Officer, type: UnitType, troops: number, training: number): UnitPlan => ({
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
+  skills: o.skills,
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */
@@ -148,6 +150,25 @@ export function resolveBattle(state: GameState): GameState {
     city.troops = defTroops;
     news.push(`${atkForce.name}의 ${city.name} 공략은 실패했다`);
   }
+  // 경험치와 전공: 싸운 장수 모두 (사로잡힌 장수도 배운 것은 남는다)
+  for (const u of b.units) {
+    const o = u.officerId ? s.officers.find((x) => x.id === u.officerId) : undefined;
+    if (!o) continue;
+    const won = u.side === winSide;
+    const g = u.growth ?? {};
+    const ups = gainExp(o, (u.exp ?? 0) + GROWTH.battleJoinExp + (won ? GROWTH.battleWinExp : 0), { ...g, leadership: (g.leadership ?? 0) + 1 });
+    const f = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
+    o.feats = { battles: f.battles + 1, wins: f.wins + (won ? 1 : 0), duels: f.duels + (u.duelWins ?? 0), captures: f.captures };
+    if (forceOf(s, o.forceId)?.isPlayer) news.push(...ups);
+  }
+  for (const c of b.captured) {
+    if (c.bySide !== winSide) continue;
+    const foe = b.units.find((u) => u.officerId === c.officerId);
+    const captor = foe && b.units.filter((u) => u.side === c.bySide && u.officerId && !u.routed)[0];
+    const co = captor ? s.officers.find((x) => x.id === captor.officerId) : undefined;
+    if (co?.feats) co.feats.captures += 1;
+  }
+
   // 포로 처리: 플레이어가 잡았으면 결정을 기다리고, AI는 바로 정한다
   for (const id of prisoners) {
     const o = officerById(s, id);
