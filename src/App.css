@@ -1,4 +1,4 @@
-.game { display: flex; flex-direction: column; height: 100vh; }
+.game { display: flex; flex-direction: column; height: 100vh; position: relative; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: #2b2520; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
 .topbar .date { font-size: 20px; font-weight: 700; }
 .topbar .player { font-weight: 700; background: #f1e6cf; padding: 2px 10px; border-radius: 4px; }

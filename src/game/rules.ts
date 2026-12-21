@@ -16,4 +16,9 @@ export const RULES = {
   popGrowth: 0.004, // 월 인구 증가율 (농업 500 기준)
   maxPopulation: 800000,
   leaveLoyalty: 40, // 충성도가 이보다 낮으면 떠날 수 있다
+  // AI
+  aiAttackRatio: 1.25, // 상대 전력보다 이만큼 강해야 공격한다
+  aiAggression: 0.45, // 공격 조건이 맞을 때 실제로 공격할 확률 (한 세력 한 달에 한 번)
+  aiKeepTroops: 0.2, // 출진할 때 도시에 남겨 두는 병력 비율
+  aiRewardBelow: 65, // 이 충성도보다 낮은 장수에게 포상
 };

@@ -13,7 +13,15 @@ export interface GameState {
   acted: string[]; // 이번 달에 이미 명령을 받은 장수 id
   seed: number; // 난수 씨앗
   battle: BattleState | null; // 진행 중인 전투
+  pendingAttacks: PendingAttack[]; // 이번 달 초에 플레이어 도시로 쳐들어올 AI 군대
+  outcome?: 'victory' | 'defeat'; // 게임 끝
   log: string[];
+}
+
+export interface PendingAttack {
+  fromCityId: string;
+  toCityId: string;
+  picks: { officerId: string; type: import('../battle/types').UnitType; troops: number }[];
 }
 
 export function createGame(scenario: Scenario, seed = Date.now() >>> 0): GameState {
@@ -26,6 +34,7 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0): GameSta
     acted: [],
     seed,
     battle: null,
+    pendingAttacks: [],
     log: [`${scenario.startYear}년 ${scenario.startMonth}월, ${scenario.title} 시작`],
   };
 }

@@ -6,7 +6,15 @@ import { DuelDialog } from './DuelDialog';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
 import { cityById, forceOf, playerForce, type GameState } from '../game/state';
 import { resolveBattle } from '../game/war';
+import { autoBattleKeepPlayer } from '../game/autoplay';
 import { BattleView, type Highlight } from '../render/BattleView';
+import { startNextPending } from '../game/ai';
+import { checkOutcome } from '../game/turn';
+
+const afterBattle = (s: GameState) => {
+  const t = checkOutcome(s);
+  return t.outcome ? t : startNextPending(t);
+};
 import { j } from '../game/josa';
 
 interface Props {
@@ -103,7 +111,7 @@ export function BattleScreen({ state, setState }: Props) {
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
-            <button className="end-turn" onClick={() => setState(resolveBattle(state))}>전략 지도로 돌아가기</button>
+            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>전략 지도로 돌아가기</button>
           </div>
         )}
       </div>
@@ -134,6 +142,7 @@ export function BattleScreen({ state, setState }: Props) {
         {!b.result && (
           <div className="battle-actions">
             <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
+            <button onClick={() => setState(autoBattleKeepPlayer(state))} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
             <button className="ghost-dark" onClick={retreat}>퇴각</button>
           </div>
         )}

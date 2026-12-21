@@ -3,7 +3,8 @@ import scenarioData from './data/scenario-189.json';
 import type { Scenario } from './data/types';
 import type { CommandResult } from './game/commands';
 import { loadGame, saveGame, savedAt } from './game/save';
-import { createGame, endTurn, playerForce, seasonOf, type GameState } from './game/state';
+import { createGame, playerForce, seasonOf, type GameState } from './game/state';
+import { advanceMonth } from './game/turn';
 import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
@@ -59,8 +60,17 @@ export default function App() {
           const s = loadGame();
           if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
         }}>불러오기</button>
-        <button className="end-turn" disabled={!!state.battle} onClick={() => { setState(endTurn(state)); setToast(null); }}>턴 종료</button>
+        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { setState(advanceMonth(state)); setToast(null); }}>턴 종료</button>
       </header>
+      {state.outcome && (
+        <div className="duel">
+          <div className="duel-box">
+            <h2>{state.outcome === 'victory' ? '천하통일' : '멸망'}</h2>
+            <p className="duel-result">{state.outcome === 'victory' ? `${state.year}년 ${state.month}월, ${player.name}이 천하를 통일했다!` : `${state.year}년 ${state.month}월, ${player.name}은 모든 도시를 잃었다`}</p>
+            <button className="end-turn" onClick={() => { setState(createGame(scenario)); setSelected(null); }}>처음부터 다시</button>
+          </div>
+        </div>
+      )}
       {state.battle ? <BattleScreen state={state} setState={setState} /> : (
       <main className="body">
         <div className="map-wrap">
