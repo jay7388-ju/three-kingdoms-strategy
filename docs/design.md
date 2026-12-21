@@ -52,7 +52,8 @@
 
 ## 데이터 파일
 - `src/data/types.ts`: 형식 정의
-- `src/data/scenario-189.json`: 189년 반동탁연합 샘플 (7세력, 19도시, 28장수)
+- `src/data/scenario-189.json`: 189년 반동탁연합 샘플 (11세력, 36도시, 35장수). 도시 좌표는 실제 경도·위도를 `src/render/geography.ts`의 `project()`로 바꾼 값
+- `src/render/geography.ts`: 해안선, 강(황하·장강·한수·회수), 산맥 데이터
 
 ## 아직 정할 것
 - '[게임] RPG' 프로젝트에서 가져올 세계관·캐릭터·시스템

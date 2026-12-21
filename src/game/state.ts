@@ -43,3 +43,6 @@ export const forceOf = (state: GameState, id: string | null) =>
 
 export const officersIn = (state: GameState, cityId: string) =>
   state.officers.filter((o) => o.cityId === cityId);
+
+export const seasonOf = (month: number) =>
+  month <= 3 ? '봄' : month <= 6 ? '여름' : month <= 9 ? '가을' : '겨울';

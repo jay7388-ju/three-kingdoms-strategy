@@ -4,9 +4,10 @@
 .topbar .player { font-weight: 700; background: #f1e6cf; padding: 2px 10px; border-radius: 4px; }
 .topbar .end-turn { margin-left: auto; padding: 6px 18px; background: #a8322d; color: #fff; border: none; border-radius: 4px; font-size: 15px; cursor: pointer; font-family: inherit; }
 .body { display: flex; flex: 1; min-height: 0; }
-.map-host { flex: none; padding: 12px; }
-.map-host canvas { display: block; border: 2px solid #2b2520; max-width: 100%; height: auto; }
-.panel { flex: 1; min-width: 260px; padding: 16px 20px; overflow-y: auto; background: #e8dcc0; color: #2b2520; font-family: "Noto Serif KR", serif; }
+.map-host { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+.map-host canvas { position: absolute; inset: 0; display: block; cursor: grab; }
+.map-host canvas:active { cursor: grabbing; }
+.panel { flex: none; width: 340px; padding: 16px 20px; overflow-y: auto; background: #e8dcc0; color: #2b2520; font-family: "Noto Serif KR", serif; }
 .panel h2 { margin: 0 0 4px; font-size: 26px; }
 .panel h3 { margin: 18px 0 6px; border-bottom: 1px solid #2b252055; }
 .panel table { border-collapse: collapse; width: 100%; }
@@ -17,3 +18,12 @@
 .officers em { color: #a8322d; font-style: normal; }
 .log li { font-size: 13px; padding: 2px 0; opacity: .8; }
 .hint { opacity: .7; }
+
+.topbar .season { padding: 2px 10px; border: 1px solid #f1e6cf88; border-radius: 4px; }
+.topbar .hint-top { opacity: .55; font-size: 13px; }
+.forces { font-size: 14px; }
+.forces th { width: auto; border-bottom: 1px solid #2b252055; }
+.forces td { padding: 3px 4px 3px 0; }
+.forces td i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #2b2520; }
+.forces tr.me td { font-weight: 700; }
+.officers .none { opacity: .6; }
