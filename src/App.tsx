@@ -13,6 +13,7 @@ import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
+import { InkWipe } from './ui/InkWipe';
 import './App.css';
 
 
@@ -59,6 +60,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
 
   return (
     <div className="game">
+      <InkWipe key={state.battle ? 'battle' : 'map'} />
       <header className="topbar">
         <span className="date">{state.year}년 {state.month}월</span>
         <span className="season">{seasonOf(state.month)}</span>

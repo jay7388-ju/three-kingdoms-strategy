@@ -1,4 +1,5 @@
 import { executePrisoner, persuadeChance, persuadePrisoner, prisonersOf, releasePrisoner } from '../game/prisoners';
+import { Portrait } from './Portrait';
 import { forceOf, playerForce, type GameState } from '../game/state';
 
 /** 포로가 있으면 하나씩 처분을 정한다 */
@@ -11,7 +12,8 @@ export function PrisonerDialog({ state, setState, notify }: { state: GameState; 
         <h2>포로 처분</h2>
         {list.map((o) => (
           <div key={o.id} className="prisoner-row">
-            <div>
+            <Portrait state={state} officer={o} head={52} />
+            <div style={{ flex: 1 }}>
               <b>{o.name}</b> <small>{forceOf(state, o.forceId)?.name ?? '재야'} · 옛 주군 충성 {o.loyalty}</small>
               <div className="small">통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence} 정{o.stats.politics} 매{o.stats.charisma}</div>
             </div>

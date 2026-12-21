@@ -1776,6 +1776,60 @@
       "level": 1,
       "exp": 0,
       "skills": []
+    },
+    {
+      "id": "sunshangxiang",
+      "name": "손상향",
+      "birthYear": 189,
+      "stats": {
+        "leadership": 64,
+        "war": 79,
+        "intelligence": 54,
+        "politics": 38,
+        "charisma": 82
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 95,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "daqiao",
+      "name": "대교",
+      "birthYear": 180,
+      "stats": {
+        "leadership": 16,
+        "war": 10,
+        "intelligence": 68,
+        "politics": 64,
+        "charisma": 93
+      },
+      "forceId": "sunquan",
+      "cityId": "wu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xiaoqiao",
+      "name": "소교",
+      "birthYear": 182,
+      "stats": {
+        "leadership": 20,
+        "war": 12,
+        "intelligence": 72,
+        "politics": 60,
+        "charisma": 94
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
     }
   ],
   "items": [

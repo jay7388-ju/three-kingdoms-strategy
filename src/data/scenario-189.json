@@ -1476,6 +1476,24 @@
       "exp": 0,
       "skills": [],
       "hidden": true
+    },
+    {
+      "id": "diaochan",
+      "name": "초선",
+      "birthYear": 171,
+      "stats": {
+        "leadership": 22,
+        "war": 16,
+        "intelligence": 74,
+        "politics": 58,
+        "charisma": 98
+      },
+      "forceId": "dongzhuo",
+      "cityId": "luoyang",
+      "loyalty": 60,
+      "level": 1,
+      "exp": 0,
+      "skills": []
     }
   ],
   "items": [

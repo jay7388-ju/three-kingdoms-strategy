@@ -4,6 +4,7 @@ import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game
 import { bonusText, itemsOf, ITEM_RULES, KIND_NAME } from '../game/items';
 import { ageOf, deathChance } from '../game/life';
 import { useState } from 'react';
+import { Portrait } from './Portrait';
 
 /** 장수 정보 창: 능력치, 레벨, 특기, 전공 */
 export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: GameState; officer: Officer; onClose: () => void; onGrant?: (itemId: string, toId: string) => void }) {
@@ -21,7 +22,7 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
     <div className="duel" onClick={onClose}>
       <div className="duel-box officer-box" onClick={(e) => e.stopPropagation()}>
         <div className="officer-head">
-          <div className="officer-seal" style={{ background: f?.color ?? '#8a8178' }}>{o.name.slice(0, 1)}</div>
+          <Portrait state={state} officer={o} width={112} />
           <div>
             <h2>{o.name}{o.courtesy && <small> 자 {o.courtesy}</small>}</h2>
             <p className="small">

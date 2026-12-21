@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import { OfficerDialog } from './OfficerDialog';
+import { Portrait } from './Portrait';
 import { grantItem, itemsOf } from '../game/items';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
@@ -94,6 +95,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           return (
             <li key={o.id} className={`${mine ? 'pick' : ''} ${o.id === officerId ? 'on' : ''} ${done ? 'done' : ''}`}
               onClick={() => { if (mine) { setOfficerId(o.id === officerId ? null : o.id); setPending(null); } }}>
+              <Portrait state={state} officer={o} head={30} />
               <b className="oname" title="장수 정보" onClick={(e) => { e.stopPropagation(); setInfo(o.id); }}>{o.name}{ruler && <span className="tag">군주</span>}</b>
               <span className="lv">Lv{o.level}</span>
               {itemsOf(state, o.id).length > 0 && <span className="lv item" title={itemsOf(state, o.id).map((i) => i.name).join(', ')}>보{itemsOf(state, o.id).length}</span>}
@@ -108,10 +110,10 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           );
         })}
         {free.map((o) => (
-          <li key={o.id}><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
+          <li key={o.id}><Portrait state={state} officer={o} head={30} /><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
         ))}
         {others.map((o) => (
-          <li key={o.id}><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>{o.captiveOf ? '포로' : forceOf(state, o.forceId)?.name}</em></li>
+          <li key={o.id}><Portrait state={state} officer={o} head={30} /><b className="oname" onClick={() => setInfo(o.id)}>{o.name}</b><span className="st">{statLine(o)}</span><em>{o.captiveOf ? '포로' : forceOf(state, o.forceId)?.name}</em></li>
         ))}
         {here.length === 0 && <li className="none">없음</li>}
       </ul>

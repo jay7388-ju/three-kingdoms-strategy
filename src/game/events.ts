@@ -102,7 +102,7 @@ export const EVENTS: HistEvent[] = [
       const next = killOfficer(s, 'dongzhuo');
       lubu.forceId = null;
       lubu.loyalty = 0;
-      return { eventId: 'lianhuan', title: '연환계', text: `왕윤의 계책에 넘어간 여포가 동탁을 찔렀다. 여포는 그대로 떠돌이가 되었다. ${next}` };
+      return { eventId: 'lianhuan', title: '연환계', text: `왕윤과 초선의 연환계에 넘어간 여포가 동탁을 찔렀다. 여포는 그대로 떠돌이가 되었다. ${next}` };
     },
   },
   {

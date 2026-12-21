@@ -108,7 +108,7 @@ export function BattleScreen({ state, setState }: Props) {
       <div className="map-wrap">
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
           colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} />
-        {b.lastDuel && <DuelDialog duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
+        {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
         {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>

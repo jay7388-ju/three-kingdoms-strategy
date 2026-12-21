@@ -111,7 +111,7 @@
 .prisoner-row .battle-actions { margin: 0; flex-wrap: nowrap; }
 
 /* 제목 화면 */
-.title-screen { height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #efe3c8 0%, #d9c9a4 70%, #b9a67c 100%); font-family: "Noto Serif KR", serif; color: #2b2520; }
+.title-screen { height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--paper-grain), var(--paper-blot), radial-gradient(ellipse at center, #efe3c8 0%, #d9c9a4 70%, #b9a67c 100%); font-family: "Noto Serif KR", serif; color: #2b2520; }
 .title-box { width: 520px; padding: 36px 44px 40px; background: #f5ecd7ee; border: 1px solid #2b252055; box-shadow: 0 0 0 6px #f5ecd7aa, 0 0 0 7px #2b252033, 0 18px 40px #0004; }
 .title-box h1 { margin: 0; font-size: 46px; letter-spacing: .12em; text-align: center; }
 .title-box .sub { text-align: center; margin: 6px 0 18px; opacity: .75; }
@@ -135,7 +135,7 @@
 .event-date { margin: 0; opacity: .6; font-size: 13px; text-align: center; }
 .event-text { line-height: 1.7; font-size: 15px; }
 .title-box .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.title-box .forces-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.title-box .forces-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
 .title-box .forces-pick button { padding: 6px 12px; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; font-size: 14px; }
 .title-box .forces-pick button.on { border: 2px solid #a8322d; background: #fff3e6; font-weight: 700; }
 .title-box .forces-pick i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #2b2520; }
@@ -164,3 +164,109 @@
 .skills .mini { margin-left: 6px; padding: 0 8px; font-size: 12px; background: #f1e6cf; border: 1px solid #2b252066; border-radius: 3px; cursor: pointer; font-family: inherit; }
 .skills .targets { margin: 4px 0 6px; }
 .duel-box.officer-box { max-height: 86vh; overflow-y: auto; }
+
+/* ===== 7단계: 화풍 통일 (종이·비단 틀·붓글씨 제목·인장 버튼) ===== */
+:root {
+  --ink: #2b2520;
+  --paper: #efe3c8;
+  --seal: #a8322d;
+  --gold: #b08d4a;
+  --title-font: "Song Myung", "Noto Serif KR", serif;
+  /* 종이 섬유 무늬 (코드로 만든 노이즈, 에셋 없음) */
+  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' seed='5'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.18  0 0 0 0.13 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>");
+  --paper-blot: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='b'><feTurbulence type='fractalNoise' baseFrequency='0.008' numOctaves='3' seed='11'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.33  0 0 0 0 0.18  0 0 0 0.16 -0.02'/></filter><rect width='600' height='600' filter='url(%23b)'/></svg>");
+}
+
+/* 제목은 붓글씨 느낌 글꼴로 */
+.panel h2, .panel h3, .duel-box h2, .title-box h1, .title-box h3, .result h2, .topbar .date, .expedition h3, .unit-card h3 {
+  font-family: var(--title-font); font-weight: 400;
+}
+.panel h2 { font-size: 30px; letter-spacing: .06em; }
+.panel h3 { font-size: 19px; letter-spacing: .04em; border-bottom: none; padding-bottom: 3px;
+  background: linear-gradient(90deg, #2b252088, #2b252022 70%, transparent) bottom / 100% 1.5px no-repeat; }
+
+/* 종이 질감: 패널, 대화창, 제목 상자 */
+.panel { background: var(--paper-grain), var(--paper-blot), linear-gradient(180deg, #ecdfc2, #e3d4b2); box-shadow: inset 6px 0 12px -6px #0005; }
+.duel-box, .title-box { background: var(--paper-grain), var(--paper-blot), linear-gradient(180deg, #f5ecd7, #ebdfc2); }
+
+/* 비단·목판 틀: 겹친 그림자로 테두리를 만든다 (모서리가 깨지지 않음) */
+.duel-box, .title-box {
+  border: none; border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px #2b252055, inset 0 0 0 5px #f5ecd7, inset 0 0 0 6px var(--gold),
+    0 0 0 3px #3a2a1c, 0 0 0 5px var(--gold), 0 0 0 9px #4a3424, 0 0 0 10px #2b2520,
+    0 18px 48px #000c;
+}
+.duel-box::before, .title-box::before { content: ''; }
+.duel-box, .title-box { position: relative; }
+/* 모서리 구름 장식 */
+.duel-box::after, .title-box::after {
+  content: ''; position: absolute; inset: 10px; pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, transparent 9px, var(--gold) 9px 10.5px, transparent 11px) top left / 22px 22px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 9px, var(--gold) 9px 10.5px, transparent 11px) top right / 22px 22px no-repeat,
+    radial-gradient(circle at 0 100%, transparent 9px, var(--gold) 9px 10.5px, transparent 11px) bottom left / 22px 22px no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 9px, var(--gold) 9px 10.5px, transparent 11px) bottom right / 22px 22px no-repeat;
+  opacity: .8;
+}
+.duel-box > *, .title-box > * { position: relative; z-index: 1; }
+.duel { background: radial-gradient(ellipse at center, #1d191588, #0d0b09d0); backdrop-filter: blur(1.5px); animation: fade-in .25s ease-out; }
+.duel-box { animation: unroll .35s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes unroll { from { opacity: 0; transform: scaleY(.85) translateY(-10px); } }
+
+/* 상단 막대: 목판 */
+.topbar {
+  background: linear-gradient(180deg, #3a2f27, #241e19), #2b2520;
+  border-bottom: 2px solid var(--gold); box-shadow: 0 2px 0 #1a1512, 0 4px 10px #0006;
+  position: relative; z-index: 2;
+}
+.topbar .date { font-size: 24px; letter-spacing: .08em; color: #f6e7c4; text-shadow: 0 1px 0 #000; }
+.topbar .season { border-color: var(--gold); color: #f1d48a; }
+
+/* 인장 버튼: 주홍 도장 모양, 누르면 찍히듯 눌린다 */
+.end-turn, .title-box .end-turn.big, .result button, .duel-box > .end-turn, .battle-actions .end-turn {
+  font-family: var(--title-font) !important; letter-spacing: .12em;
+  background: radial-gradient(circle at 30% 25%, #c4463f, #9a2a25 70%, #7e201c) !important;
+  color: #fff4e6 !important; border: none !important;
+  border-radius: 6px 3px 7px 4px / 4px 7px 3px 6px !important;
+  box-shadow: inset 0 0 0 2px #fff4e633, inset 0 0 0 3px #7e201c, 0 2px 0 #5a1612, 0 4px 8px #0005;
+  text-shadow: 0 1px 0 #5a1612;
+  transition: transform .08s, box-shadow .08s, filter .15s;
+}
+.end-turn:hover:not(:disabled), .result button:hover { filter: brightness(1.08); }
+.end-turn:active:not(:disabled), .result button:active {
+  transform: translateY(2px) scale(.97);
+  box-shadow: inset 0 0 0 2px #fff4e633, inset 0 0 0 3px #7e201c, 0 0 0 #5a1612, 0 1px 3px #0005;
+}
+/* 일반 버튼: 종이 위 먹 테두리 */
+.commands button, .targets button, .battle-actions button, .officers .mini, .skills .mini, .rel .mini {
+  transition: transform .06s, background .15s, border-color .15s;
+}
+.commands button:active:not(:disabled), .battle-actions button:active:not(:disabled) { transform: translateY(1px); }
+.expedition-btn { font-family: var(--title-font); font-size: 19px; letter-spacing: .1em; background: linear-gradient(180deg, #3a2f27, #241e19); border: 1px solid var(--gold); }
+
+/* 초상화 */
+.portrait { display: inline-block; flex: none; overflow: hidden; border-radius: 2px;
+  box-shadow: 0 0 0 1px #2b2520, 0 0 0 3px var(--gold), 0 0 0 4px #2b2520, 0 4px 10px #0005; background: #efe3c8; }
+.portrait img { display: block; width: 100%; height: 100%; }
+.portrait-head { position: relative; display: inline-block; flex: none; overflow: hidden; border-radius: 50%;
+  border: 2px solid; box-shadow: 0 0 0 1px #2b2520aa; background: #efe3c8; align-self: center; }
+.portrait-head img { position: absolute; max-width: none; }
+.officers li { align-items: center; }
+.officer-head { align-items: flex-start; }
+.officer-head h2 { font-size: 30px; }
+.fighter { align-items: center; text-align: center; }
+.fighter .hp { width: 100%; }
+.prisoner-row { justify-content: flex-start; }
+
+/* 화면 전환: 먹물이 걷히며 다음 화면이 드러난다 */
+@property --ink-r { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.ink-wipe {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none; background: #14110e;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink-r), #000 calc(var(--ink-r) + 14%));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink-r), #000 calc(var(--ink-r) + 14%));
+  animation: ink-open .9s cubic-bezier(.5,0,.3,1) forwards;
+}
+@keyframes ink-open { 0% { --ink-r: 0%; opacity: 1; } 75% { opacity: 1; } 100% { --ink-r: 85%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ink-wipe, .duel-box, .duel { animation: none; display: none; } .duel-box, .duel { display: flex; } .duel-box { display: block; } }

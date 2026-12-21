@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { DuelRecord } from '../battle/types';
 import { j } from '../game/josa';
+import type { GameState } from '../game/state';
+import { Portrait } from './Portrait';
 
 /** 일기토 진행을 한 합씩 보여 준다 */
-export function DuelDialog({ duel, onClose }: { duel: DuelRecord; onClose: () => void }) {
+export function DuelDialog({ state, duel, onClose }: { state: GameState; duel: DuelRecord; onClose: () => void }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
     if (shown >= duel.rounds.length) return;
@@ -21,9 +23,9 @@ export function DuelDialog({ duel, onClose }: { duel: DuelRecord; onClose: () =>
       <div className="duel-box">
         <h2>일기토</h2>
         <div className="duel-vs">
-          <Fighter name={duel.a} hp={duel.refused ? 100 : last.aHp} />
+          <Fighter state={state} name={duel.a} hp={duel.refused ? 100 : last.aHp} />
           <span className="vs">對</span>
-          <Fighter name={duel.d} hp={duel.refused ? 100 : last.dHp} />
+          <Fighter state={state} name={duel.d} hp={duel.refused ? 100 : last.dHp} />
         </div>
         <ul className="duel-log">
           {duel.rounds.slice(0, shown).map((r, i) => <li key={i}>{r.text}</li>).reverse()}
@@ -37,9 +39,11 @@ export function DuelDialog({ duel, onClose }: { duel: DuelRecord; onClose: () =>
   );
 }
 
-function Fighter({ name, hp }: { name: string; hp: number }) {
+function Fighter({ state, name, hp }: { state: GameState; name: string; hp: number }) {
+  const o = state.officers.find((x) => x.name === name);
   return (
     <div className="fighter">
+      {o && <Portrait state={state} officer={o} width={110} />}
       <b>{name}</b>
       <span className="hp"><i style={{ width: `${hp}%` }} /></span>
       <small>체력 {hp}</small>
