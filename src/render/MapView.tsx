@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, TextStyle, Texture,
 } from 'pixi.js';
-import type { GameState } from '../game/state';
+import { isRuler, type GameState } from '../game/state';
 import { COAST, MOUNTAINS, RIVERS, WORLD_H, WORLD_W, project } from './geography';
 
 const PAPER = '#efe3c8';
@@ -17,6 +17,9 @@ interface Props {
   selectedCityId: string | null;
   onSelectCity: (id: string | null) => void;
 }
+
+/** 병력 표시: 12,345 → 1.2만 */
+const troopLabel = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1)}만` : n.toLocaleString());
 
 /** 늘 같은 그림이 나오도록 씨앗이 있는 난수 */
 function rng(seed: number) {
@@ -247,7 +250,11 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       fontFamily: FONT, fontSize: 15, fill: INK, fontWeight: '700',
       stroke: { color: 0xf3e9d2, width: 4, join: 'round' },
     });
-    const capitals = new Set(state.officers.filter((o) => state.forces.some((f) => f.rulerId === o.id)).map((o) => o.cityId));
+    const small = new TextStyle({
+      fontFamily: FONT, fontSize: 13, fill: 0x4a3a2c, fontWeight: '600',
+      stroke: { color: 0xf3e9d2, width: 4, join: 'round' },
+    });
+    const capitals = new Set(state.officers.filter((o) => isRuler(state, o.id)).map((o) => o.cityId));
     for (const c of state.cities) {
       const col = colorOf(c.forceId) ?? 0xa8a096;
       const node = new Container();
@@ -270,6 +277,12 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       t.anchor.set(0.5, 0);
       t.position.set(0, s + 6);
       node.addChild(t);
+      if (c.forceId) {
+        const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
+        n.anchor.set(0.5, 0);
+        n.position.set(0, s + 25);
+        node.addChild(n);
+      }
       layers.cities.addChild(node);
     }
   }

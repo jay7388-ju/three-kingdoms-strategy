@@ -1,7 +1,7 @@
 import type { BattleState } from '../battle/types';
 import type { City, Force, Officer, Scenario } from '../data/types';
 import { nextRandom, randInt } from './random';
-import { RULES } from './rules';
+import { RULES, type Difficulty } from './rules';
 import { j } from './josa';
 
 export interface GameState {
@@ -15,6 +15,9 @@ export interface GameState {
   battle: BattleState | null; // 진행 중인 전투
   pendingAttacks: PendingAttack[]; // 이번 달 초에 플레이어 도시로 쳐들어올 AI 군대
   outcome?: 'victory' | 'defeat'; // 게임 끝
+  difficulty: Difficulty;
+  monthsPlayed: number; // 시작 후 지난 달 수
+  aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   log: string[];
 }
 
@@ -24,8 +27,10 @@ export interface PendingAttack {
   picks: { officerId: string; type: import('../battle/types').UnitType; troops: number }[];
 }
 
-export function createGame(scenario: Scenario, seed = Date.now() >>> 0): GameState {
+export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficulty: Difficulty = 'normal'): GameState {
   return {
+    difficulty,
+    monthsPlayed: 0,
     year: scenario.startYear,
     month: scenario.startMonth,
     forces: structuredClone(scenario.forces),
@@ -44,7 +49,30 @@ export const forceOf = (s: GameState, id: string | null) => s.forces.find((f) =>
 export const cityById = (s: GameState, id: string) => s.cities.find((c) => c.id === id)!;
 export const officerById = (s: GameState, id: string) => s.officers.find((o) => o.id === id)!;
 export const officersIn = (s: GameState, cityId: string) => s.officers.filter((o) => o.cityId === cityId && !o.captiveOf);
-export const isRuler = (s: GameState, officerId: string) => s.forces.some((f) => f.rulerId === officerId);
+/** 지금 세력을 이끄는 군주인가 (멸망해 재야가 된 옛 군주는 아니다) */
+export const isRuler = (s: GameState, officerId: string) => {
+  const o = s.officers.find((x) => x.id === officerId);
+  return !!o?.forceId && s.forces.some((f) => f.rulerId === officerId && f.id === o.forceId);
+};
+
+/** 도로를 따라 가장 가까운 그 세력의 도시 (자기 자신 제외). 없으면 null */
+export function nearestOwnCity(s: GameState, fromId: string, forceId: string): string | null {
+  const seen = new Set([fromId]);
+  let frontier = [fromId];
+  while (frontier.length) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const n of cityById(s, id).neighbors) {
+        if (seen.has(n)) continue;
+        seen.add(n);
+        if (cityById(s, n).forceId === forceId) return n;
+        next.push(n);
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
 export const rulerOf = (s: GameState, forceId: string) => officerById(s, forceOf(s, forceId)!.rulerId);
 
 export const seasonOf = (month: number) =>
@@ -93,6 +121,7 @@ export function endTurn(state: GameState): GameState {
   }
 
   s.acted = [];
+  s.monthsPlayed += 1;
   s.month += 1;
   if (s.month > 12) {
     s.month = 1;

@@ -4,7 +4,7 @@ import type { City, Officer } from '../data/types';
 import { canCommand, runCommand, type CommandId } from './commands';
 import { j } from './josa';
 import { nextRandom } from './random';
-import { RULES } from './rules';
+import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
 
@@ -64,13 +64,16 @@ export function runAiForces(state: GameState): GameState {
   const keepLog = s.log;
   const news: string[] = [];
   const pending: PendingAttack[] = [];
+  const diff = DIFFICULTY[s.difficulty ?? 'normal'];
+  const graced = s.monthsPlayed < diff.graceMonths;
 
   for (const f of s.forces.filter((x) => !x.isPlayer)) {
     const cities = s.cities.filter((c) => c.forceId === f.id);
     if (!cities.length) continue;
 
     // 1) 공격 (한 달에 한 번까지)
-    if (nextRandom(s) < RULES.aiAggression) {
+    const rested = (s.aiNextAttack?.[f.id] ?? 0) <= s.monthsPlayed;
+    if (rested && nextRandom(s) < diff.aggression) {
       let best: { from: City; to: City; ratio: number; officers: Officer[] } | null = null;
       for (const from of cities) {
         const mine = s.officers
@@ -83,8 +86,11 @@ export function runAiForces(state: GameState): GameState {
         for (const n of from.neighbors) {
           const to = cityById(s, n);
           if (to.forceId === f.id) continue;
+          const vsPlayer = !!forceOf(s, to.forceId)?.isPlayer;
+          if (vsPlayer && graced) continue;
           const ratio = atk / defensePower(s, to);
-          if (ratio >= RULES.aiAttackRatio && (!best || ratio > best.ratio)) best = { from, to, ratio, officers: go };
+          const need = vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio;
+          if (ratio >= need && (!best || ratio / need > best.ratio)) best = { from, to, ratio: ratio / need, officers: go };
         }
       }
       if (best) {
@@ -94,14 +100,16 @@ export function runAiForces(state: GameState): GameState {
           .map((o) => ({ officerId: o.id, type: suggestType(o), troops: Math.floor((total * o.stats.leadership) / sum / 100) * 100 }))
           .filter((p) => p.troops >= MIN_UNIT_TROOPS);
         if (picks.length && canExpedition(s, best.from.id, best.to.id, picks) === null) {
+          s.aiNextAttack = { ...s.aiNextAttack, [f.id]: s.monthsPlayed + 1 + diff.aiRest };
           const target = forceOf(s, best.to.forceId);
           if (target?.isPlayer) {
             // 플레이어 도시: 다음 달 초에 직접 방어 전투를 한다
             pending.push({ fromCityId: best.from.id, toCityId: best.to.id, picks });
             for (const p of picks) s.acted.push(p.officerId);
           } else {
-            s = autoBattle(startExpedition(s, best.from.id, best.to.id, picks));
-            news.push(...s.log.slice(0, 3).filter((l) => /점령|멸망|실패/.test(l)));
+            // 이 전투에서 새로 생긴 기록만 뉴스로 고른다
+            s = autoBattle(startExpedition({ ...s, log: [] }, best.from.id, best.to.id, picks));
+            news.push(...s.log.filter((l) => /점령|멸망|실패/.test(l)));
           }
         }
       }
@@ -155,6 +163,9 @@ export function startNextPending(state: GameState): GameState {
     const atk = forceOf(s, from.forceId)!;
     s = startExpedition(s2, from.id, to.id, picks);
     s.log = [`${j(atk.name, '이가')} ${j(to.name, '을를')} 공격해 왔다! 성을 지켜라`, ...s.log].slice(0, 80);
+    // 쳐들어온 쪽이 첫날 먼저 움직인다
+    const r = { seed: s.seed };
+    s = { ...s, battle: runAI(s.battle!, r, 'attack'), seed: r.seed };
   }
   return s;
 }

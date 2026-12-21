@@ -3,6 +3,8 @@ import scenarioData from './data/scenario-189.json';
 import type { Scenario } from './data/types';
 import type { CommandResult } from './game/commands';
 import { loadGame, saveGame, savedAt } from './game/save';
+import { TitleScreen } from './ui/TitleScreen';
+import { j } from './game/josa';
 import { createGame, playerForce, seasonOf, type GameState } from './game/state';
 import { advanceMonth } from './game/turn';
 import { MapView } from './render/MapView';
@@ -14,7 +16,14 @@ import './App.css';
 const scenario = scenarioData as Scenario;
 
 export default function App() {
-  const [state, setState] = useState<GameState>(() => createGame(scenario));
+  // 자동 테스트(?debug)는 제목 화면을 건너뛰고 바로 시작한다
+  const [game, setGame] = useState<GameState | null>(() => (location.search.includes('debug') ? createGame(scenario) : null));
+  if (!game) return <TitleScreen scenario={scenario} onStart={setGame} />;
+  return <Game initial={game} onQuit={() => setGame(null)} />;
+}
+
+function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
+  const [state, setState] = useState<GameState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
@@ -55,19 +64,20 @@ export default function App() {
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         <span className="idle">명령 대기 장수 {idle}명</span>
         <span className="spacer" />
+        <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         <button className="ghost" onClick={() => { saveGame(state); setToast({ text: '저장했어요', ok: true }); }}>저장</button>
         <button className="ghost" disabled={!savedAt()} onClick={() => {
           const s = loadGame();
           if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
         }}>불러오기</button>
-        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { setState(advanceMonth(state)); setToast(null); }}>턴 종료</button>
+        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); }}>턴 종료</button>
       </header>
       {state.outcome && (
         <div className="duel">
           <div className="duel-box">
             <h2>{state.outcome === 'victory' ? '천하통일' : '멸망'}</h2>
-            <p className="duel-result">{state.outcome === 'victory' ? `${state.year}년 ${state.month}월, ${player.name}이 천하를 통일했다!` : `${state.year}년 ${state.month}월, ${player.name}은 모든 도시를 잃었다`}</p>
-            <button className="end-turn" onClick={() => { setState(createGame(scenario)); setSelected(null); }}>처음부터 다시</button>
+            <p className="duel-result">{state.outcome === 'victory' ? `${state.year}년 ${state.month}월, ${j(player.name, '이가')} 천하를 통일했다!` : `${state.year}년 ${state.month}월, ${j(player.name, '은는')} 모든 도시를 잃었다`}</p>
+            <button className="end-turn" onClick={onQuit}>처음 화면으로</button>
           </div>
         </div>
       )}
@@ -101,7 +111,7 @@ export default function App() {
             </>
           )}
           <h3>기록</h3>
-          <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
+          <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : /점령|멸망|공격해 왔다|떠났다|달아났다/.test(l) ? 'news' : ''}>{l}</li>)}</ul>
         </aside>
       </main>
       )}

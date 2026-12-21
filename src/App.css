@@ -109,3 +109,19 @@
 .duel-box > .end-turn { display: block; margin: 0 auto; padding: 8px 24px; background: #a8322d; color: #fff; border: none; border-radius: 4px; font-family: inherit; font-size: 15px; cursor: pointer; }
 .prisoner-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #2b252044; }
 .prisoner-row .battle-actions { margin: 0; flex-wrap: nowrap; }
+
+/* 제목 화면 */
+.title-screen { height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #efe3c8 0%, #d9c9a4 70%, #b9a67c 100%); font-family: "Noto Serif KR", serif; color: #2b2520; }
+.title-box { width: 520px; padding: 36px 44px 40px; background: #f5ecd7ee; border: 1px solid #2b252055; box-shadow: 0 0 0 6px #f5ecd7aa, 0 0 0 7px #2b252033, 0 18px 40px #0004; }
+.title-box h1 { margin: 0; font-size: 46px; letter-spacing: .12em; text-align: center; }
+.title-box .sub { text-align: center; margin: 6px 0 18px; opacity: .75; }
+.title-box h3 { margin: 22px 0 8px; border-bottom: 1px solid #2b252055; }
+.title-box .difficulty, .title-box .continue { display: grid; gap: 8px; }
+.title-box .difficulty { grid-template-columns: repeat(3, 1fr); }
+.title-box .continue { grid-template-columns: 1fr 1fr; }
+.title-box .difficulty button, .title-box .continue button { display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; }
+.title-box .difficulty button.on { border: 2px solid #a8322d; background: #fff3e6; }
+.title-box button:disabled { opacity: .45; cursor: default; }
+.title-box small { font-size: 12px; opacity: .75; }
+.title-box .end-turn.big { display: block; width: 100%; margin-top: 12px; padding: 10px; font-size: 18px; background: #a8322d; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.log li.news { opacity: 1; color: #8a2622; font-weight: 600; }

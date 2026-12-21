@@ -1,8 +1,8 @@
 /** 밸런스 수치. 밸런스 조정은 이 파일만 고치면 된다. */
 export const RULES = {
   maxStat: 999, // 농업·상업·방어 상한
-  devCost: 100,
-  devFalloff: 1.25, // 개발 체감: 수치가 최대의 1.25배에 가까울수록 상승량이 줄어든다 // 농업·상업·성벽 명령 비용 (금)
+  devCost: 100, // 농업·상업·성벽 명령 비용 (금)
+  devFalloff: 1.25, // 개발 체감: 수치가 최대의 1.25배에 가까울수록 상승량이 줄어든다
   draftCost: 200, // 징병 비용 (금)
   draftBase: 1000, // 징병 기본 병력
   draftPerCharisma: 20, // 매력 1당 추가 병력
@@ -21,4 +21,20 @@ export const RULES = {
   aiAggression: 0.45, // 공격 조건이 맞을 때 실제로 공격할 확률 (한 세력 한 달에 한 번)
   aiKeepTroops: 0.2, // 출진할 때 도시에 남겨 두는 병력 비율
   aiRewardBelow: 65, // 이 충성도보다 낮은 장수에게 포상
+};
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+/** 난이도: AI가 플레이어를 얼마나 거세게 노리는가 */
+export const DIFFICULTY: Record<Difficulty, {
+  name: string;
+  desc: string;
+  graceMonths: number; // 시작 후 이 기간에는 AI가 플레이어 도시를 공격하지 않는다
+  vsPlayerRatio: number; // 플레이어 도시를 칠 때 필요한 전력 비
+  aggression: number; // AI 공격 확률
+  aiRest: number; // AI 세력이 한 번 출진한 뒤 다음 출진까지 쉬는 달 수
+}> = {
+  easy: { name: '쉬움', desc: '첫 1년은 공격받지 않고, 적이 신중해요', graceMonths: 12, vsPlayerRatio: 1.7, aggression: 0.3, aiRest: 4 },
+  normal: { name: '보통', desc: '첫 6개월은 공격받지 않아요', graceMonths: 6, vsPlayerRatio: 1.4, aggression: 0.4, aiRest: 3 },
+  hard: { name: '어려움', desc: '처음부터 사방에서 노려요', graceMonths: 0, vsPlayerRatio: RULES.aiAttackRatio, aggression: RULES.aiAggression, aiRest: 2 },
 };

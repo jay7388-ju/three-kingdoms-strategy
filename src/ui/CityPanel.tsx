@@ -23,9 +23,9 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   const owner = forceOf(state, city.forceId);
   const mine = city.forceId === me.id;
   const here = state.officers.filter((o) => o.cityId === city.id && !o.hidden);
-  const ours = here.filter((o) => o.forceId === city.forceId && city.forceId);
-  const free = here.filter((o) => !o.forceId);
-  const others = here.filter((o) => o.forceId && o.forceId !== city.forceId);
+  const ours = here.filter((o) => o.forceId === city.forceId && city.forceId && !o.captiveOf);
+  const free = here.filter((o) => !o.forceId && !o.captiveOf);
+  const others = here.filter((o) => o.captiveOf || (o.forceId && o.forceId !== city.forceId));
   const selected = ours.find((o) => o.id === officerId) ?? null;
 
   const run = (cmd: CommandId, target?: string) => {
@@ -89,7 +89,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
         ))}
         {others.map((o) => (
-          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>{forceOf(state, o.forceId)?.name}</em></li>
+          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>{o.captiveOf ? '포로' : forceOf(state, o.forceId)?.name}</em></li>
         ))}
         {here.length === 0 && <li className="none">없음</li>}
       </ul>

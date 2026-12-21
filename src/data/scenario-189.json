@@ -50,7 +50,7 @@
       "id": "liubiao",
       "name": "유표군",
       "rulerId": "liubiao",
-      "color": "#148f77",
+      "color": "#00a5a8",
       "isPlayer": false
     },
     {
@@ -64,14 +64,14 @@
       "id": "taoqian",
       "name": "도겸군",
       "rulerId": "taoqian",
-      "color": "#a04000",
+      "color": "#e08283",
       "isPlayer": false
     },
     {
       "id": "liuyan",
       "name": "유언군",
       "rulerId": "liuyan",
-      "color": "#1f618d",
+      "color": "#3b4a6b",
       "isPlayer": false
     },
     {

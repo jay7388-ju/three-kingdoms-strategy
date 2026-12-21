@@ -1,28 +1,46 @@
 import type { GameState } from './state';
 
-const KEY = 'tk-save-1';
-const VERSION = 3;
+/** 저장 칸: 직접 저장과, 턴이 끝날 때마다 덮어쓰는 자동 저장 */
+export type SaveSlot = 'manual' | 'auto';
 
-export function saveGame(s: GameState) {
-  localStorage.setItem(KEY, JSON.stringify({ version: VERSION, savedAt: new Date().toISOString(), state: s }));
+const KEYS: Record<SaveSlot, string> = { manual: 'tk-save-1', auto: 'tk-save-auto' };
+const VERSION = 4;
+
+export interface SaveInfo {
+  savedAt: string;
+  year: number;
+  month: number;
 }
 
-export function loadGame(): GameState | null {
-  const raw = localStorage.getItem(KEY);
-  if (!raw) return null;
+export function saveGame(s: GameState, slot: SaveSlot = 'manual') {
   try {
-    const data = JSON.parse(raw);
-    return data.version === VERSION ? (data.state as GameState) : null;
+    localStorage.setItem(KEYS[slot], JSON.stringify({ version: VERSION, savedAt: new Date().toISOString(), state: s }));
+  } catch {
+    // 저장 공간이 가득 찼거나 막혀 있으면 조용히 넘긴다 (자동 저장이 게임을 멈추면 안 된다)
+  }
+}
+
+function read(slot: SaveSlot): { version: number; savedAt: string; state: GameState } | null {
+  try {
+    const raw = localStorage.getItem(KEYS[slot]);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-export function savedAt(): string | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw).savedAt : null;
-  } catch {
-    return null;
-  }
+export function loadGame(slot: SaveSlot = 'manual'): GameState | null {
+  const data = read(slot);
+  if (!data) return null;
+  // 예전(3판) 저장은 난이도 보통, 유예 기간이 끝난 것으로 읽는다
+  if (data.version === 3) return { ...data.state, difficulty: 'normal', monthsPlayed: 99 };
+  return data.version === VERSION ? data.state : null;
 }
+
+export function saveInfo(slot: SaveSlot = 'manual'): SaveInfo | null {
+  const data = read(slot);
+  if (!data || (data.version !== VERSION && data.version !== 3)) return null;
+  return { savedAt: data.savedAt, year: data.state.year, month: data.state.month };
+}
+
+export const savedAt = (slot: SaveSlot = 'manual') => saveInfo(slot)?.savedAt ?? null;

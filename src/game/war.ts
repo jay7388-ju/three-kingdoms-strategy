@@ -3,7 +3,7 @@ import { BATTLE, UNIT_INFO } from '../battle/rules';
 import type { UnitType } from '../battle/types';
 import type { Officer } from '../data/types';
 import { nextRandom, randInt } from './random';
-import { cityById, forceOf, officerById, type GameState } from './state';
+import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
 import { j } from './josa';
 
 export interface ExpeditionPick {
@@ -102,7 +102,7 @@ export function resolveBattle(state: GameState): GameState {
   const news: string[] = [];
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
-  const isRulerId = (id: string) => s.forces.some((f) => f.rulerId === id);
+  const isRulerId = (id: string) => isRuler(s, id);
   // 이긴 쪽이 잡은 포로만 남는다. 군주는 끝내 탈출한다. 진 쪽이 잡았던 포로는 풀려난다.
   const prisoners = b.captured.filter((c) => c.bySide === winSide && winForceId && !isRulerId(c.officerId)).map((c) => c.officerId);
   for (const c of b.captured) {
@@ -111,8 +111,9 @@ export function resolveBattle(state: GameState): GameState {
   }
 
   if (b.result === 'attackerWin') {
-    // 수비 장수는 이웃한 자기 세력 도시로 달아나고, 갈 곳이 없으면 재야가 된다
-    const refuge = city.neighbors.map((n) => cityById(s, n)).find((c) => c.forceId && c.forceId === city.forceId);
+    // 수비 장수는 가장 가까운 자기 세력 도시로 달아나고, 갈 곳이 없으면 재야가 된다
+    const refugeId = city.forceId ? nearestOwnCity(s, city.id, city.forceId) : null;
+    const refuge = refugeId ? cityById(s, refugeId) : null;
     for (const o of s.officers.filter((x) => x.cityId === city.id && x.forceId && x.forceId === city.forceId && !prisoners.includes(x.id) && !x.captiveOf)) {
       if (refuge) {
         o.cityId = refuge.id;
@@ -121,7 +122,13 @@ export function resolveBattle(state: GameState): GameState {
         o.loyalty = 0;
       }
     }
-    if (refuge) refuge.troops += Math.floor(defTroops / 2);
+    // 이웃 도시로 물러났으면 남은 병사 절반이 따라간다
+    if (refuge && city.neighbors.includes(refuge.id)) refuge.troops += Math.floor(defTroops / 2);
+    // 이 도시에 갇혀 있던 수비 세력의 포로는 풀려난다
+    for (const o of s.officers.filter((x) => x.cityId === city.id && x.captiveOf && x.captiveOf === city.forceId)) {
+      releaseTo(s, o);
+      news.push(`갇혀 있던 ${j(o.name, '이가')} 성이 무너진 틈에 풀려났다`);
+    }
     city.forceId = atkForce.id;
     city.troops = atkTroops;
     city.training = Math.min(city.training, from.training);
@@ -164,8 +171,8 @@ export function resolveBattle(state: GameState): GameState {
 export function releaseTo(s: GameState, o: Officer) {
   o.captiveOf = undefined;
   o.captiveRefused = undefined;
-  const home = o.forceId ? s.cities.find((c) => c.forceId === o.forceId) : undefined;
-  if (home) o.cityId = home.id;
+  const homeId = o.forceId ? (cityById(s, o.cityId).forceId === o.forceId ? o.cityId : nearestOwnCity(s, o.cityId, o.forceId)) : null;
+  if (homeId) o.cityId = homeId;
   else { o.forceId = null; o.loyalty = 0; o.hidden = false; }
 }
 
