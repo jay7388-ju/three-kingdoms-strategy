@@ -19,7 +19,22 @@ export interface BattleUnit {
   // 전투력에 쓰는 값 (출진할 때 고정)
   leadership: number;
   war: number;
+  intelligence: number;
   training: number;
+  confused: number; // 남은 혼란 일수. 혼란 중에는 행동할 수 없다
+}
+
+export interface Capture {
+  officerId: string;
+  bySide: Side; // 사로잡은 쪽
+}
+
+export interface DuelRecord {
+  a: string; // 신청한 장수 이름
+  d: string;
+  rounds: { aHp: number; dHp: number; text: string }[];
+  winner: 'a' | 'd' | null; // null = 무승부
+  refused: boolean;
 }
 
 export interface BattleState {
@@ -36,5 +51,7 @@ export interface BattleState {
   cityDefense: number;
   keep: { x: number; y: number }; // 본성 칸
   log: string[];
+  captured: Capture[]; // 전투 중 사로잡은 장수
+  lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토
   result: null | 'attackerWin' | 'defenderWin';
 }

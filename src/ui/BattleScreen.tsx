@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { alive, attackUnit, endBattleTurn, estimateDamage, moveUnit, reachable, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
-import { TERRAIN_NAME, UNIT_INFO } from '../battle/rules';
+import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
+import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, useTactic } from '../battle/tactics';
+import { DuelDialog } from './DuelDialog';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
 import { cityById, forceOf, playerForce, type GameState } from '../game/state';
 import { resolveBattle } from '../game/war';
 import { BattleView, type Highlight } from '../render/BattleView';
+import { j } from '../game/josa';
 
 interface Props {
   state: GameState;
@@ -18,6 +21,7 @@ export function BattleScreen({ state, setState }: Props) {
   const me = playerForce(state);
   const mySide: Side = b.attackerForceId === me.id ? 'attack' : 'defend';
   const [selId, setSelId] = useState<string | null>(null);
+  const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' }>(null);
   const sel = b.units.find((u) => u.id === selId && !u.routed) ?? null;
   const city = cityById(state, b.cityId);
   const atk = forceOf(state, b.attackerForceId);
@@ -31,17 +35,30 @@ export function BattleScreen({ state, setState }: Props) {
   };
 
   const highlight: Highlight = useMemo(() => {
-    const h: Highlight = { move: new Set(), attack: new Set(), selected: sel?.id ?? null };
+    const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null };
     if (sel && sel.side === mySide && !sel.done && !b.result) {
+      if (mode) {
+        const list = mode.kind === 'duel' ? duelTargets(b, sel) : tacticTargets(b, sel, mode.id);
+        for (const t of list) h.special.add(`${t.x},${t.y}`);
+        return h;
+      }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
       for (const t of targetsFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
     }
     return h;
-  }, [b, sel, mySide]);
+  }, [b, sel, mySide, mode]);
 
   const onTile = (x: number, y: number) => {
     if (b.result) return;
     const u = unitAt(b, x, y);
+    if (sel && mode && u && highlight.special.has(`${x},${y}`)) {
+      const m = mode;
+      apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : useTactic(bb, r, sel.id, m.id, u.id)));
+      setMode(null);
+      setSelId(null);
+      return;
+    }
+    setMode(null);
     if (sel && sel.side === mySide && !sel.done) {
       if (u && u.side !== mySide && highlight.attack.has(`${x},${y}`)) {
         apply((bb, r) => attackUnit(bb, r, sel.id, u.id));
@@ -81,7 +98,8 @@ export function BattleScreen({ state, setState }: Props) {
       <div className="map-wrap">
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
           colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} />
-        {b.result && (
+        {b.lastDuel && <DuelDialog duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
+        {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
@@ -99,9 +117,19 @@ export function BattleScreen({ state, setState }: Props) {
         {sel && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
         {sel && sel.side === mySide && !sel.done && !b.result && (
           <div className="battle-actions">
-            <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setSelId(null); }}>대기</button>
-            {highlight.attack.size > 0 && <span className="hint">빨간 칸의 적을 누르면 공격해요</span>}
+            <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setSelId(null); setMode(null); }}>대기</button>
+            {availableTactics(sel).map((id) => (
+              <button key={id} className={mode?.kind === 'tactic' && mode.id === id ? 'on' : ''} title={TACTICS[id].desc}
+                disabled={tacticTargets(b, sel, id).length === 0}
+                onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
+            ))}
+            {duelTargets(b, sel).length > 0 && (
+              <button className={mode?.kind === 'duel' ? 'on' : ''} onClick={() => setMode(mode?.kind === 'duel' ? null : { kind: 'duel' })}>일기토</button>
+            )}
           </div>
+        )}
+        {sel && sel.side === mySide && !sel.done && !b.result && (
+          <p className="hint">{mode ? (mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
         )}
         {!b.result && (
           <div className="battle-actions">
@@ -140,8 +168,15 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       <h3>{u.name} <small>{UNIT_INFO[u.type].name} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move} · 사거리 {UNIT_INFO[u.type].range}</p>
+      <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
       {mine && enemies.map((t) => (
         <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {estimateDamage(b, u, t).toLocaleString()}</p>
+      ))}
+      {mine && availableTactics(u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || id === 'rally').slice(0, 3).map((t) => (
+        <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>
+      )))}
+      {mine && duelTargets(b, u).map((t) => (
+        <p key={'d' + t.id} className="est tac">일기토 → {t.name} (무력 {t.war}){acceptsDuel(u, t) ? '' : ' · 피할 것 같아요'}</p>
       ))}
     </div>
   );

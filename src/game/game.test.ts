@@ -112,3 +112,16 @@ describe('월말', () => {
     }
   });
 });
+
+import { j } from './josa';
+describe('조사', () => {
+  it('받침에 맞춘다', () => {
+    expect(j('여포', '을를')).toBe('여포를');
+    expect(j('조인', '을를')).toBe('조인을');
+    expect(j('조조군', '이가')).toBe('조조군이');
+    expect(j('진류', '으로')).toBe('진류로');
+    expect(j('허창', '으로')).toBe('허창으로');
+    expect(j('업', '으로')).toBe('업으로');
+    expect(j('관우', '과와')).toBe('관우와');
+  });
+});

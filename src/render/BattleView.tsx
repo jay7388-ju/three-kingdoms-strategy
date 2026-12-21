@@ -10,6 +10,7 @@ const FONT = '"Noto Serif KR", "Nanum Myeongjo", serif';
 export interface Highlight {
   move: Set<string>; // "x,y"
   attack: Set<string>; // 공격할 수 있는 적 위치
+  special: Set<string>; // 계략·일기토 대상 위치
   selected: string | null; // 선택한 부대 id
 }
 
@@ -129,6 +130,10 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
       const [x, y] = key.split(',').map(Number);
       L.over.rect(x * T + 2, y * T + 2, T - 4, T - 4).fill({ color: 0xa8322d, alpha: 0.25 }).stroke({ width: 2.5, color: 0xa8322d });
     }
+    for (const key of highlight.special) {
+      const [x, y] = key.split(',').map(Number);
+      L.over.rect(x * T + 2, y * T + 2, T - 4, T - 4).fill({ color: 0x7d3c98, alpha: 0.25 }).stroke({ width: 2.5, color: 0x7d3c98 });
+    }
     L.units.removeChildren().forEach((c) => c.destroy({ children: true }));
     const nameStyle = new TextStyle({ fontFamily: FONT, fontSize: 17, fill: 0xffffff, fontWeight: '700' });
     const typeStyle = new TextStyle({ fontFamily: FONT, fontSize: 10, fill: INK, fontWeight: '700' });
@@ -142,6 +147,9 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
       g.circle(1, 2, 19).fill({ color: INK, alpha: 0.35 });
       g.circle(0, 0, 19).fill(col).stroke({ width: 2, color: INK });
       if (u.done) g.circle(0, 0, 19).fill({ color: 0x000000, alpha: 0.35 });
+      if (u.confused > 0) {
+        for (let k = 0; k < 3; k++) g.circle(-12 + k * 12, -24, 3.5).fill(0xf4d03f).stroke({ width: 1, color: INK });
+      }
       // 병력·사기 막대
       const w = 38;
       g.rect(-w / 2, 20, w, 4).fill({ color: INK, alpha: 0.5 });

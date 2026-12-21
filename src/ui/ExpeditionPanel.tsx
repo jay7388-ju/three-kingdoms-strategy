@@ -30,7 +30,16 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId) : [];
 
   const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) =>
-    setPicked((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
+    setPicked((p) => {
+      const next = { ...p, [id]: { ...p[id], ...patch } };
+      // 출진 장수를 넣거나 빼면 병력을 다시 고르게 나눈다
+      if ('on' in patch) {
+        const on = Object.keys(next).filter((k) => next[k].on);
+        const each = Math.max(MIN_UNIT_TROOPS, Math.floor((city.troops * 0.9) / Math.max(1, on.length) / 100) * 100);
+        for (const k of on) next[k] = { ...next[k], troops: each };
+      }
+      return next;
+    });
 
   return (
     <div className="expedition">

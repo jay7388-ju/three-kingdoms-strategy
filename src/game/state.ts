@@ -2,6 +2,7 @@ import type { BattleState } from '../battle/types';
 import type { City, Force, Officer, Scenario } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { RULES } from './rules';
+import { j } from './josa';
 
 export interface GameState {
   year: number;
@@ -33,7 +34,7 @@ export const playerForce = (s: GameState) => s.forces.find((f) => f.isPlayer)!;
 export const forceOf = (s: GameState, id: string | null) => s.forces.find((f) => f.id === id) ?? null;
 export const cityById = (s: GameState, id: string) => s.cities.find((c) => c.id === id)!;
 export const officerById = (s: GameState, id: string) => s.officers.find((o) => o.id === id)!;
-export const officersIn = (s: GameState, cityId: string) => s.officers.filter((o) => o.cityId === cityId);
+export const officersIn = (s: GameState, cityId: string) => s.officers.filter((o) => o.cityId === cityId && !o.captiveOf);
 export const isRuler = (s: GameState, officerId: string) => s.forces.some((f) => f.rulerId === officerId);
 export const rulerOf = (s: GameState, forceId: string) => officerById(s, forceOf(s, forceId)!.rulerId);
 
@@ -73,10 +74,10 @@ export function endTurn(state: GameState): GameState {
 
   // 충성도가 낮은 장수는 떠날 수 있다
   for (const o of s.officers) {
-    if (!o.forceId || isRuler(s, o.id) || o.loyalty >= RULES.leaveLoyalty) continue;
+    if (!o.forceId || o.captiveOf || isRuler(s, o.id) || o.loyalty >= RULES.leaveLoyalty) continue;
     if (nextRandom(s) < (RULES.leaveLoyalty - o.loyalty) / 100) {
       const f = forceOf(s, o.forceId)!;
-      if (f.isPlayer) news.push(`${o.name}이(가) 불만을 품고 떠났다`);
+      if (f.isPlayer) news.push(`${j(o.name, '이가')} 불만을 품고 떠났다`);
       o.forceId = null;
       o.loyalty = 0;
     }

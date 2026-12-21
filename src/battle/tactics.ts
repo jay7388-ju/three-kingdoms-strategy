@@ -1,0 +1,144 @@
+import { nextRandom, randInt } from '../game/random';
+import { alive, checkEnd, damage, rout, tileAt } from './battle';
+import { BATTLE, TACTICS, type TacticId } from './rules';
+import type { BattleState, BattleUnit, DuelRecord } from './types';
+import { j } from '../game/josa';
+
+type Rng = { seed: number };
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** 계략 성공 확률: 지력 차이로 정해진다 */
+export function tacticChance(u: BattleUnit, id: TacticId, t: BattleUnit): number {
+  if (id === 'rally') return Math.min(0.95, 0.5 + u.intelligence / 200);
+  const base = id === 'fire' ? 0.4 : 0.3;
+  return Math.max(0.05, Math.min(0.9, base + (u.intelligence - t.intelligence) / 100));
+}
+
+/** 이 부대가 쓸 수 있는 계략 */
+export function availableTactics(u: BattleUnit): TacticId[] {
+  if (!u.officerId) return [];
+  return (Object.keys(TACTICS) as TacticId[]).filter((id) => u.intelligence >= TACTICS[id].minInt);
+}
+
+/** 계략 대상이 될 수 있는 부대 */
+export function tacticTargets(b: BattleState, u: BattleUnit, id: TacticId): BattleUnit[] {
+  const enemy = TACTICS[id].enemy;
+  return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= BATTLE.tacticRange);
+}
+
+export function useTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId, targetId: string): BattleState {
+  const b = structuredClone(b0);
+  const u = b.units.find((v) => v.id === unitId)!;
+  const t = b.units.find((v) => v.id === targetId)!;
+  if (u.done || b.result || !availableTactics(u).includes(id) || !tacticTargets(b, u, id).some((x) => x.id === t.id)) return b0;
+  u.moved = true;
+  u.done = true;
+  const name = TACTICS[id].name;
+  if (nextRandom(r) >= tacticChance(u, id, t)) {
+    b.log.unshift(`${u.name}의 ${name} → ${t.name}: 실패`);
+    return b;
+  }
+  if (id === 'fire') {
+    const terrain = tileAt(b, t.x, t.y);
+    const mul = terrain === 'forest' ? 1.5 : terrain === 'river' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
+    const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * (0.9 + nextRandom(r) * 0.2)));
+    b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);
+    damage(b, r, t, loss, 8);
+  } else if (id === 'confuse') {
+    t.confused = 3; // 이번 날 + 다음 이틀 → 날이 바뀔 때 줄어 실제로 이틀
+    t.moved = true;
+    t.done = true;
+    b.log.unshift(`${u.name}의 혼란 → ${t.name}: 부대가 혼란에 빠졌다!`);
+  } else {
+    const gain = 10 + Math.floor(u.intelligence / 10);
+    t.morale = Math.min(100, t.morale + gain);
+    b.log.unshift(`${u.name}의 고무 → ${t.name}: 사기 +${gain}`);
+  }
+  checkEnd(b);
+  return b;
+}
+
+/** 일기토 신청이 가능한 이웃 적 장수 부대 */
+export function duelTargets(b: BattleState, u: BattleUnit): BattleUnit[] {
+  if (!u.officerId) return [];
+  return b.units.filter((o) => !o.routed && o.side !== u.side && o.officerId && dist(o, u) === 1);
+}
+
+/** 상대가 일기토를 받아들이는가: 자기 무력이 크게 밀리지 않으면 받는다 */
+export const acceptsDuel = (challenger: BattleUnit, target: BattleUnit) => target.war >= challenger.war - 12;
+
+export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string): BattleState {
+  const b = structuredClone(b0);
+  const a = b.units.find((v) => v.id === unitId)!;
+  const d = b.units.find((v) => v.id === targetId)!;
+  if (a.done || b.result || !duelTargets(b, a).some((x) => x.id === d.id)) return b0;
+  a.moved = true;
+  a.done = true;
+  const rec: DuelRecord = { a: a.name, d: d.name, rounds: [], winner: null, refused: false };
+  if (!acceptsDuel(a, d)) {
+    rec.refused = true;
+    a.morale = Math.min(100, a.morale + 5);
+    d.morale = Math.max(0, d.morale - 10);
+    b.log.unshift(`${j(d.name, '은는')} ${a.name}의 일기토를 피했다 (사기 하락)`);
+    b.lastDuel = rec;
+    if (d.morale <= 0) rout(b, r, d);
+    checkEnd(b);
+    return b;
+  }
+  let aHp = 100, dHp = 100;
+  const strike = (atk: BattleUnit, def: BattleUnit) => {
+    const roll = nextRandom(r);
+    const hitChance = 0.55 + (atk.war - def.war) / 120;
+    if (roll > hitChance) return { dmg: 0, text: `${j(def.name, '이가')} ${atk.name}의 공격을 막아냈다` };
+    const crit = nextRandom(r) < 0.12 + Math.max(0, atk.war - 85) / 100;
+    const dmg = Math.floor((8 + atk.war / 8 + randInt(r, 0, 6)) * (crit ? 2 : 1));
+    return { dmg, text: crit ? `${atk.name}의 회심의 일격! ${def.name}에게 ${dmg}` : `${atk.name}의 공격이 ${def.name}에게 ${dmg}` };
+  };
+  for (let i = 0; i < BATTLE.duelRounds && aHp > 0 && dHp > 0; i++) {
+    const s1 = strike(a, d);
+    dHp = Math.max(0, dHp - s1.dmg);
+    rec.rounds.push({ aHp, dHp, text: s1.text });
+    if (dHp <= 0) break;
+    const s2 = strike(d, a);
+    aHp = Math.max(0, aHp - s2.dmg);
+    rec.rounds.push({ aHp, dHp, text: s2.text });
+  }
+  const finish = (win: BattleUnit, lose: BattleUnit) => {
+    win.morale = Math.min(100, win.morale + 20);
+    b.log.unshift(`일기토: ${j(win.name, '이가')} ${j(lose.name, '을를')} 꺾었다!`);
+    lose.morale = 0;
+    damage(b, r, lose, Math.floor(lose.troops * 0.1), 0, BATTLE.duelCaptureBonus);
+  };
+  if (dHp <= 0) { rec.winner = 'a'; finish(a, d); }
+  else if (aHp <= 0) { rec.winner = 'd'; finish(d, a); }
+  else {
+    b.log.unshift(`일기토: ${j(a.name, '과와')} ${j(d.name, '은는')} 승부를 내지 못했다`);
+  }
+  b.lastDuel = rec;
+  checkEnd(b);
+  return b;
+}
+
+/** AI 보조: 공격 대신 쓸 만한 계략이나 일기토가 있으면 실행한다. 아무것도 안 했으면 null */
+export function aiSpecial(b: BattleState, r: Rng, u: BattleUnit): BattleState | null {
+  // 일기토: 무력이 크게 앞서면 가끔 신청
+  for (const t of duelTargets(b, u)) {
+    if (u.war >= t.war + 8 && acceptsDuel(u, t) && nextRandom(r) < 0.35) return duel(b, r, u.id, t.id);
+  }
+  // 계략: 지력이 높으면 성공 확률이 좋은 대상에게
+  for (const id of availableTactics(u)) {
+    if (id === 'rally') {
+      const low = tacticTargets(b, u, id).find((t) => t.morale < 45);
+      if (low) return useTactic(b, r, u.id, id, low.id);
+      continue;
+    }
+    const cands = tacticTargets(b, u, id).filter((t) => tacticChance(u, id, t) >= 0.55);
+    if (!cands.length) continue;
+    const t = cands.reduce((x, y) => (y.troops > x.troops ? y : x));
+    if (id === 'confuse' && t.confused > 0) continue;
+    if (nextRandom(r) < 0.6) return useTactic(b, r, u.id, id, t.id);
+  }
+  return null;
+}
+
+export const enemiesLeft = (b: BattleState, side: 'attack' | 'defend') => alive(b, side).length;

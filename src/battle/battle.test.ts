@@ -8,7 +8,7 @@ import { BATTLE } from './rules';
 import type { UnitType } from './types';
 
 const scenario = scenarioData as Scenario;
-const unit = (name: string, type: UnitType, troops = 5000) => ({ officerId: null, name, type, troops, leadership: 70, war: 70, training: 60 });
+const unit = (name: string, type: UnitType, troops = 5000) => ({ officerId: null, name, type, troops, leadership: 70, war: 70, intelligence: 50, training: 60 });
 
 describe('전장', () => {
   it('같은 도시는 늘 같은 지형이고, 본성이 있다', () => {

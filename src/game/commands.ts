@@ -2,6 +2,7 @@ import type { City, Officer } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { RULES } from './rules';
 import { cityById, isRuler, officerById, rulerOf, type GameState } from './state';
+import { j } from './josa';
 
 export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'reward';
 
@@ -34,7 +35,7 @@ export interface CommandResult {
 export function canCommand(s: GameState, officerId: string, cmd: CommandId): string | null {
   const o = officerById(s, officerId);
   const c = cityById(s, o.cityId);
-  if (!o.forceId || c.forceId !== o.forceId) return '아군 도시에 있는 아군 장수만 명령할 수 있다';
+  if (!o.forceId || o.captiveOf || c.forceId !== o.forceId) return '아군 도시에 있는 아군 장수만 명령할 수 있다';
   if (cmd !== 'reward' && s.acted.includes(o.id)) return '이번 달에 이미 명령을 받았다';
   const info = COMMANDS.find((x) => x.id === cmd);
   const cost = cmd === 'reward' ? RULES.rewardCost : info?.cost ?? 0;
@@ -88,7 +89,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       c.training = Math.floor((c.training * c.troops) / (c.troops + got));
       c.troops += got;
       c.population -= got;
-      return finish(s, o, `${c.name}: ${o.name}이(가) 병사 ${got.toLocaleString()}명을 모았다 (훈련도 ${c.training})`);
+      return finish(s, o, `${c.name}: ${j(o.name, '이가')} 병사 ${got.toLocaleString()}명을 모았다 (훈련도 ${c.training})`);
     }
     case 'train': {
       const before = c.training;
@@ -101,38 +102,38 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       if (hidden.length && nextRandom(s) < pFind) {
         const found = hidden[randInt(s, 0, hidden.length - 1)];
         found.hidden = false;
-        return finish(s, o, `${c.name}: ${o.name}이(가) 재야의 인재 ${found.name}을(를) 찾아냈다!`);
+        return finish(s, o, `${c.name}: ${j(o.name, '이가')} 재야의 인재 ${j(found.name, '을를')} 찾아냈다!`);
       }
       const roll = nextRandom(s);
       if (roll < 0.4) {
         const g = randInt(s, 50, 200);
         c.gold += g;
-        return finish(s, o, `${c.name}: ${o.name}이(가) 금 ${g}을(를) 찾았다`);
+        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 금 ${g} 획득`);
       }
       if (roll < 0.6) {
         const f = randInt(s, 500, 2000);
         c.food += f;
-        return finish(s, o, `${c.name}: ${o.name}이(가) 병량 ${f.toLocaleString()}을(를) 찾았다`);
+        return finish(s, o, `${c.name}: ${o.name}의 탐색으로 병량 ${f.toLocaleString()} 획득`);
       }
       return finish(s, o, `${c.name}: ${o.name}의 탐색은 성과가 없었다`);
     }
     case 'recruit': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : undefined;
-      if (!t || t.forceId || t.hidden || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
+      if (!t || t.forceId || t.hidden || t.captiveOf || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
       const ruler = rulerOf(s, o.forceId!);
       const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300));
       if (nextRandom(s) < p) {
         t.forceId = o.forceId;
         t.loyalty = 70 + randInt(s, 0, 15);
-        return finish(s, o, `${c.name}: ${t.name}이(가) ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`);
+        return finish(s, o, `${c.name}: ${j(t.name, '이가')} ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`);
       }
-      return finish(s, o, `${c.name}: ${t.name}은(는) ${o.name}의 권유를 거절했다`);
+      return finish(s, o, `${c.name}: ${j(t.name, '은는')} ${o.name}의 권유를 거절했다`);
     }
     case 'move': {
       const dest = targetId ? s.cities.find((x) => x.id === targetId) : undefined;
       if (!dest || dest.forceId !== o.forceId || !c.neighbors.includes(dest.id)) return { state, ok: false, message: '이웃한 아군 도시를 골라야 한다' };
       o.cityId = dest.id;
-      return finish(s, o, `${o.name}이(가) ${c.name}에서 ${dest.name}(으)로 이동했다`);
+      return finish(s, o, `${j(o.name, '이가')} ${c.name}에서 ${j(dest.name, '으로')} 이동했다`);
     }
     case 'reward': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : o;
@@ -142,7 +143,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       const before = t.loyalty;
       t.loyalty = Math.min(100, before + 8 + randInt(s, 0, 4));
       // 포상은 명령 횟수를 쓰지 않는다
-      s.log = [`${t.name}에게 금 ${RULES.rewardCost}을(를) 내렸다. 충성 ${before} → ${t.loyalty}`, ...s.log].slice(0, 80);
+      s.log = [`${t.name}에게 금 ${RULES.rewardCost} 포상. 충성 ${before} → ${t.loyalty}`, ...s.log].slice(0, 80);
       return { state: s, ok: true, message: s.log[0] };
     }
   }

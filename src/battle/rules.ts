@@ -12,6 +12,17 @@ export const BATTLE = {
   counterPenalty: 0.8, // 상성 열세
   moraleLossPerTroopShare: 60, // 병력 1% 잃을 때 사기 0.6 감소
   moraleWinGain: 4, // 공격해 이긴 쪽 사기 상승
+  captureChance: 0.25, // 장수 부대가 무너질 때 사로잡힐 확률
+  duelCaptureBonus: 0.35, // 일기토에서 져서 무너지면 추가 확률
+  tacticRange: 3, // 계략 사거리
+  duelRounds: 10,
+};
+
+export type TacticId = 'fire' | 'confuse' | 'rally';
+export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: boolean; minInt: number }> = {
+  fire: { name: '화계', desc: '불을 놓아 병력과 사기를 깎는다. 숲에서 더 강하고 강·성에서는 약하다', enemy: true, minInt: 50 },
+  confuse: { name: '혼란', desc: '적 부대를 이틀 동안 움직이지 못하게 한다', enemy: true, minInt: 60 },
+  rally: { name: '고무', desc: '아군 부대(자신 포함)의 사기를 올린다', enemy: false, minInt: 40 },
 };
 
 export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; atk: number; def: number; beats: UnitType }> = {

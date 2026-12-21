@@ -1,6 +1,8 @@
 import { nextRandom, randInt } from '../game/random';
 import { BATTLE, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
+import { aiSpecial } from './tactics';
+import { j } from '../game/josa';
 
 type Rng = { seed: number };
 
@@ -11,6 +13,7 @@ export interface UnitPlan {
   troops: number;
   leadership: number;
   war: number;
+  intelligence: number;
   training: number;
 }
 
@@ -84,7 +87,9 @@ export function createBattle(opts: {
       routed: false,
       leadership: p.leadership,
       war: p.war,
+      intelligence: p.intelligence,
       training: p.training,
+      confused: 0,
     };
   };
   return {
@@ -104,6 +109,8 @@ export function createBattle(opts: {
     cityDefense: opts.cityDefense,
     keep,
     log: ['전투 시작'],
+    captured: [],
+    lastDuel: null,
     result: null,
   };
 }
@@ -181,13 +188,24 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
 
 function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
   const dmg = Math.min(d.troops, Math.max(1, Math.floor(estimateDamage(b, a, d) * rate * (0.9 + nextRandom(r) * 0.2))));
-  d.troops -= dmg;
-  d.morale = Math.max(0, d.morale - Math.ceil((dmg / d.maxTroops) * BATTLE.moraleLossPerTroopShare));
-  if (d.troops <= 0 || d.morale <= 0) {
-    d.routed = true;
-    b.log.unshift(`${d.name} 부대가 무너졌다!`);
-  }
+  damage(b, r, d, dmg, 0);
   return dmg;
+}
+
+/** 병력·사기 피해를 주고, 무너지면 사로잡을지 굴린다 */
+export function damage(b: BattleState, r: Rng, d: BattleUnit, troops: number, morale: number, captureBonus = 0) {
+  d.troops = Math.max(0, d.troops - troops);
+  d.morale = Math.max(0, d.morale - morale - Math.ceil((troops / d.maxTroops) * BATTLE.moraleLossPerTroopShare));
+  if (!d.routed && (d.troops <= 0 || d.morale <= 0)) rout(b, r, d, captureBonus);
+}
+
+export function rout(b: BattleState, r: Rng, d: BattleUnit, captureBonus = 0) {
+  d.routed = true;
+  b.log.unshift(`${d.name} 부대가 무너졌다!`);
+  if (d.officerId && nextRandom(r) < BATTLE.captureChance + captureBonus) {
+    b.captured.push({ officerId: d.officerId, bySide: d.side === 'attack' ? 'defend' : 'attack' });
+    b.log.unshift(`${j(d.name, '을를')} 사로잡았다!`);
+  }
 }
 
 /** 이동. 새 상태를 돌려준다. */
@@ -234,7 +252,7 @@ export function waitUnit(b0: BattleState, unitId: string): BattleState {
   return b;
 }
 
-function checkEnd(b: BattleState) {
+export function checkEnd(b: BattleState) {
   if (b.result) return;
   if (alive(b, 'attack').length === 0) {
     b.result = 'defenderWin';
@@ -272,6 +290,17 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
         if (score > bestScore) { bestScore = score; bestSpot = [x, y]; bestTarget = t; }
       }
     }
+    if (u.confused > 0) continue;
+    if (bestSpot && bestTarget && !(u.intelligence >= 80 && bestScore < 400)) {
+      if (bestSpot[0] !== u.x || bestSpot[1] !== u.y) b = moveUnit(b, u.id, bestSpot[0], bestSpot[1]);
+      if (b.result) break;
+      b = attackUnit(b, r, u.id, bestTarget.id);
+      continue;
+    }
+
+    // 계략·일기토 (지금 자리에서)
+    const special = aiSpecial(b, r, u);
+    if (special) { b = special; continue; }
     if (bestSpot && bestTarget) {
       if (bestSpot[0] !== u.x || bestSpot[1] !== u.y) b = moveUnit(b, u.id, bestSpot[0], bestSpot[1]);
       if (b.result) break;
@@ -333,12 +362,21 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): Battle
   if (b.result) return b;
   b = structuredClone(b);
   b.day += 1;
-  for (const u of b.units) { u.moved = false; u.done = false; }
+  for (const u of b.units) {
+    u.moved = false;
+    u.done = false;
+    if (u.confused > 0) {
+      u.confused -= 1;
+      if (u.confused > 0) { u.moved = true; u.done = true; } // 아직 혼란: 이번 날도 못 움직인다
+      else b.log.unshift(`${u.name} 부대가 혼란에서 벗어났다`);
+    }
+  }
   if (b.day > b.maxDays) {
     b.result = 'defenderWin';
     b.log.unshift(`${b.maxDays}일이 지나 공격군이 물러났다`);
   } else {
-    b.log.unshift(`── ${b.day}일째 ──`);
+    if (b.log[0]?.startsWith('──')) b.log[0] = `── ${b.day}일째 ──`; // 아무 일 없던 날은 줄을 합친다
+    else b.log.unshift(`── ${b.day}일째 ──`);
   }
   return b;
 }

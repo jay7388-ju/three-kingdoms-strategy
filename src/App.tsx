@@ -7,6 +7,7 @@ import { createGame, endTurn, playerForce, seasonOf, type GameState } from './ga
 import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
+import { PrisonerDialog } from './ui/PrisonerDialog';
 import './App.css';
 
 const scenario = scenarioData as Scenario;
@@ -17,7 +18,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
   useEffect(() => {
-    if (location.search.includes('debug')) (window as unknown as { __state: GameState }).__state = state;
+    if (location.search.includes('debug')) Object.assign(window, { __state: state, __setState: setState });
   }, [state]);
   const player = playerForce(state);
   const city = state.cities.find((c) => c.id === selected) ?? null;
@@ -64,6 +65,7 @@ export default function App() {
       <main className="body">
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} />
+          <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
           {toast && <div className={`toast ${toast.ok ? '' : 'bad'}`} onClick={() => setToast(null)}>{toast.text}</div>}
         </div>
         <aside className="panel">

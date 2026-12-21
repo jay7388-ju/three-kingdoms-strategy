@@ -23,6 +23,8 @@ export interface Officer {
   cityId: CityId; // 현재 위치
   loyalty: number; // 충성도 0~100 (군주는 100)
   hidden?: boolean; // 재야 장수 중 아직 탐색으로 찾지 못한 사람
+  captiveOf?: string; // 포로라면 붙잡고 있는 세력 id
+  captiveRefused?: boolean; // 포로가 등용을 한 번 거절했다
   // 6단계 RPG 성장용 (지금은 기본값)
   level: number;
   exp: number;
