@@ -3,6 +3,7 @@ import type { City, Force, Officer, Scenario } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { RULES, type Difficulty } from './rules';
 import { j } from './josa';
+import { expirePacts } from './diplomacy';
 
 export interface GameState {
   year: number;
@@ -17,6 +18,8 @@ export interface GameState {
   outcome?: 'victory' | 'defeat'; // 게임 끝
   difficulty: Difficulty;
   monthsPlayed: number; // 시작 후 지난 달 수
+  pacts?: import('./diplomacy').Pact[]; // 동맹·휴전
+  offers?: import('./diplomacy').Offer[]; // AI가 플레이어에게 보낸 외교 제안
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   log: string[];
 }
@@ -31,6 +34,8 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
   return {
     difficulty,
     monthsPlayed: 0,
+    pacts: [],
+    offers: [],
     year: scenario.startYear,
     month: scenario.startMonth,
     forces: structuredClone(scenario.forces),
@@ -122,6 +127,7 @@ export function endTurn(state: GameState): GameState {
 
   s.acted = [];
   s.monthsPlayed += 1;
+  news.push(...expirePacts(s));
   s.month += 1;
   if (s.month > 12) {
     s.month = 1;

@@ -3,6 +3,7 @@ import { BATTLE } from '../battle/rules';
 import type { City, Officer } from '../data/types';
 import { canCommand, runCommand, type CommandId } from './commands';
 import { j } from './josa';
+import { aiDiplomacy, atWar } from './diplomacy';
 import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
@@ -65,6 +66,7 @@ export function runAiForces(state: GameState): GameState {
   const news: string[] = [];
   const pending: PendingAttack[] = [];
   const diff = DIFFICULTY[s.difficulty ?? 'normal'];
+  s.offers = []; // 지난달 제안 중 답하지 않은 것은 사라진다
   const graced = s.monthsPlayed < diff.graceMonths;
 
   for (const f of s.forces.filter((x) => !x.isPlayer)) {
@@ -85,7 +87,7 @@ export function runAiForces(state: GameState): GameState {
         const atk = attackPower(from, go);
         for (const n of from.neighbors) {
           const to = cityById(s, n);
-          if (to.forceId === f.id) continue;
+          if (to.forceId === f.id || !atWar(s, f.id, to.forceId)) continue;
           const vsPlayer = !!forceOf(s, to.forceId)?.isPlayer;
           if (vsPlayer && graced) continue;
           const ratio = atk / defensePower(s, to);
@@ -114,6 +116,9 @@ export function runAiForces(state: GameState): GameState {
         }
       }
     }
+
+    // 외교: 휴전·동맹, 플레이어에게 제안, 이간
+    news.push(...aiDiplomacy(s, f.id));
 
     // 2) 충성이 낮은 장수에게 포상
     for (const o of s.officers.filter((x) => x.forceId === f.id && !x.captiveOf && !isRuler(s, x.id) && x.loyalty < RULES.aiRewardBelow)) {
@@ -150,7 +155,7 @@ export function startNextPending(state: GameState): GameState {
     s = { ...s, pendingAttacks: rest };
     const from = cityById(s, p.fromCityId);
     const to = cityById(s, p.toCityId);
-    if (!from.forceId || from.forceId === to.forceId) continue;
+    if (!from.forceId || from.forceId === to.forceId || !atWar(s, from.forceId, to.forceId)) continue;
     // 병력이 줄었으면 비율대로 줄인다
     const want = p.picks.reduce((a, x) => a + x.troops, 0);
     const scale = Math.min(1, (from.troops * (1 - RULES.aiKeepTroops)) / want);

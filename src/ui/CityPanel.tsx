@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import type { City, Officer } from '../data/types';
-import { COMMANDS, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { RULES } from '../game/rules';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, type GameState } from '../game/state';
 
@@ -42,7 +43,19 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
         .map((n) => state.cities.find((c) => c.id === n)!)
         .filter((c) => c.forceId === me.id)
         .map((c) => ({ id: c.id, label: c.name }));
+    if (!selected) return [];
+    const pct = (p: number) => `${Math.round(p * 100)}%`;
+    if (cmd === 'alliance' || cmd === 'truce')
+      return pactTargets(state, me.id, cmd).map((f) => ({ id: f.id, label: `${f.name} · 성공 ${pct(pactChance(state, selected, f.id, cmd))}` }));
+    if (cmd === 'sow')
+      return sowTargets(state, selected).map((o) => ({ id: o.id, label: `${o.name} (${forceOf(state, o.forceId)?.name}, 충성 ${o.loyalty}) · 성공 ${pct(sowChance(selected, o))}` }));
+    if (cmd === 'rumor')
+      return rumorTargets(state, selected).map((c) => ({ id: c.id, label: `${c.name} (${forceOf(state, c.forceId)?.name}) · 성공 ${pct(rumorChance(state, selected, c))}` }));
     return [];
+  };
+  const prompt: Partial<Record<CommandId, string>> = {
+    recruit: '누구를 등용할까요?', move: '어디로 옮길까요?', alliance: '어느 세력에 동맹을 청할까요?',
+    truce: '어느 세력에 휴전을 청할까요?', sow: '누구를 이간할까요?', rumor: '어느 도시에 소문을 퍼뜨릴까요?',
   };
 
   return (
@@ -100,12 +113,12 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           <div className="grid">
             {COMMANDS.map((cmd) => {
               let why = canCommand(state, selected.id, cmd.id);
-              if (!why && (cmd.id === 'recruit' || cmd.id === 'move') && targets(cmd.id).length === 0)
-                why = cmd.id === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없다' : '이웃한 아군 도시가 없다';
+              if (!why && NEEDS_TARGET.includes(cmd.id) && targets(cmd.id).length === 0)
+                why = cmd.id === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없다' : cmd.id === 'move' ? '이웃한 아군 도시가 없다' : '대상이 없다';
               return (
                 <button key={cmd.id} disabled={!!why} title={why ?? `${cmd.desc} (${cmd.stat}${cmd.cost ? `, 금 ${cmd.cost}` : ''})`}
                   className={pending === cmd.id ? 'on' : ''}
-                  onClick={() => (cmd.id === 'recruit' || cmd.id === 'move' ? setPending(cmd.id) : run(cmd.id))}>
+                  onClick={() => (NEEDS_TARGET.includes(cmd.id) ? setPending(pending === cmd.id ? null : cmd.id) : run(cmd.id))}>
                   {cmd.label}
                   <small>{cmd.cost ? `금 ${cmd.cost}` : cmd.stat}</small>
                 </button>
@@ -114,7 +127,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           </div>
           {pending && (
             <div className="targets">
-              <p>{pending === 'recruit' ? '누구를 등용할까요?' : '어디로 옮길까요?'}</p>
+              <p>{prompt[pending]}</p>
               {targets(pending).map((t) => <button key={t.id} onClick={() => run(pending, t.id)}>{t.label}</button>)}
             </div>
           )}

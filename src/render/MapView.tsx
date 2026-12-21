@@ -3,7 +3,7 @@ import {
   Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, TextStyle, Texture,
 } from 'pixi.js';
 import { isRuler, type GameState } from '../game/state';
-import { COAST, MOUNTAINS, RIVERS, WORLD_H, WORLD_W, project } from './geography';
+import { COAST, ISLANDS, MOUNTAINS, REGIONS, RIVERS, WORLD_H, WORLD_W, project } from './geography';
 
 const PAPER = '#efe3c8';
 const INK = 0x2b2520;
@@ -76,6 +76,23 @@ function buildTerrain(): Container {
   const landMask = new Graphics().poly(landPolygon()).fill(0xffffff);
   land.mask = landMask;
   terrain.addChild(sea, land, landMask);
+
+  // 섬: 종이색으로 칠하고 먹선을 두른다
+  for (const isl of ISLANDS) {
+    const pts = isl.map(([lo, la]) => project(lo, la)).flat();
+    terrain.addChild(new Graphics().poly(pts).fill({ color: 0xe8dcc0 }).stroke({ width: 2, color: INK, alpha: 0.6 }));
+  }
+
+  // 땅빛: 지역마다 크게 번진 엷은 색 (땅 모양으로 자른다)
+  const tint = new Container();
+  for (const r of REGIONS) {
+    const pts = r.points.map(([lo, la]) => project(lo, la)).flat();
+    tint.addChild(new Graphics().poly(pts).fill({ color: r.color, alpha: r.alpha }));
+  }
+  tint.filters = [new BlurFilter({ strength: 28, quality: 3 })];
+  const tintMask = new Graphics().poly(landPolygon()).fill(0xffffff);
+  tint.mask = tintMask;
+  terrain.addChild(tint, tintMask);
 
   // 해안선: 번진 먹선 + 또렷한 먹선
   const coastPts = COAST.map(([lo, la]) => project(lo, la)).flat();

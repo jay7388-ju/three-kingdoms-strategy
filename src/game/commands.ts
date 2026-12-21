@@ -3,8 +3,9 @@ import { nextRandom, randInt } from './random';
 import { RULES } from './rules';
 import { cityById, isRuler, officerById, rulerOf, type GameState } from './state';
 import { j } from './josa';
+import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'reward';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward';
 
 export interface CommandInfo {
   id: CommandId;
@@ -23,7 +24,14 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
   { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시의 재야 장수를 영입한다' },
   { id: 'move', label: '이동', stat: '-', cost: 0, desc: '이웃한 아군 도시로 옮긴다' },
+  { id: 'alliance', label: '동맹', stat: '정치·매력', cost: DIPLO.alliance.cost, desc: `${DIPLO.alliance.months}개월 동안 서로 공격하지 않는다. 맺기 어렵다` },
+  { id: 'truce', label: '휴전', stat: '정치·매력', cost: DIPLO.truce.cost, desc: `${DIPLO.truce.months}개월 동안 서로 공격하지 않는다` },
+  { id: 'sow', label: '이간', stat: '지력', cost: DIPLO.sowCost, desc: '이웃한 적 도시 장수의 충성을 떨어뜨린다' },
+  { id: 'rumor', label: '유언비어', stat: '지력', cost: DIPLO.rumorCost, desc: '이웃한 적 도시의 훈련도와 금을 깎는다' },
 ];
+
+/** 대상을 골라야 하는 명령 */
+export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'sow', 'rumor'];
 
 export interface CommandResult {
   state: GameState;
@@ -134,6 +142,15 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       if (!dest || dest.forceId !== o.forceId || !c.neighbors.includes(dest.id)) return { state, ok: false, message: '이웃한 아군 도시를 골라야 한다' };
       o.cityId = dest.id;
       return finish(s, o, `${j(o.name, '이가')} ${c.name}에서 ${j(dest.name, '으로')} 이동했다`);
+    }
+    case 'alliance':
+    case 'truce':
+    case 'sow':
+    case 'rumor': {
+      if (!targetId) return { state, ok: false, message: '대상을 골라야 한다' };
+      const r = cmd === 'sow' ? sow(s, o, targetId) : cmd === 'rumor' ? rumor(s, o, targetId) : sendEnvoy(s, o, cmd, targetId);
+      if (!r.ok) return { state, ok: false, message: r.message };
+      return finish(s, o, r.message);
     }
     case 'reward': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : o;

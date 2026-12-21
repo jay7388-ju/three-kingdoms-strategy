@@ -125,3 +125,8 @@
 .title-box small { font-size: 12px; opacity: .75; }
 .title-box .end-turn.big { display: block; width: 100%; margin-top: 12px; padding: 10px; font-size: 18px; background: #a8322d; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; }
 .log li.news { opacity: 1; color: #8a2622; font-weight: 600; }
+.rel { font-size: 12px; white-space: nowrap; }
+.rel.war { opacity: .5; }
+.rel.alliance { color: #1e6b3a; font-weight: 700; }
+.rel.truce { color: #7a5a12; font-weight: 700; }
+.rel .mini { margin-left: 4px; padding: 0 6px; font-size: 11px; background: #f1e6cf; border: 1px solid #2b252066; border-radius: 3px; cursor: pointer; font-family: inherit; }

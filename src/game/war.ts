@@ -5,6 +5,7 @@ import type { Officer } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
 import { j } from './josa';
+import { pactBetween } from './diplomacy';
 
 export interface ExpeditionPick {
   officerId: string;
@@ -30,6 +31,8 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   if (s.battle) return '이미 전투 중이다';
   if (!from.neighbors.includes(to.id)) return '이웃한 도시만 공격할 수 있다';
   if (to.forceId === from.forceId) return '아군 도시는 공격할 수 없다';
+  const pact = pactBetween(s, from.forceId, to.forceId);
+  if (pact) return `${pact.kind === 'alliance' ? '동맹' : '휴전'} 중인 세력은 공격할 수 없다`;
   if (picks.length === 0) return '출진할 장수를 골라야 한다';
   if (picks.length > BATTLE.maxUnits) return `한 번에 ${BATTLE.maxUnits}명까지 출진할 수 있다`;
   for (const p of picks) {

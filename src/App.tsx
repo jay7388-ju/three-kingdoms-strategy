@@ -11,6 +11,8 @@ import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
 import { PrisonerDialog } from './ui/PrisonerDialog';
+import { OfferDialog } from './ui/OfferDialog';
+import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
 import './App.css';
 
 const scenario = scenarioData as Scenario;
@@ -86,6 +88,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
+          {!state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
           {toast && <div className={`toast ${toast.ok ? '' : 'bad'}`} onClick={() => setToast(null)}>{toast.text}</div>}
         </div>
         <aside className="panel">
@@ -95,7 +98,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
             <>
               <h2>천하 정세</h2>
               <table className="forces">
-                <thead><tr><th>세력</th><th>도시</th><th>장수</th><th>병력</th></tr></thead>
+                <thead><tr><th>세력</th><th>도시</th><th>장수</th><th>병력</th><th>관계</th></tr></thead>
                 <tbody>
                   {forceRows.map((r) => (
                     <tr key={r.force.id} className={r.force.isPlayer ? 'me' : ''}>
@@ -103,6 +106,16 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                       <td>{r.cities}</td>
                       <td>{r.officers}</td>
                       <td>{r.troops.toLocaleString()}</td>
+                      <td>{(() => {
+                        const p = r.force.isPlayer ? null : pactBetween(state, player.id, r.force.id);
+                        if (!p) return r.force.isPlayer ? '' : <span className="rel war">교전</span>;
+                        return (
+                          <span className={`rel ${p.kind}`} title={`${p.until - state.monthsPlayed}개월 남음`}>
+                            {DIPLO[p.kind].name} {p.until - state.monthsPlayed}개월
+                            <button className="mini" title="약속을 깨면 아군 장수 충성이 떨어져요" onClick={() => { const s = breakPact(state, r.force.id); setState(s); setToast({ text: s.log[0], ok: false }); }}>파기</button>
+                          </span>
+                        );
+                      })()}</td>
                     </tr>
                   ))}
                 </tbody>
