@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import {
-  Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, TextStyle, Texture,
+  Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
-import { isRuler, type GameState } from '../game/state';
+import { isRuler, seasonOf, type GameState } from '../game/state';
+import { SEASON_TINT, castleKind, castleSize, drawCastle, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases } from './mapArt';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -162,7 +163,8 @@ function buildTerrain(): Container {
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
 export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ territory: Container; roads: Graphics; cities: Container } | null>(null);
+  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics } | null>(null);
+  const territoryKey = useRef('');
   const propsRef = useRef({ state, selectedCityId, onSelectCity });
   propsRef.current = { state, selectedCityId, onSelectCity };
   const draggedRef = useRef(false);
@@ -179,19 +181,42 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       const camera = new Container();
       app.stage.addChild(camera);
       const terrainLayer = buildTerrain();
-      // 종이 밖으로 삐져나가는 해안선·섬은 잘라 낸다
-      const worldMask = new Graphics().rect(0, 0, WORLD_W, WORLD_H).fill(0xffffff);
-      terrainLayer.mask = worldMask;
-      camera.addChild(terrainLayer, worldMask);
+      // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
+      const baked = RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 });
+      app.renderer.render({ container: terrainLayer, target: baked });
+      terrainLayer.destroy({ children: true }); // 구운 그림 밖(종이 바깥)으로 삐져나간 해안선·섬은 저절로 잘린다
+      camera.addChild(new Sprite(baked));
 
+      // 계절 빛: 지형 위에 곱하기로 얹는다
+      const tint = new Graphics();
+      tint.blendMode = 'multiply';
       const territory = new Container();
       const territoryMask = new Graphics().poly(landPolygon()).fill(0xffffff);
       territory.mask = territoryMask;
-      territory.filters = [new BlurFilter({ strength: 28, quality: 3 })];
+      territory.filters = [new BlurFilter({ strength: 22, quality: 3 })];
+      const borders = new Container();
+      const bordersMask = new Graphics().poly(landPolygon()).fill(0xffffff);
+      borders.mask = bordersMask;
       const roads = new Graphics();
       const cities = new Container();
-      camera.addChild(territory, territoryMask, roads, cities);
-      layersRef.current = { territory, roads, cities };
+      camera.addChild(tint, territory, territoryMask, borders, bordersMask, roads, cities);
+      territoryKey.current = '';
+      layersRef.current = { territory, borders, roads, cities, tint };
+
+      // 화면 가장자리에 천천히 흘러가는 안개 (지도와 함께 움직이지 않고 화면에 붙어 있다)
+      const fog = new TilingSprite({ texture: fogTexture(), width: app.screen.width, height: app.screen.height });
+      fog.alpha = 0.85;
+      const fogMask = new Sprite(Texture.from(edgeMaskCanvas(app.screen.width, app.screen.height)));
+      fog.mask = fogMask;
+      fog.eventMode = 'none';
+      app.stage.addChild(fog, fogMask);
+      const fitFog = () => {
+        fog.width = app.screen.width; fog.height = app.screen.height;
+        const old = fogMask.texture;
+        fogMask.texture = Texture.from(edgeMaskCanvas(app.screen.width, app.screen.height));
+        old.destroy(true);
+      };
+      app.ticker.add((t) => { fog.tilePosition.x += 0.12 * t.deltaTime; fog.tilePosition.y += 0.04 * t.deltaTime; });
 
       // 가장 작게 줄여도 종이가 화면을 가득 채운다 (가장자리 빈 곳이 보이지 않게)
       const minZoom = () => Math.max(MIN_ZOOM, app.screen.width / WORLD_W, app.screen.height / WORLD_H);
@@ -208,7 +233,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         camera.y = Math.min(maxY, Math.max(minY, camera.y));
       };
 
-      app.renderer.on('resize', clamp); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
+      app.renderer.on('resize', () => { clamp(); fitFog(); }); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
 
       // 드래그로 이동
       app.stage.eventMode = 'static';
@@ -268,26 +293,38 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       return f ? parseInt(f.color.slice(1), 16) : null;
     };
 
-    // 세력 영역: 도시마다 번진 색 원
-    layers.territory.removeChildren().forEach((c) => c.destroy());
-    const wash = new Graphics();
-    for (const c of state.cities) {
-      const col = colorOf(c.forceId);
-      if (col !== null) wash.circle(c.x, c.y, 78).fill({ color: col, alpha: 0.28 });
-    }
-    layers.territory.addChild(wash);
+    // 계절 빛
+    const season = SEASON_TINT[seasonOf(state.month)] ?? SEASON_TINT['봄'];
+    layers.tint.clear().rect(0, 0, WORLD_W, WORLD_H).fill(season);
 
-    // 도로: 같은 세력끼리는 그 색, 아니면 먹색 점선 느낌
+    // 세력 영역: 도시마다 가까운 땅을 나눠 수채화처럼 번지게 칠하고, 경계는 붓 점선. 소유가 바뀔 때만 다시 그린다
+    const key = state.cities.map((c) => c.forceId ?? '-').join(',');
+    if (key !== territoryKey.current) {
+      territoryKey.current = key;
+      const colorHex = (id: string | null) => state.forces.find((f) => f.id === id)?.color ?? null;
+      const { fill, line, scale } = territoryCanvases(state.cities, colorHex);
+      for (const layer of [layers.territory, layers.borders]) layer.removeChildren().forEach((c) => c.destroy({ texture: true, textureSource: true }));
+      const wash = new Sprite(Texture.from(fill));
+      wash.scale.set(scale);
+      wash.alpha = 0.3;
+      layers.territory.addChild(wash);
+      layers.borders.addChild(new Sprite(Texture.from(line)));
+      // 번진 영역도 소유가 바뀔 때만 다시 굽는다
+      layers.territory.cacheAsTexture(false);
+      layers.territory.cacheAsTexture(true);
+    }
+
+    // 도로: 살짝 휘어진 붓 점선. 같은 세력 도시끼리는 그 세력색
     const byId = new Map(state.cities.map((c) => [c.id, c]));
     layers.roads.clear();
     for (const c of state.cities) {
       for (const n of c.neighbors) {
         if (c.id > n) continue;
         const o = byId.get(n)!;
-        layers.roads.moveTo(c.x, c.y).lineTo(o.x, o.y);
+        const same = c.forceId && c.forceId === o.forceId ? colorOf(c.forceId) : null;
+        drawRoad(layers.roads, c, o, same ?? 0x6b5a48, same ? 0.6 : 0.38);
       }
     }
-    layers.roads.stroke({ width: 2.5, color: INK, alpha: 0.32 });
 
     // 도시
     layers.cities.removeChildren().forEach((c) => c.destroy({ children: true }));
@@ -301,7 +338,6 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
     });
     const capitals = new Set(state.officers.filter((o) => isRuler(state, o.id)).map((o) => o.cityId));
     for (const c of state.cities) {
-      const col = colorOf(c.forceId) ?? 0xa8a096;
       const node = new Container();
       node.position.set(c.x, c.y);
       node.eventMode = 'static';
@@ -311,21 +347,20 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         if (!draggedRef.current) propsRef.current.onSelectCity(c.id);
       });
       const g = new Graphics();
-      const big = capitals.has(c.id);
-      const s = big ? 13 : 10;
-      if (c.id === selectedCityId) g.circle(0, 0, s + 10).fill({ color: 0xfff6dc, alpha: 0.7 }).stroke({ width: 3, color: 0xa8322d });
-      g.roundRect(-s - 2, -s + 1, s * 2 + 4, s * 2 + 2, 3).fill({ color: INK, alpha: 0.35 }); // 그림자
-      g.roundRect(-s, -s, s * 2, s * 2, 3).fill(col).stroke({ width: 2, color: INK });
-      if (big) g.roundRect(-s + 4, -s + 4, s * 2 - 8, s * 2 - 8, 2).stroke({ width: 1.5, color: 0xf3e9d2, alpha: 0.9 });
+      const kind = castleKind(c, capitals.has(c.id));
+      const s = castleSize(kind);
+      if (c.id === selectedCityId) g.circle(0, -2, s + 9).fill({ color: 0xfff6dc, alpha: 0.6 }).stroke({ width: 3, color: 0xa8322d });
+      drawCastle(g, kind, colorOf(c.forceId));
+      g.hitArea = new Rectangle(-s - 4, -s - 14, s * 2 + 8, s * 2 + 22);
       node.addChild(g);
       const t = new Text({ text: c.name, style: label, resolution: 3 });
       t.anchor.set(0.5, 0);
-      t.position.set(0, s + 6);
+      t.position.set(0, 14);
       node.addChild(t);
       if (c.forceId) {
         const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
         n.anchor.set(0.5, 0);
-        n.position.set(0, s + 25);
+        n.position.set(0, 33);
         node.addChild(n);
       }
       layers.cities.addChild(node);

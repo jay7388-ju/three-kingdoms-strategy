@@ -1,0 +1,188 @@
+// 전략 지도 그림 부품: 성 아이콘, 세력 영역(수채 번짐 + 붓 점선 경계), 휘어진 도로, 안개.
+// 그림 파일 없이 코드로 그린다.
+import { Graphics, Texture } from 'pixi.js';
+import { WORLD_H, WORLD_W } from '../data/geography';
+import type { City } from '../data/types';
+
+const INK = 0x2b2520;
+const WALL = 0xe2d5b6;
+const WALL_SHADE = 0xbfae8a;
+const ROOF = 0x3a332d;
+const GOLD = 0xc9a24a;
+
+export type CastleKind = 'small' | 'big' | 'capital';
+
+export const castleKind = (c: City, capital: boolean): CastleKind =>
+  capital ? 'capital' : c.population >= 300000 ? 'big' : 'small';
+
+/** 성 아이콘의 반지름 (선택 고리·이름 위치에 쓴다) */
+export const castleSize = (k: CastleKind) => (k === 'capital' ? 17 : k === 'big' ? 15 : 12);
+
+/** 성 아이콘을 (0,0) 기준으로 그린다. color = 세력색 (공백지는 null) */
+export function drawCastle(g: Graphics, kind: CastleKind, color: number | null) {
+  const flag = color ?? 0xa8a096;
+  const w = kind === 'small' ? 11 : kind === 'big' ? 14 : 16;
+  // 땅에 번진 세력색 그림자
+  g.ellipse(0, 9, w + 7, 6).fill({ color: color ?? INK, alpha: color === null ? 0.18 : 0.45 });
+  // 성벽
+  g.rect(-w, -3, w * 2, 11).fill(WALL).stroke({ width: 1.6, color: INK });
+  g.rect(-w, 5, w * 2, 3).fill(WALL_SHADE);
+  for (let x = -w; x < w - 1; x += 5) g.rect(x, -6, 3, 3).fill(WALL).stroke({ width: 1, color: INK });
+  // 성문
+  g.moveTo(-3, 8).lineTo(-3, 3).arc(0, 3, 3, Math.PI, 0).lineTo(3, 8).closePath().fill(INK);
+  if (kind === 'big' || kind === 'capital') {
+    // 양쪽 망루
+    for (const sx of [-1, 1]) {
+      const x = sx * (w - 2);
+      g.rect(x - 4, -12, 8, 14).fill(WALL).stroke({ width: 1.4, color: INK });
+      g.moveTo(x - 6, -12).lineTo(x, -17).lineTo(x + 6, -12).closePath().fill(ROOF);
+    }
+  }
+  if (kind === 'capital') {
+    // 가운데 궁궐: 두 겹 지붕, 금빛 용마루
+    g.rect(-7, -12, 14, 9).fill(0xa8322d).stroke({ width: 1.2, color: INK });
+    g.moveTo(-12, -11).quadraticCurveTo(0, -15, 12, -11).lineTo(8, -16).lineTo(-8, -16).closePath().fill(ROOF);
+    g.rect(-5, -21, 10, 5).fill(0xa8322d).stroke({ width: 1, color: INK });
+    g.moveTo(-9, -20).quadraticCurveTo(0, -23, 9, -20).lineTo(5, -25).lineTo(-5, -25).closePath().fill(ROOF);
+    g.moveTo(-5, -25).lineTo(5, -25).stroke({ width: 1.6, color: GOLD });
+  } else {
+    // 문루
+    g.rect(-5, -9, 10, 6).fill(WALL).stroke({ width: 1.2, color: INK });
+    g.moveTo(-8, -9).quadraticCurveTo(0, -12, 8, -9).lineTo(5, -13).lineTo(-5, -13).closePath().fill(ROOF);
+  }
+  // 깃발
+  if (color !== null) {
+    const fx = kind === 'capital' ? 0 : w - 2, top = kind === 'capital' ? -42 : kind === 'big' ? -34 : -28;
+    const base = kind === 'capital' ? -25 : kind === 'big' ? -17 : -12;
+    g.moveTo(fx, base).lineTo(fx, top).stroke({ width: 1.6, color: INK });
+    g.moveTo(fx, top).quadraticCurveTo(fx + 8, top + 1, fx + 15, top + 3).lineTo(fx + 13, top + 7).quadraticCurveTo(fx + 7, top + 9, fx, top + 10).closePath()
+      .fill(flag).stroke({ width: 1, color: INK });
+  }
+}
+
+/** 도시 id로 정해지는 휘어짐 (늘 같은 모양) */
+function bend(a: string, b: string) {
+  let h = 7;
+  for (const ch of a + b) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ((h % 1000) / 1000 - 0.5) * 0.28;
+}
+
+/** 도로: 살짝 휘어진 곡선을 붓 점선으로 그린다 */
+export function drawRoad(g: Graphics, a: City, b: City, color: number, alpha: number) {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const k = bend(a.id, b.id);
+  const cx = mx - dy * k, cy = my + dx * k;
+  const len = Math.hypot(dx, dy);
+  const steps = Math.max(4, Math.round(len / 7));
+  const pt = (t: number) => [
+    (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x,
+    (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * cy + t * t * b.y,
+  ];
+  // 짧은 붓질을 이어 점선처럼 (붓질마다 굵기가 조금씩 다르다)
+  for (let i = 0; i < steps; i++) {
+    if (i % 3 === 2) continue;
+    const [x1, y1] = pt(i / steps), [x2, y2] = pt((i + 1) / steps);
+    g.moveTo(x1, y1).lineTo(x2, y2).stroke({ width: 2.2 + ((i * 7) % 5) * 0.25, color, alpha, cap: 'round' });
+  }
+}
+
+const SCALE = 2; // 영역 계산 해상도 (2 = 세계 좌표의 절반)
+const REACH = 150; // 도시에서 이만큼 떨어진 땅까지 그 도시의 영역
+
+/** 세력 영역 그림 두 장: 수채 번짐용 색 칠, 경계 점선. 소유가 바뀔 때만 다시 만든다 */
+export function territoryCanvases(cities: City[], colorOf: (forceId: string | null) => string | null) {
+  const W = Math.ceil(WORLD_W / SCALE), H = Math.ceil(WORLD_H / SCALE);
+  const owner = new Int16Array(W * H).fill(-1);
+  const pts = cities.map((c) => [c.x / SCALE, c.y / SCALE]);
+  const reach2 = (REACH / SCALE) ** 2;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let best = -1, bd = reach2;
+      for (let i = 0; i < pts.length; i++) {
+        const dx = pts[i][0] - x, dy = pts[i][1] - y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+      owner[y * W + x] = best;
+    }
+  }
+  const forceIdx = cities.map((c) => c.forceId);
+  const colors = cities.map((c) => colorOf(c.forceId));
+
+  const fill = document.createElement('canvas');
+  fill.width = W; fill.height = H;
+  const fg = fill.getContext('2d')!;
+  const img = fg.createImageData(W, H);
+  const rgb = colors.map((c) => (c ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null));
+  for (let p = 0; p < W * H; p++) {
+    const o = owner[p];
+    const c = o >= 0 ? rgb[o] : null;
+    if (!c) continue;
+    img.data[p * 4] = c[0]; img.data[p * 4 + 1] = c[1]; img.data[p * 4 + 2] = c[2]; img.data[p * 4 + 3] = 255;
+  }
+  fg.putImageData(img, 0, 0);
+
+  // 경계: 이웃 칸의 세력이 다르면 점을 찍는다 (몇 칸마다 건너뛰어 점선처럼)
+  const line = document.createElement('canvas');
+  line.width = WORLD_W; line.height = WORLD_H;
+  const lg = line.getContext('2d')!;
+  lg.fillStyle = 'rgba(43,37,32,0.42)';
+  const fOf = (p: number) => (owner[p] >= 0 ? forceIdx[owner[p]] : undefined);
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const p = y * W + x;
+      const f = fOf(p);
+      if (!f) continue; // 공백지·영역 밖에는 선을 긋지 않는다
+      // 두 세력이 맞닿은 곳에만 긋는다 (공백지나 빈 땅과의 경계는 번짐만으로 충분)
+      const r = fOf(p + 1), d = fOf(p + W);
+      if ((r && r !== f && y % 3 < 2) || (d && d !== f && x % 3 < 2)) {
+        lg.beginPath();
+        lg.arc(x * SCALE + 1, y * SCALE + 1, 1.3, 0, Math.PI * 2);
+        lg.fill();
+      }
+    }
+  }
+  return { fill, line, scale: SCALE };
+}
+
+/** 안개 구름 무늬 (가로로 이어 붙여도 이음매가 안 보이게) */
+export function fogTexture(): Texture {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const g = c.getContext('2d')!;
+  let seed = 19;
+  const r = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * S, y = r() * S, s = 40 + r() * 110;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, s);
+      grad.addColorStop(0, `rgba(250,246,236,${0.18 + r() * 0.12})`);
+      grad.addColorStop(1, 'rgba(250,246,236,0)');
+      g.fillStyle = grad;
+      g.fillRect(x + ox - s, y + oy - s, s * 2, s * 2);
+    }
+  }
+  return Texture.from(c);
+}
+
+/** 화면 가장자리만 보이게 하는 안개 가리개 (가운데는 투명) */
+export function edgeMaskCanvas(w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(w)); c.height = Math.max(2, Math.round(h));
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.32, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.62);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(1, 'rgba(255,255,255,1)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** 계절 빛: 지도 위에 곱하기로 얹는 색 */
+export const SEASON_TINT: Record<string, { color: number; alpha: number }> = {
+  봄: { color: 0xf7eee8, alpha: 0.35 },
+  여름: { color: 0xe6efd8, alpha: 0.4 },
+  가을: { color: 0xf2d9b4, alpha: 0.45 },
+  겨울: { color: 0xdfe6ee, alpha: 0.55 },
+};
