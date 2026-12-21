@@ -159,3 +159,8 @@
 .skills li { padding: 2px 0; }
 .skills-line { color: #5a3a8a; }
 .officer-head h2 { letter-spacing: .04em; } .officer-head h2 small { letter-spacing: 0; margin-left: 6px; }
+.officers .lv.item { color: #8a5a12; border-color: #8a5a1266; }
+.stat-table .plus { color: #8a5a12; font-weight: 400; }
+.skills .mini { margin-left: 6px; padding: 0 8px; font-size: 12px; background: #f1e6cf; border: 1px solid #2b252066; border-radius: 3px; cursor: pointer; font-family: inherit; }
+.skills .targets { margin: 4px 0 6px; }
+.duel-box.officer-box { max-height: 86vh; overflow-y: auto; }

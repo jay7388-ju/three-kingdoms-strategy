@@ -26,6 +26,7 @@ export interface BattleUnit {
   exp: number; // 이번 전투에서 쌓은 경험치 (끝나면 장수에게 준다)
   growth: Partial<Record<'leadership' | 'war' | 'intelligence' | 'politics' | 'charisma', number>>;
   duelWins?: number;
+  moveBonus?: number; // 명마: 이동력 추가
 }
 
 export interface Capture {

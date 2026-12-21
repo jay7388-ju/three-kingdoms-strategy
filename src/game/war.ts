@@ -7,6 +7,7 @@ import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState
 import { j } from './josa';
 import { pactBetween } from './diplomacy';
 import { GROWTH, gainExp } from './growth';
+import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 
 export interface ExpeditionPick {
@@ -49,9 +50,9 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   return null;
 }
 
-const plan = (o: Officer, type: UnitType, troops: number, training: number): UnitPlan => ({
+const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number): UnitPlan => ({
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
-  skills: o.skills,
+  skills: o.skills, moveBonus: hasHorse(s, o.id) ? ITEM_RULES.horseMove : 0,
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */
@@ -74,7 +75,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
   let defenders: UnitPlan[];
   if (guards.length && to.troops > 0) {
     const sum = guards.reduce((a, o) => a + o.stats.leadership, 0);
-    defenders = guards.map((o) => plan(o, suggestType(o), Math.max(300, Math.floor((to.troops * o.stats.leadership) / sum)), to.training));
+    defenders = guards.map((o) => plan(s, o, suggestType(o), Math.max(300, Math.floor((to.troops * o.stats.leadership) / sum)), to.training));
   } else {
     defenders = [{ officerId: null, name: '수비대', type: 'spear', troops: Math.max(500, to.troops), leadership: 45, war: 45, intelligence: 30, training: to.training }];
   }
@@ -86,7 +87,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     cityId: to.id,
     cityDefense: to.defense,
     profile: terrainProfile(to.x, to.y),
-    attackers: picks.map((p) => plan(officerById(s, p.officerId), p.type, p.troops, from.training)),
+    attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training)),
     defenders,
   });
   const atk = forceOf(s, from.forceId)!;

@@ -31,6 +31,7 @@ export interface Officer {
   skills: string[];
   growth?: Partial<Record<keyof Stats, number>>; // 다음 레벨업 때 오를 능력치를 가리는 단련 점수
   feats?: { battles: number; wins: number; duels: number; captures: number }; // 전공
+  itemBonus?: Partial<Stats>; // 가진 보물이 더해 준 능력치 (stats에 이미 들어 있다)
 }
 
 export interface City {
@@ -67,4 +68,6 @@ export interface Scenario {
   forces: Force[];
   cities: City[];
   officers: Officer[];
+  items?: import('../game/items').Item[]; // 보물
+  reserve?: Officer[]; // 아직 어려서 나오지 않은 인재 (16세가 되면 재야에 나타난다)
 }

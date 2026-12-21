@@ -5,12 +5,15 @@ import { RULES, type Difficulty } from './rules';
 import { j } from './josa';
 import { expirePacts } from './diplomacy';
 import { initialSkills } from './growth';
+import { initItems } from './items';
 
 export interface GameState {
   scenarioId: string;
   firedEvents?: string[]; // 이미 일어난 역사 사건
   eventQueue?: import('./events').EventNotice[]; // 플레이어에게 보여 줄 사건 알림
   hegemonyShown?: boolean;
+  items?: import('./items').Item[];
+  reserve?: Officer[];
   year: number;
   month: number; // 1~12, 한 달 = 한 턴
   forces: Force[];
@@ -38,7 +41,7 @@ export interface PendingAttack {
 export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficulty: Difficulty = 'normal', playerForceId?: string): GameState {
   const forces = structuredClone(scenario.forces);
   if (playerForceId) for (const f of forces) f.isPlayer = f.id === playerForceId;
-  return {
+  const g: GameState = {
     scenarioId: scenario.id,
     firedEvents: [],
     eventQueue: [],
@@ -46,6 +49,8 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     monthsPlayed: 0,
     pacts: [],
     offers: [],
+    items: structuredClone(scenario.items ?? []),
+    reserve: structuredClone(scenario.reserve ?? []).map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) })),
     year: scenario.startYear,
     month: scenario.startMonth,
     forces,
@@ -57,6 +62,8 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     pendingAttacks: [],
     log: [`${scenario.startYear}년 ${scenario.startMonth}월, ${scenario.title} 시작`],
   };
+  initItems(g);
+  return g;
 }
 
 export const playerForce = (s: GameState) => s.forces.find((f) => f.isPlayer)!;

@@ -92,7 +92,7 @@ export function gainExp(o: Officer, amount: number, growth: Partial<Record<StatK
     const parts: string[] = [];
     for (const [k, n] of ups) {
       const before = o.stats[k];
-      o.stats[k] = Math.min(GROWTH.statCap, before + n);
+      o.stats[k] = Math.min(GROWTH.statCap + (o.itemBonus?.[k] ?? 0), before + n);
       if (o.stats[k] > before) parts.push(`${STAT_NAME[k]} +${o.stats[k] - before}`);
     }
     o.growth = {};

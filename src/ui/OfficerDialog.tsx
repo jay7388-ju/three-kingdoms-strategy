@@ -1,11 +1,19 @@
 import type { Officer } from '../data/types';
 import { GROWTH, SKILLS, STAT_NAME, expProgress, type SkillId, type StatKey } from '../game/growth';
-import { cityById, forceOf, isRuler, type GameState } from '../game/state';
+import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
+import { bonusText, itemsOf, ITEM_RULES, KIND_NAME } from '../game/items';
+import { ageOf, deathChance } from '../game/life';
+import { useState } from 'react';
 
 /** 장수 정보 창: 능력치, 레벨, 특기, 전공 */
-export function OfficerDialog({ state, officer: o, onClose }: { state: GameState; officer: Officer; onClose: () => void }) {
+export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: GameState; officer: Officer; onClose: () => void; onGrant?: (itemId: string, toId: string) => void }) {
+  const [granting, setGranting] = useState<string | null>(null);
+  const items = itemsOf(state, o.id);
+  const mine = o.forceId === playerForce(state).id && !o.captiveOf;
+  const receivers = state.officers.filter((x) => x.forceId === o.forceId && x.id !== o.id && !x.captiveOf && itemsOf(state, x.id).length < ITEM_RULES.maxPerOfficer);
   const f = forceOf(state, o.forceId);
-  const age = state.year - o.birthYear;
+  const age = ageOf(state, o);
+  const risk = deathChance(age + 1);
   const feats = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
   const trained = (Object.keys(o.growth ?? {}) as StatKey[]).filter((k) => (o.growth![k] ?? 0) > 0)
     .sort((a, b) => (o.growth![b] ?? 0) - (o.growth![a] ?? 0));
@@ -19,6 +27,7 @@ export function OfficerDialog({ state, officer: o, onClose }: { state: GameState
             <p className="small">
               {f ? f.name : '재야'}{isRuler(state, o.id) ? ' · 군주' : ''} · {cityById(state, o.cityId).name} · {age}세
               {!isRuler(state, o.id) && o.forceId && ` · 충성 ${o.loyalty}`}
+              {risk > 0 && ` · 올해 병사 위험 ${Math.round(risk * 100)}%`}
             </p>
           </div>
         </div>
@@ -34,7 +43,7 @@ export function OfficerDialog({ state, officer: o, onClose }: { state: GameState
             {(Object.keys(STAT_NAME) as StatKey[]).map((k) => (
               <tr key={k}>
                 <th>{STAT_NAME[k]}</th>
-                <td><span className="bar"><i style={{ width: `${o.stats[k]}%` }} /><b>{o.stats[k]}</b></span></td>
+                <td><span className="bar"><i style={{ width: `${Math.min(100, o.stats[k])}%` }} /><b>{o.stats[k]}{o.itemBonus?.[k] ? <small className="plus"> (+{o.itemBonus[k]})</small> : null}</b></span></td>
                 <td className="small">{trained[0] === k ? '다음에 +2' : trained[1] === k ? '다음에 +1' : ''}</td>
               </tr>
             ))}
@@ -48,6 +57,24 @@ export function OfficerDialog({ state, officer: o, onClose }: { state: GameState
             const sk = SKILLS[id as SkillId];
             return sk ? <li key={id}><b>{sk.name}</b> <span className={`tag ${sk.kind === 'battle' ? '' : 'gray'}`}>{sk.kind === 'battle' ? '전투' : '내정'}</span> {sk.desc}</li> : null;
           })}
+        </ul>
+
+        <h3>보물 <small>{items.length} / {ITEM_RULES.maxPerOfficer}</small></h3>
+        {items.length === 0 && <p className="small">없어요. 탐색으로 도시에 숨은 보물을 찾을 수 있어요.</p>}
+        <ul className="skills">
+          {items.map((it) => (
+            <li key={it.id}>
+              <b>{it.name}</b> <span className="tag gray">{KIND_NAME[it.kind]}</span> {bonusText(it.bonus)}{it.kind === 'horse' ? ', 부대 이동 +1' : ''}
+              {mine && onGrant && receivers.length > 0 && <button className="mini" onClick={() => setGranting(granting === it.id ? null : it.id)}>하사</button>}
+              <div className="small">{it.desc}</div>
+              {granting === it.id && (
+                <div className="targets">
+                  <p>누구에게 내릴까요? (받은 장수 충성 +{ITEM_RULES.giftLoyalty[0]}~{ITEM_RULES.giftLoyalty[1]}{isRuler(state, o.id) ? '' : `, ${o.name} 충성 −${ITEM_RULES.takeLoyalty}`})</p>
+                  {receivers.map((r) => <button key={r.id} onClick={() => { onGrant?.(it.id, r.id); setGranting(null); }}>{r.name} (충성 {isRuler(state, r.id) ? '군주' : r.loyalty}, {cityById(state, r.cityId).name})</button>)}
+                </div>
+              )}
+            </li>
+          ))}
         </ul>
 
         <h3>전공</h3>

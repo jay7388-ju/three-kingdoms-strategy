@@ -34,7 +34,7 @@ describe('장수 성장', () => {
     o.skills = o.skills.slice(0, 1);
     for (let i = 0; i < 3; i++) gainExp(o, GROWTH.expToNext(o.level), { war: 3 });
     expect(o.level).toBe(4);
-    expect(o.stats.war).toBe(100);
+    expect(o.stats.war).toBe(100 + (o.itemBonus?.war ?? 0)); // 기본 능력치는 100까지, 보물이 그 위에 더해진다
     expect(o.skills.length).toBe(2);
   });
 

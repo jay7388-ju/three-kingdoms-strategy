@@ -17,6 +17,7 @@ export interface UnitPlan {
   intelligence: number;
   training: number;
   skills?: string[];
+  moveBonus?: number;
 }
 
 /** 기본 지형 (도시 정보가 없을 때) */
@@ -139,6 +140,7 @@ export function createBattle(opts: {
       training: p.training,
       confused: 0,
       skills: p.skills ?? [],
+      moveBonus: p.moveBonus ?? 0,
       exp: 0,
       growth: {},
     };
@@ -175,7 +177,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
   const best = new Map<string, number>([[`${u.x},${u.y}`, 0]]);
   if (u.moved) return best;
-  const budget = UNIT_INFO[u.type].move;
+  const budget = UNIT_INFO[u.type].move + (u.moveBonus ?? 0);
   const queue: [number, number, number][] = [[u.x, u.y, 0]];
   const zoc = (x: number, y: number) =>
     b.units.some((o) => !o.routed && o.side !== u.side && dist(o, { x, y }) === 1);

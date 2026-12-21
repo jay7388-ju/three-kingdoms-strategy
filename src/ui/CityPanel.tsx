@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import { OfficerDialog } from './OfficerDialog';
+import { grantItem, itemsOf } from '../game/items';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
@@ -95,6 +96,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
               onClick={() => { if (mine) { setOfficerId(o.id === officerId ? null : o.id); setPending(null); } }}>
               <b className="oname" title="장수 정보" onClick={(e) => { e.stopPropagation(); setInfo(o.id); }}>{o.name}{ruler && <span className="tag">군주</span>}</b>
               <span className="lv">Lv{o.level}</span>
+              {itemsOf(state, o.id).length > 0 && <span className="lv item" title={itemsOf(state, o.id).map((i) => i.name).join(', ')}>보{itemsOf(state, o.id).length}</span>}
               <span className="st">{statLine(o)}</span>
               {!ruler && <span className={`loy ${o.loyalty < RULES.leaveLoyalty ? 'low' : ''}`}>충{o.loyalty}</span>}
               {mine && done && <span className="tag gray">완료</span>}
@@ -140,7 +142,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           )}
         </div>
       )}
-      {infoOfficer && <OfficerDialog state={state} officer={infoOfficer} onClose={() => setInfo(null)} />}
+      {infoOfficer && <OfficerDialog state={state} officer={infoOfficer} onClose={() => setInfo(null)} onGrant={(itemId, toId) => onResult(grantItem(state, itemId, toId))} />}
     </>
   );
 }

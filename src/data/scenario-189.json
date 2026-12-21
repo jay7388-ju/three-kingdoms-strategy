@@ -1477,5 +1477,373 @@
       "skills": [],
       "hidden": true
     }
+  ],
+  "items": [
+    {
+      "id": "chitu",
+      "name": "적토마",
+      "kind": "horse",
+      "bonus": {
+        "war": 4,
+        "leadership": 3
+      },
+      "desc": "하루에 천 리를 달린다는 붉은 말",
+      "ownerId": "lubu",
+      "cityId": null
+    },
+    {
+      "id": "fangtian",
+      "name": "방천화극",
+      "kind": "weapon",
+      "bonus": {
+        "war": 6
+      },
+      "desc": "양쪽에 초승달 날이 달린 창",
+      "ownerId": "lubu",
+      "cityId": null
+    },
+    {
+      "id": "qinglong",
+      "name": "청룡언월도",
+      "kind": "weapon",
+      "bonus": {
+        "war": 5
+      },
+      "desc": "여든두 근의 큰 칼",
+      "ownerId": "guanyu",
+      "cityId": null
+    },
+    {
+      "id": "shemao",
+      "name": "장팔사모",
+      "kind": "weapon",
+      "bonus": {
+        "war": 5
+      },
+      "desc": "한 장 여덟 자 길이의 뱀 모양 창",
+      "ownerId": "zhangfei",
+      "cityId": null
+    },
+    {
+      "id": "yitian",
+      "name": "의천검",
+      "kind": "weapon",
+      "bonus": {
+        "war": 3,
+        "charisma": 2
+      },
+      "desc": "하늘에 기댄다는 이름의 보검",
+      "ownerId": "caocao",
+      "cityId": null
+    },
+    {
+      "id": "guding",
+      "name": "고정도",
+      "kind": "weapon",
+      "bonus": {
+        "war": 3,
+        "leadership": 1
+      },
+      "desc": "강동 손씨 집안에 전하는 칼",
+      "ownerId": "sunjian",
+      "cityId": null
+    },
+    {
+      "id": "yuxi",
+      "name": "전국옥새",
+      "kind": "treasure",
+      "bonus": {
+        "charisma": 6,
+        "politics": 2
+      },
+      "desc": "천자의 도장. 가진 자에게 천명이 따른다고 한다",
+      "ownerId": null,
+      "cityId": "luoyang"
+    },
+    {
+      "id": "qixing",
+      "name": "칠성보도",
+      "kind": "weapon",
+      "bonus": {
+        "war": 2,
+        "intelligence": 2
+      },
+      "desc": "일곱 개의 보석이 박힌 단도",
+      "ownerId": null,
+      "cityId": "changan"
+    },
+    {
+      "id": "qinggang",
+      "name": "청강검",
+      "kind": "weapon",
+      "bonus": {
+        "war": 4
+      },
+      "desc": "쇠를 진흙처럼 벤다는 검",
+      "ownerId": null,
+      "cityId": "xuchang"
+    },
+    {
+      "id": "dilu",
+      "name": "적로",
+      "kind": "horse",
+      "bonus": {
+        "leadership": 3
+      },
+      "desc": "주인을 해친다는 소문과 달리 단계를 뛰어넘은 말",
+      "ownerId": null,
+      "cityId": "xiangyang"
+    },
+    {
+      "id": "jueying",
+      "name": "절영",
+      "kind": "horse",
+      "bonus": {
+        "leadership": 2,
+        "war": 2
+      },
+      "desc": "그림자조차 따라잡지 못한다는 말",
+      "ownerId": null,
+      "cityId": "chenliu"
+    },
+    {
+      "id": "zhaohuang",
+      "name": "조황비전",
+      "kind": "horse",
+      "bonus": {
+        "leadership": 4
+      },
+      "desc": "서량에서 난 날랜 말",
+      "ownerId": null,
+      "cityId": "wuwei"
+    },
+    {
+      "id": "sunzi",
+      "name": "손자병법",
+      "kind": "book",
+      "bonus": {
+        "leadership": 4,
+        "intelligence": 2
+      },
+      "desc": "싸우지 않고 이기는 법을 적은 병서",
+      "ownerId": null,
+      "cityId": "wu"
+    },
+    {
+      "id": "taiping",
+      "name": "태평요술서",
+      "kind": "book",
+      "bonus": {
+        "intelligence": 5
+      },
+      "desc": "황건의 난을 일으킨 장각이 지녔다는 술서",
+      "ownerId": null,
+      "cityId": "ye"
+    },
+    {
+      "id": "dunjia",
+      "name": "둔갑천서",
+      "kind": "book",
+      "bonus": {
+        "intelligence": 4,
+        "politics": 1
+      },
+      "desc": "몸을 감추고 하늘의 때를 읽는 비서",
+      "ownerId": null,
+      "cityId": "lingling"
+    },
+    {
+      "id": "tongque",
+      "name": "동작연",
+      "kind": "treasure",
+      "bonus": {
+        "politics": 3,
+        "charisma": 2
+      },
+      "desc": "구리 참새를 새긴 벼루",
+      "ownerId": null,
+      "cityId": "puyang"
+    }
+  ],
+  "reserve": [
+    {
+      "id": "zhouyu",
+      "name": "주유",
+      "courtesy": "공근",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 96,
+        "war": 74,
+        "intelligence": 96,
+        "politics": 84,
+        "charisma": 92
+      },
+      "forceId": null,
+      "cityId": "lujiang",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "sunquan",
+      "name": "손권",
+      "courtesy": "중모",
+      "birthYear": 182,
+      "stats": {
+        "leadership": 80,
+        "war": 66,
+        "intelligence": 82,
+        "politics": 84,
+        "charisma": 95
+      },
+      "forceId": null,
+      "cityId": "wu",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "luxun",
+      "name": "육손",
+      "courtesy": "백언",
+      "birthYear": 183,
+      "stats": {
+        "leadership": 92,
+        "war": 62,
+        "intelligence": 95,
+        "politics": 88,
+        "charisma": 85
+      },
+      "forceId": null,
+      "cityId": "wu",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhugeliang",
+      "name": "제갈량",
+      "courtesy": "공명",
+      "birthYear": 181,
+      "stats": {
+        "leadership": 93,
+        "war": 40,
+        "intelligence": 100,
+        "politics": 95,
+        "charisma": 94
+      },
+      "forceId": null,
+      "cityId": "xiangyang",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "simayi",
+      "name": "사마의",
+      "courtesy": "중달",
+      "birthYear": 179,
+      "stats": {
+        "leadership": 94,
+        "war": 60,
+        "intelligence": 98,
+        "politics": 92,
+        "charisma": 80
+      },
+      "forceId": null,
+      "cityId": "luoyang",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "pangtong",
+      "name": "방통",
+      "courtesy": "사원",
+      "birthYear": 179,
+      "stats": {
+        "leadership": 72,
+        "war": 40,
+        "intelligence": 97,
+        "politics": 84,
+        "charisma": 72
+      },
+      "forceId": null,
+      "cityId": "xiangyang",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lumeng",
+      "name": "여몽",
+      "courtesy": "자명",
+      "birthYear": 178,
+      "stats": {
+        "leadership": 88,
+        "war": 82,
+        "intelligence": 88,
+        "politics": 72,
+        "charisma": 78
+      },
+      "forceId": null,
+      "cityId": "runan",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lusu",
+      "name": "노숙",
+      "courtesy": "자경",
+      "birthYear": 172,
+      "stats": {
+        "leadership": 80,
+        "war": 55,
+        "intelligence": 92,
+        "politics": 90,
+        "charisma": 88
+      },
+      "forceId": null,
+      "cityId": "xiapi",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "madai",
+      "name": "마대",
+      "birthYear": 180,
+      "stats": {
+        "leadership": 76,
+        "war": 80,
+        "intelligence": 50,
+        "politics": 42,
+        "charisma": 60
+      },
+      "forceId": null,
+      "cityId": "wuwei",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    }
   ]
 }

@@ -1,5 +1,6 @@
 import { addPact, borders, forceAlive } from './diplomacy';
 import { j } from './josa';
+import { dropItems } from './items';
 import { nextRandom } from './random';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
@@ -50,6 +51,7 @@ export function killOfficer(s: GameState, id: string): string {
   const o = officer(s, id);
   if (!o) return '';
   const wasRuler = isRuler(s, id) ? o.forceId : null;
+  dropItems(s, id, o.cityId);
   s.officers = s.officers.filter((x) => x.id !== id);
   return wasRuler ? succeed(s, wasRuler) : '';
 }
@@ -110,6 +112,7 @@ export const EVENTS: HistEvent[] = [
       if (forceAlive(s, 'liubei') && borders(s, 'taoqian', 'liubei')) {
         for (const c of s.cities) if (c.forceId === 'taoqian') c.forceId = 'liubei';
         for (const o of s.officers) if (o.forceId === 'taoqian' && o.id !== 'taoqian') { o.forceId = 'liubei'; o.loyalty = 70; }
+        dropItems(s, 'taoqian', officer(s, 'taoqian')!.cityId);
         s.officers = s.officers.filter((o) => o.id !== 'taoqian');
         return { eventId: 'taoqian-death', title: '서주 양도', text: '병든 도겸이 숨을 거두며 서주를 유비에게 맡겼다. 도겸군의 도시와 장수가 모두 유비군에 들어갔다.' };
       }

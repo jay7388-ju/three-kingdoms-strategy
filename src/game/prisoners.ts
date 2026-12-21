@@ -3,6 +3,7 @@ import { officerById, playerForce, rulerOf, type GameState } from './state';
 import { releaseTo } from './war';
 import { j } from './josa';
 import { hasSkill } from './growth';
+import { equip, ITEM_RULES, itemsOf } from './items';
 
 export const prisonersOf = (s: GameState, forceId: string) => s.officers.filter((o) => o.captiveOf === forceId);
 
@@ -46,7 +47,11 @@ export function releasePrisoner(state: GameState, officerId: string): GameState 
 export function executePrisoner(state: GameState, officerId: string): GameState {
   const s = structuredClone(state);
   const o = officerById(s, officerId);
+  // 처형한 포로의 보물은 우리 군주가 거둔다 (자리가 없으면 그 도시에 남는다)
+  const ruler = rulerOf(s, playerForce(s).id);
+  const loot = itemsOf(s, o.id);
+  for (const it of loot) equip(s, it.id, itemsOf(s, ruler.id).length < ITEM_RULES.maxPerOfficer ? ruler.id : null, o.cityId);
   s.officers = s.officers.filter((x) => x.id !== officerId);
-  log(s, `포로 ${j(o.name, '을를')} 처형했다`);
+  log(s, `포로 ${j(o.name, '을를')} 처형했다${loot.length ? ` (보물 ${loot.map((x) => x.name).join(', ')} 몰수)` : ''}`);
   return s;
 }

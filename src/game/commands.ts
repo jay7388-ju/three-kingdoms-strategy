@@ -5,6 +5,7 @@ import { cityById, isRuler, officerById, rulerOf, type GameState } from './state
 import { j } from './josa';
 import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 import { devCaps } from '../data/terrain';
+import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 
 export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward';
@@ -121,6 +122,8 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
         found.hidden = false;
         return finish(s, o, `${c.name}: ${j(o.name, '이가')} 재야의 인재 ${j(found.name, '을를')} 찾아냈다!`, { intelligence: 1 });
       }
+      const treasure = searchItem(s, o);
+      if (treasure) return finish(s, o, `${c.name}: ${treasure}`, { intelligence: 1 });
       const roll = nextRandom(s);
       if (roll < 0.4) {
         const g = randInt(s, 50, 200);
