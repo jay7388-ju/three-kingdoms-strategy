@@ -1,0 +1,1781 @@
+{
+  "id": "208-red-cliffs",
+  "title": "208년 적벽대전",
+  "startYear": 208,
+  "startMonth": 9,
+  "playable": [
+    "caocao",
+    "liubei",
+    "sunquan",
+    "liuzhang"
+  ],
+  "forces": [
+    {
+      "id": "caocao",
+      "name": "조조군",
+      "rulerId": "caocao",
+      "color": "#c0392b",
+      "isPlayer": true
+    },
+    {
+      "id": "liubei",
+      "name": "유비군",
+      "rulerId": "liubei",
+      "color": "#27ae60",
+      "isPlayer": false
+    },
+    {
+      "id": "sunquan",
+      "name": "손권군",
+      "rulerId": "sunquan",
+      "color": "#d68910",
+      "isPlayer": false
+    },
+    {
+      "id": "liuzhang",
+      "name": "유장군",
+      "rulerId": "liuzhang",
+      "color": "#3b4a6b",
+      "isPlayer": false
+    },
+    {
+      "id": "zhanglu",
+      "name": "장로군",
+      "rulerId": "zhanglu",
+      "color": "#5b2c6f",
+      "isPlayer": false
+    },
+    {
+      "id": "mateng",
+      "name": "마등군",
+      "rulerId": "mateng",
+      "color": "#6e2c00",
+      "isPlayer": false
+    },
+    {
+      "id": "gongsunkang",
+      "name": "공손강군",
+      "rulerId": "gongsunkang",
+      "color": "#c2185b",
+      "isPlayer": false
+    },
+    {
+      "id": "shixie",
+      "name": "사섭군",
+      "rulerId": "shixie",
+      "color": "#00a5a8",
+      "isPlayer": false
+    }
+  ],
+  "cities": [
+    {
+      "id": "beiping",
+      "name": "북평",
+      "x": 942,
+      "y": 183,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "xiangping",
+        "nanpi"
+      ],
+      "training": 60
+    },
+    {
+      "id": "xiangping",
+      "name": "양평",
+      "x": 1316,
+      "y": 106,
+      "forceId": "gongsunkang",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "beiping"
+      ],
+      "training": 60
+    },
+    {
+      "id": "nanpi",
+      "name": "남피",
+      "x": 959,
+      "y": 271,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "beiping",
+        "pingyuan",
+        "ye"
+      ],
+      "training": 60
+    },
+    {
+      "id": "ye",
+      "name": "업",
+      "x": 826,
+      "y": 381,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 30000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "nanpi",
+        "jinyang",
+        "puyang",
+        "pingyuan"
+      ],
+      "training": 60
+    },
+    {
+      "id": "pingyuan",
+      "name": "평원",
+      "x": 942,
+      "y": 331,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "nanpi",
+        "ye",
+        "beihai",
+        "puyang"
+      ],
+      "training": 60
+    },
+    {
+      "id": "beihai",
+      "name": "북해",
+      "x": 1069,
+      "y": 359,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "pingyuan",
+        "xiapi"
+      ],
+      "training": 60
+    },
+    {
+      "id": "jinyang",
+      "name": "진양",
+      "x": 728,
+      "y": 293,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "ye",
+        "luoyang",
+        "changan"
+      ],
+      "training": 60
+    },
+    {
+      "id": "luoyang",
+      "name": "낙양",
+      "x": 722,
+      "y": 474,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 30000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "jinyang",
+        "changan",
+        "xuchang",
+        "chenliu",
+        "wan"
+      ],
+      "training": 60
+    },
+    {
+      "id": "changan",
+      "name": "장안",
+      "x": 530,
+      "y": 491,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "jinyang",
+        "luoyang",
+        "tianshui",
+        "hanzhong"
+      ],
+      "training": 60
+    },
+    {
+      "id": "tianshui",
+      "name": "천수",
+      "x": 354,
+      "y": 474,
+      "forceId": "mateng",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "changan",
+        "wuwei",
+        "hanzhong"
+      ],
+      "training": 60
+    },
+    {
+      "id": "wuwei",
+      "name": "무위",
+      "x": 183,
+      "y": 293,
+      "forceId": "mateng",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "tianshui"
+      ],
+      "training": 60
+    },
+    {
+      "id": "chenliu",
+      "name": "진류",
+      "x": 854,
+      "y": 464,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "luoyang",
+        "puyang",
+        "xuchang",
+        "xiaopei"
+      ],
+      "training": 60
+    },
+    {
+      "id": "puyang",
+      "name": "복양",
+      "x": 865,
+      "y": 409,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "ye",
+        "pingyuan",
+        "chenliu"
+      ],
+      "training": 60
+    },
+    {
+      "id": "xuchang",
+      "name": "허창",
+      "x": 799,
+      "y": 508,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 30000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "luoyang",
+        "chenliu",
+        "runan",
+        "wan"
+      ],
+      "training": 60
+    },
+    {
+      "id": "runan",
+      "name": "여남",
+      "x": 843,
+      "y": 562,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "xuchang",
+        "shouchun",
+        "jiangxia"
+      ],
+      "training": 60
+    },
+    {
+      "id": "xiaopei",
+      "name": "소패",
+      "x": 970,
+      "y": 474,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "chenliu",
+        "xiapi",
+        "shouchun"
+      ],
+      "training": 60
+    },
+    {
+      "id": "xiapi",
+      "name": "하비",
+      "x": 1030,
+      "y": 513,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "beihai",
+        "xiaopei",
+        "jianye"
+      ],
+      "training": 60
+    },
+    {
+      "id": "shouchun",
+      "name": "수춘",
+      "x": 964,
+      "y": 584,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "runan",
+        "xiaopei",
+        "lujiang",
+        "jianye"
+      ],
+      "training": 60
+    },
+    {
+      "id": "lujiang",
+      "name": "여강",
+      "x": 986,
+      "y": 672,
+      "forceId": "sunquan",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 28000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "shouchun",
+        "yuzhang",
+        "jiangxia"
+      ],
+      "training": 60
+    },
+    {
+      "id": "wan",
+      "name": "완",
+      "x": 728,
+      "y": 562,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "luoyang",
+        "xuchang",
+        "xiangyang"
+      ],
+      "training": 60
+    },
+    {
+      "id": "xiangyang",
+      "name": "양양",
+      "x": 705,
+      "y": 618,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 30000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "wan",
+        "jiangling",
+        "jiangxia"
+      ],
+      "training": 60
+    },
+    {
+      "id": "jiangling",
+      "name": "강릉",
+      "x": 711,
+      "y": 711,
+      "forceId": "caocao",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 30000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "xiangyang",
+        "yongan",
+        "changsha",
+        "jiangxia"
+      ],
+      "training": 60
+    },
+    {
+      "id": "jiangxia",
+      "name": "강하",
+      "x": 826,
+      "y": 694,
+      "forceId": "liubei",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 20000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "runan",
+        "lujiang",
+        "xiangyang",
+        "jiangling",
+        "yuzhang"
+      ],
+      "training": 60
+    },
+    {
+      "id": "changsha",
+      "name": "장사",
+      "x": 750,
+      "y": 826,
+      "forceId": null,
+      "gold": 800,
+      "food": 12000,
+      "troops": 8000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "jiangling",
+        "lingling",
+        "guiyang",
+        "yuzhang"
+      ],
+      "training": 35
+    },
+    {
+      "id": "lingling",
+      "name": "영릉",
+      "x": 678,
+      "y": 926,
+      "forceId": null,
+      "gold": 800,
+      "food": 12000,
+      "troops": 8000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "changsha",
+        "guiyang"
+      ],
+      "training": 35
+    },
+    {
+      "id": "guiyang",
+      "name": "계양",
+      "x": 755,
+      "y": 958,
+      "forceId": null,
+      "gold": 800,
+      "food": 12000,
+      "troops": 8000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "changsha",
+        "lingling",
+        "nanhai"
+      ],
+      "training": 35
+    },
+    {
+      "id": "jianye",
+      "name": "건업",
+      "x": 1074,
+      "y": 618,
+      "forceId": "sunquan",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 28000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "xiapi",
+        "shouchun",
+        "wu"
+      ],
+      "training": 60
+    },
+    {
+      "id": "wu",
+      "name": "오",
+      "x": 1173,
+      "y": 656,
+      "forceId": "sunquan",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 14000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "jianye",
+        "kuaiji"
+      ],
+      "training": 60
+    },
+    {
+      "id": "kuaiji",
+      "name": "회계",
+      "x": 1173,
+      "y": 728,
+      "forceId": "sunquan",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 14000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "wu",
+        "yuzhang"
+      ],
+      "training": 60
+    },
+    {
+      "id": "yuzhang",
+      "name": "예장",
+      "x": 915,
+      "y": 799,
+      "forceId": "sunquan",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 14000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "lujiang",
+        "jiangxia",
+        "changsha",
+        "kuaiji"
+      ],
+      "training": 60
+    },
+    {
+      "id": "hanzhong",
+      "name": "한중",
+      "x": 425,
+      "y": 557,
+      "forceId": "zhanglu",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "changan",
+        "tianshui",
+        "chengdu"
+      ],
+      "training": 60
+    },
+    {
+      "id": "chengdu",
+      "name": "성도",
+      "x": 265,
+      "y": 689,
+      "forceId": "liuzhang",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 402499,
+      "agriculture": 600,
+      "commerce": 600,
+      "defense": 650,
+      "neighbors": [
+        "hanzhong",
+        "jiangzhou",
+        "jianning"
+      ],
+      "training": 60
+    },
+    {
+      "id": "jiangzhou",
+      "name": "강주",
+      "x": 398,
+      "y": 749,
+      "forceId": "liuzhang",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "chengdu",
+        "yongan",
+        "jianning"
+      ],
+      "training": 60
+    },
+    {
+      "id": "yongan",
+      "name": "영안",
+      "x": 562,
+      "y": 672,
+      "forceId": "liuzhang",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "jiangling",
+        "jiangzhou"
+      ],
+      "training": 60
+    },
+    {
+      "id": "jianning",
+      "name": "건녕",
+      "x": 249,
+      "y": 975,
+      "forceId": "liuzhang",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "jiangzhou",
+        "chengdu"
+      ],
+      "training": 60
+    },
+    {
+      "id": "nanhai",
+      "name": "남해",
+      "x": 771,
+      "y": 1107,
+      "forceId": "shixie",
+      "gold": 2500,
+      "food": 40000,
+      "troops": 15000,
+      "population": 206999,
+      "agriculture": 420,
+      "commerce": 390,
+      "defense": 390,
+      "neighbors": [
+        "guiyang"
+      ],
+      "training": 60
+    }
+  ],
+  "officers": [
+    {
+      "id": "caocao",
+      "name": "조조",
+      "courtesy": "맹덕",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 93,
+        "war": 70,
+        "intelligence": 90,
+        "politics": 93,
+        "charisma": 94
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xiahoudun",
+      "name": "하후돈",
+      "courtesy": "원양",
+      "birthYear": 157,
+      "stats": {
+        "leadership": 88,
+        "war": 89,
+        "intelligence": 58,
+        "politics": 68,
+        "charisma": 80
+      },
+      "forceId": "caocao",
+      "cityId": "ye",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xiahouyuan",
+      "name": "하후연",
+      "courtesy": "묘재",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 87,
+        "war": 88,
+        "intelligence": 55,
+        "politics": 50,
+        "charisma": 72
+      },
+      "forceId": "caocao",
+      "cityId": "changan",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "caoren",
+      "name": "조인",
+      "courtesy": "자효",
+      "birthYear": 168,
+      "stats": {
+        "leadership": 86,
+        "war": 83,
+        "intelligence": 62,
+        "politics": 55,
+        "charisma": 70
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xunyu",
+      "name": "순욱",
+      "courtesy": "문약",
+      "birthYear": 163,
+      "stats": {
+        "leadership": 50,
+        "war": 25,
+        "intelligence": 95,
+        "politics": 98,
+        "charisma": 90
+      },
+      "forceId": "caocao",
+      "cityId": "xuchang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "jiaxu",
+      "name": "가후",
+      "courtesy": "문화",
+      "birthYear": 147,
+      "stats": {
+        "leadership": 82,
+        "war": 48,
+        "intelligence": 97,
+        "politics": 85,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 75,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "kuaiyue",
+      "name": "괴월",
+      "courtesy": "이도",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 50,
+        "war": 30,
+        "intelligence": 88,
+        "politics": 84,
+        "charisma": 65
+      },
+      "forceId": "caocao",
+      "cityId": "xiangyang",
+      "loyalty": 65,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "caimao",
+      "name": "채모",
+      "courtesy": "덕규",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 75,
+        "war": 68,
+        "intelligence": 70,
+        "politics": 60,
+        "charisma": 40
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 60,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangliao",
+      "name": "장료",
+      "courtesy": "문원",
+      "birthYear": 169,
+      "stats": {
+        "leadership": 92,
+        "war": 92,
+        "intelligence": 78,
+        "politics": 58,
+        "charisma": 78
+      },
+      "forceId": "caocao",
+      "cityId": "shouchun",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xuhuang",
+      "name": "서황",
+      "courtesy": "공명",
+      "birthYear": 169,
+      "stats": {
+        "leadership": 85,
+        "war": 88,
+        "intelligence": 70,
+        "politics": 50,
+        "charisma": 68
+      },
+      "forceId": "caocao",
+      "cityId": "xiangyang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xuchu",
+      "name": "허저",
+      "courtesy": "중강",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 70,
+        "war": 95,
+        "intelligence": 30,
+        "politics": 22,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhanghe",
+      "name": "장합",
+      "courtesy": "준예",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 88,
+        "war": 88,
+        "intelligence": 68,
+        "politics": 55,
+        "charisma": 65
+      },
+      "forceId": "caocao",
+      "cityId": "ye",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "yujin",
+      "name": "우금",
+      "courtesy": "문칙",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 80,
+        "war": 76,
+        "intelligence": 68,
+        "politics": 50,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "wan",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "caohong",
+      "name": "조홍",
+      "courtesy": "자렴",
+      "birthYear": 169,
+      "stats": {
+        "leadership": 72,
+        "war": 78,
+        "intelligence": 45,
+        "politics": 42,
+        "charisma": 60
+      },
+      "forceId": "caocao",
+      "cityId": "xuchang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "chengyu",
+      "name": "정욱",
+      "courtesy": "중덕",
+      "birthYear": 141,
+      "stats": {
+        "leadership": 70,
+        "war": 48,
+        "intelligence": 90,
+        "politics": 80,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "puyang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "simayi",
+      "name": "사마의",
+      "courtesy": "중달",
+      "birthYear": 179,
+      "stats": {
+        "leadership": 94,
+        "war": 60,
+        "intelligence": 98,
+        "politics": 92,
+        "charisma": 80
+      },
+      "forceId": "caocao",
+      "cityId": "luoyang",
+      "loyalty": 70,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "wenpin",
+      "name": "문빙",
+      "courtesy": "중업",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 78,
+        "war": 78,
+        "intelligence": 62,
+        "politics": 58,
+        "charisma": 68
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 70,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "liubei",
+      "name": "유비",
+      "courtesy": "현덕",
+      "birthYear": 161,
+      "stats": {
+        "leadership": 76,
+        "war": 73,
+        "intelligence": 74,
+        "politics": 78,
+        "charisma": 99
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "guanyu",
+      "name": "관우",
+      "courtesy": "운장",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 95,
+        "war": 97,
+        "intelligence": 75,
+        "politics": 62,
+        "charisma": 92
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangfei",
+      "name": "장비",
+      "courtesy": "익덕",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 85,
+        "war": 98,
+        "intelligence": 30,
+        "politics": 22,
+        "charisma": 45
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhaoyun",
+      "name": "조운",
+      "courtesy": "자룡",
+      "birthYear": 168,
+      "stats": {
+        "leadership": 92,
+        "war": 96,
+        "intelligence": 76,
+        "politics": 65,
+        "charisma": 82
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhugeliang",
+      "name": "제갈량",
+      "courtesy": "공명",
+      "birthYear": 181,
+      "stats": {
+        "leadership": 93,
+        "war": 40,
+        "intelligence": 100,
+        "politics": 95,
+        "charisma": 94
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "mizhu",
+      "name": "미축",
+      "courtesy": "자중",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 30,
+        "war": 30,
+        "intelligence": 65,
+        "politics": 80,
+        "charisma": 85
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "liuqi",
+      "name": "유기",
+      "birthYear": 180,
+      "stats": {
+        "leadership": 42,
+        "war": 38,
+        "intelligence": 62,
+        "politics": 64,
+        "charisma": 72
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "sunquan",
+      "name": "손권",
+      "courtesy": "중모",
+      "birthYear": 182,
+      "stats": {
+        "leadership": 80,
+        "war": 66,
+        "intelligence": 82,
+        "politics": 84,
+        "charisma": 95
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhouyu",
+      "name": "주유",
+      "courtesy": "공근",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 96,
+        "war": 74,
+        "intelligence": 96,
+        "politics": 84,
+        "charisma": 92
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lusu",
+      "name": "노숙",
+      "courtesy": "자경",
+      "birthYear": 172,
+      "stats": {
+        "leadership": 80,
+        "war": 55,
+        "intelligence": 92,
+        "politics": 90,
+        "charisma": 88
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "huanggai",
+      "name": "황개",
+      "courtesy": "공복",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 80,
+        "war": 82,
+        "intelligence": 65,
+        "politics": 55,
+        "charisma": 73
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "chengpu",
+      "name": "정보",
+      "courtesy": "덕모",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 82,
+        "war": 76,
+        "intelligence": 72,
+        "politics": 68,
+        "charisma": 78
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "ganning",
+      "name": "감녕",
+      "courtesy": "흥패",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 85,
+        "war": 92,
+        "intelligence": 60,
+        "politics": 35,
+        "charisma": 55
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "taishici",
+      "name": "태사자",
+      "courtesy": "자의",
+      "birthYear": 166,
+      "stats": {
+        "leadership": 80,
+        "war": 92,
+        "intelligence": 65,
+        "politics": 50,
+        "charisma": 72
+      },
+      "forceId": "sunquan",
+      "cityId": "yuzhang",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lumeng",
+      "name": "여몽",
+      "courtesy": "자명",
+      "birthYear": 178,
+      "stats": {
+        "leadership": 88,
+        "war": 82,
+        "intelligence": 88,
+        "politics": 72,
+        "charisma": 78
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "luxun",
+      "name": "육손",
+      "courtesy": "백언",
+      "birthYear": 183,
+      "stats": {
+        "leadership": 92,
+        "war": 62,
+        "intelligence": 95,
+        "politics": 88,
+        "charisma": 85
+      },
+      "forceId": "sunquan",
+      "cityId": "wu",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangzhao",
+      "name": "장소",
+      "courtesy": "자포",
+      "birthYear": 156,
+      "stats": {
+        "leadership": 28,
+        "war": 20,
+        "intelligence": 82,
+        "politics": 96,
+        "charisma": 80
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "handang",
+      "name": "한당",
+      "courtesy": "의공",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 75,
+        "war": 78,
+        "intelligence": 55,
+        "politics": 45,
+        "charisma": 60
+      },
+      "forceId": "sunquan",
+      "cityId": "kuaiji",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "liuzhang",
+      "name": "유장",
+      "courtesy": "계옥",
+      "birthYear": 162,
+      "stats": {
+        "leadership": 45,
+        "war": 30,
+        "intelligence": 55,
+        "politics": 62,
+        "charisma": 68
+      },
+      "forceId": "liuzhang",
+      "cityId": "chengdu",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "fazheng",
+      "name": "법정",
+      "courtesy": "효직",
+      "birthYear": 176,
+      "stats": {
+        "leadership": 78,
+        "war": 45,
+        "intelligence": 94,
+        "politics": 80,
+        "charisma": 55
+      },
+      "forceId": "liuzhang",
+      "cityId": "chengdu",
+      "loyalty": 50,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangren",
+      "name": "장임",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 86,
+        "war": 84,
+        "intelligence": 72,
+        "politics": 50,
+        "charisma": 68
+      },
+      "forceId": "liuzhang",
+      "cityId": "jiangzhou",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "yanyan",
+      "name": "엄안",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 78,
+        "war": 82,
+        "intelligence": 62,
+        "politics": 48,
+        "charisma": 70
+      },
+      "forceId": "liuzhang",
+      "cityId": "yongan",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "huangquan",
+      "name": "황권",
+      "courtesy": "공형",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 72,
+        "war": 55,
+        "intelligence": 82,
+        "politics": 80,
+        "charisma": 72
+      },
+      "forceId": "liuzhang",
+      "cityId": "chengdu",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhanglu",
+      "name": "장로",
+      "courtesy": "공기",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 58,
+        "war": 40,
+        "intelligence": 72,
+        "politics": 80,
+        "charisma": 80
+      },
+      "forceId": "zhanglu",
+      "cityId": "hanzhong",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangwei",
+      "name": "장위",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 62,
+        "war": 68,
+        "intelligence": 35,
+        "politics": 30,
+        "charisma": 40
+      },
+      "forceId": "zhanglu",
+      "cityId": "hanzhong",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "mateng",
+      "name": "마등",
+      "courtesy": "수성",
+      "birthYear": 156,
+      "stats": {
+        "leadership": 83,
+        "war": 85,
+        "intelligence": 48,
+        "politics": 50,
+        "charisma": 78
+      },
+      "forceId": "mateng",
+      "cityId": "wuwei",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "machao",
+      "name": "마초",
+      "courtesy": "맹기",
+      "birthYear": 176,
+      "stats": {
+        "leadership": 88,
+        "war": 96,
+        "intelligence": 40,
+        "politics": 30,
+        "charisma": 80
+      },
+      "forceId": "mateng",
+      "cityId": "tianshui",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "hansui",
+      "name": "한수",
+      "courtesy": "문약",
+      "birthYear": 142,
+      "stats": {
+        "leadership": 78,
+        "war": 72,
+        "intelligence": 72,
+        "politics": 62,
+        "charisma": 70
+      },
+      "forceId": "mateng",
+      "cityId": "wuwei",
+      "loyalty": 70,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "pangde",
+      "name": "방덕",
+      "courtesy": "영명",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 84,
+        "war": 92,
+        "intelligence": 62,
+        "politics": 40,
+        "charisma": 68
+      },
+      "forceId": "mateng",
+      "cityId": "tianshui",
+      "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "gongsunkang",
+      "name": "공손강",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 68,
+        "war": 68,
+        "intelligence": 60,
+        "politics": 62,
+        "charisma": 60
+      },
+      "forceId": "gongsunkang",
+      "cityId": "xiangping",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "shixie",
+      "name": "사섭",
+      "courtesy": "위언",
+      "birthYear": 137,
+      "stats": {
+        "leadership": 55,
+        "war": 40,
+        "intelligence": 70,
+        "politics": 86,
+        "charisma": 80
+      },
+      "forceId": "shixie",
+      "cityId": "nanhai",
+      "loyalty": 100,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "huangzhong",
+      "name": "황충",
+      "courtesy": "한승",
+      "birthYear": 148,
+      "stats": {
+        "leadership": 88,
+        "war": 94,
+        "intelligence": 62,
+        "politics": 52,
+        "charisma": 72
+      },
+      "forceId": null,
+      "cityId": "changsha",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "weiyan",
+      "name": "위연",
+      "courtesy": "문장",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 84,
+        "war": 90,
+        "intelligence": 58,
+        "politics": 40,
+        "charisma": 52
+      },
+      "forceId": null,
+      "cityId": "changsha",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "pangtong",
+      "name": "방통",
+      "courtesy": "사원",
+      "birthYear": 179,
+      "stats": {
+        "leadership": 72,
+        "war": 40,
+        "intelligence": 97,
+        "politics": 84,
+        "charisma": 72
+      },
+      "forceId": null,
+      "cityId": "xiangyang",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "maliang",
+      "name": "마량",
+      "courtesy": "계상",
+      "birthYear": 187,
+      "stats": {
+        "leadership": 40,
+        "war": 30,
+        "intelligence": 85,
+        "politics": 84,
+        "charisma": 82
+      },
+      "forceId": null,
+      "cityId": "lingling",
+      "loyalty": 0,
+      "hidden": true,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    }
+  ]
+}

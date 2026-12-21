@@ -3,9 +3,10 @@ import type { Scenario } from '../data/types';
 import { DIFFICULTY, type Difficulty } from '../game/rules';
 import { loadGame, saveInfo, type SaveSlot } from '../game/save';
 import { createGame, type GameState } from '../game/state';
+import { runEvents } from '../game/events';
 
 interface Props {
-  scenario: Scenario;
+  scenarios: Scenario[];
   onStart: (s: GameState) => void;
 }
 
@@ -15,9 +16,15 @@ const when = (iso: string) => {
 };
 
 /** 제목 화면: 새 게임(난이도 선택) 또는 이어하기 */
-export function TitleScreen({ scenario, onStart }: Props) {
+export function TitleScreen({ scenarios, onStart }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-  const player = scenario.forces.find((f) => f.isPlayer)!;
+  const [scenarioId, setScenarioId] = useState(scenarios[0].id);
+  const scenario = scenarios.find((x) => x.id === scenarioId)!;
+  const playable = scenario.forces.filter((f) => (scenario.playable ?? []).includes(f.id) || f.isPlayer);
+  const [forceId, setForceId] = useState(playable[0].id);
+  const force = playable.find((f) => f.id === forceId) ?? playable[0];
+  const cityCount = (fid: string) => scenario.cities.filter((c) => c.forceId === fid).length;
+  const officerCount = (fid: string) => scenario.officers.filter((o) => o.forceId === fid).length;
   const slots: { slot: SaveSlot; label: string }[] = [
     { slot: 'auto', label: '자동 저장' },
     { slot: 'manual', label: '직접 저장' },
@@ -27,9 +34,25 @@ export function TitleScreen({ scenario, onStart }: Props) {
     <div className="title-screen">
       <div className="title-box">
         <h1>삼국지 전략</h1>
-        <p className="sub">{scenario.title} · {scenario.startYear}년 {scenario.startMonth}월 · {player.name}</p>
+        <p className="sub">수묵으로 그린 천하를 다투는 턴제 전략</p>
 
         <h3>새 게임</h3>
+        <div className="scenarios">
+          {scenarios.map((sc) => (
+            <button key={sc.id} className={sc.id === scenarioId ? 'on' : ''}
+              onClick={() => { setScenarioId(sc.id); setForceId((sc.playable ?? [])[0] ?? sc.forces.find((f) => f.isPlayer)!.id); }}>
+              <b>{sc.title}</b>
+              <small>{sc.startYear}년 {sc.startMonth}월 시작 · {sc.forces.length}개 세력</small>
+            </button>
+          ))}
+        </div>
+        <div className="forces-pick">
+          {playable.map((f) => (
+            <button key={f.id} className={f.id === force.id ? 'on' : ''} onClick={() => setForceId(f.id)}>
+              <i style={{ background: f.color }} />{f.name} <small>도시 {cityCount(f.id)} · 장수 {officerCount(f.id)}</small>
+            </button>
+          ))}
+        </div>
         <div className="difficulty">
           {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
             <button key={d} className={d === difficulty ? 'on' : ''} onClick={() => setDifficulty(d)}>
@@ -38,7 +61,7 @@ export function TitleScreen({ scenario, onStart }: Props) {
             </button>
           ))}
         </div>
-        <button className="end-turn big" onClick={() => onStart(createGame(scenario, undefined, difficulty))}>시작</button>
+        <button className="end-turn big" onClick={() => onStart(runEvents(createGame(scenario, undefined, difficulty, force.id)))}>{force.name}으로 시작</button>
 
         <h3>이어하기</h3>
         <div className="continue">

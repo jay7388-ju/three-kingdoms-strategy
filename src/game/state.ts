@@ -6,6 +6,10 @@ import { j } from './josa';
 import { expirePacts } from './diplomacy';
 
 export interface GameState {
+  scenarioId: string;
+  firedEvents?: string[]; // 이미 일어난 역사 사건
+  eventQueue?: import('./events').EventNotice[]; // 플레이어에게 보여 줄 사건 알림
+  hegemonyShown?: boolean;
   year: number;
   month: number; // 1~12, 한 달 = 한 턴
   forces: Force[];
@@ -30,15 +34,20 @@ export interface PendingAttack {
   picks: { officerId: string; type: import('../battle/types').UnitType; troops: number }[];
 }
 
-export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficulty: Difficulty = 'normal'): GameState {
+export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficulty: Difficulty = 'normal', playerForceId?: string): GameState {
+  const forces = structuredClone(scenario.forces);
+  if (playerForceId) for (const f of forces) f.isPlayer = f.id === playerForceId;
   return {
+    scenarioId: scenario.id,
+    firedEvents: [],
+    eventQueue: [],
     difficulty,
     monthsPlayed: 0,
     pacts: [],
     offers: [],
     year: scenario.startYear,
     month: scenario.startMonth,
-    forces: structuredClone(scenario.forces),
+    forces,
     cities: structuredClone(scenario.cities),
     officers: structuredClone(scenario.officers),
     acted: [],

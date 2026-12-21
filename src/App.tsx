@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import scenarioData from './data/scenario-189.json';
-import type { Scenario } from './data/types';
+import { SCENARIOS } from './data/scenarios';
 import type { CommandResult } from './game/commands';
 import { loadGame, saveGame, savedAt } from './game/save';
 import { TitleScreen } from './ui/TitleScreen';
@@ -12,15 +11,15 @@ import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
 import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
+import { EventDialog } from './ui/EventDialog';
 import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
 import './App.css';
 
-const scenario = scenarioData as Scenario;
 
 export default function App() {
   // 자동 테스트(?debug)는 제목 화면을 건너뛰고 바로 시작한다
-  const [game, setGame] = useState<GameState | null>(() => (location.search.includes('debug') ? createGame(scenario) : null));
-  if (!game) return <TitleScreen scenario={scenario} onStart={setGame} />;
+  const [game, setGame] = useState<GameState | null>(() => (location.search.includes('debug') ? createGame(SCENARIOS[0]) : null));
+  if (!game) return <TitleScreen scenarios={SCENARIOS} onStart={setGame} />;
   return <Game initial={game} onQuit={() => setGame(null)} />;
 }
 
@@ -88,7 +87,8 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
-          {!state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
+          {(state.eventQueue ?? []).length > 0 ? <EventDialog state={state} setState={setState} />
+            : !state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
           {toast && <div className={`toast ${toast.ok ? '' : 'bad'}`} onClick={() => setToast(null)}>{toast.text}</div>}
         </div>
         <aside className="panel">

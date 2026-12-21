@@ -61,6 +61,7 @@ export interface Scenario {
   title: string;
   startYear: number;
   startMonth: number;
+  playable?: ForceId[]; // 고를 수 있는 세력 (없으면 isPlayer 세력만)
   forces: Force[];
   cities: City[];
   officers: Officer[];

@@ -3,6 +3,13 @@
   "title": "189년 반동탁연합",
   "startYear": 189,
   "startMonth": 1,
+  "playable": [
+    "caocao",
+    "liubei",
+    "sunjian",
+    "yuanshao",
+    "dongzhuo"
+  ],
   "forces": [
     {
       "id": "caocao",

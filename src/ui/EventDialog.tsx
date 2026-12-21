@@ -1,0 +1,22 @@
+import { resolveNotice } from '../game/events';
+import type { GameState } from '../game/state';
+
+/** 역사 사건 알림. 선택지가 있으면 고르게 한다. */
+export function EventDialog({ state, setState }: { state: GameState; setState: (s: GameState) => void }) {
+  const n = (state.eventQueue ?? [])[0];
+  if (!n) return null;
+  return (
+    <div className="duel">
+      <div className="duel-box event">
+        <p className="event-date">{state.year}년 {state.month}월</p>
+        <h2>{n.title}</h2>
+        <p className="event-text">{n.text}</p>
+        <div className="battle-actions">
+          {n.options
+            ? n.options.map((label, i) => <button key={i} className={i === 0 ? 'end-turn' : 'ghost-dark'} onClick={() => setState(resolveNotice(state, i))}>{label}</button>)
+            : <button className="end-turn" onClick={() => setState(resolveNotice(state))}>확인</button>}
+        </div>
+      </div>
+    </div>
+  );
+}

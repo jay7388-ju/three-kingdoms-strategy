@@ -130,3 +130,14 @@
 .rel.alliance { color: #1e6b3a; font-weight: 700; }
 .rel.truce { color: #7a5a12; font-weight: 700; }
 .rel .mini { margin-left: 4px; padding: 0 6px; font-size: 11px; background: #f1e6cf; border: 1px solid #2b252066; border-radius: 3px; cursor: pointer; font-family: inherit; }
+.duel-box.event { max-width: 520px; }
+.duel-box.event h2 { font-size: 30px; letter-spacing: .1em; }
+.event-date { margin: 0; opacity: .6; font-size: 13px; text-align: center; }
+.event-text { line-height: 1.7; font-size: 15px; }
+.title-box .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.title-box .forces-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.title-box .forces-pick button { padding: 6px 12px; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; font-size: 14px; }
+.title-box .forces-pick button.on { border: 2px solid #a8322d; background: #fff3e6; font-weight: 700; }
+.title-box .forces-pick i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #2b2520; }
+.title-box .scenarios button { display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; }
+.title-box .scenarios button.on { border: 2px solid #a8322d; background: #fff3e6; }

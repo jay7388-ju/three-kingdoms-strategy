@@ -33,8 +33,9 @@ export function loadGame(slot: SaveSlot = 'manual'): GameState | null {
   const data = read(slot);
   if (!data) return null;
   // 예전(3판) 저장은 난이도 보통, 유예 기간이 끝난 것으로 읽는다
-  if (data.version === 3) return { ...data.state, difficulty: 'normal', monthsPlayed: 99 };
-  return data.version === VERSION ? data.state : null;
+  if (data.version === 3) return { ...data.state, scenarioId: '189-anti-dongzhuo', difficulty: 'normal', monthsPlayed: 99 };
+  // 5단계 이전 저장에는 시나리오 id가 없다
+  return data.version === VERSION ? { ...data.state, scenarioId: data.state.scenarioId ?? '189-anti-dongzhuo' } : null;
 }
 
 export function saveInfo(slot: SaveSlot = 'manual'): SaveInfo | null {
