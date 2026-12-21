@@ -3,7 +3,7 @@ import {
   Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, TextStyle, Texture,
 } from 'pixi.js';
 import { isRuler, type GameState } from '../game/state';
-import { COAST, ISLANDS, MOUNTAINS, REGIONS, RIVERS, WORLD_H, WORLD_W, project } from './geography';
+import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from './geography';
 
 const PAPER = '#efe3c8';
 const INK = 0x2b2520;
@@ -101,6 +101,26 @@ function buildTerrain(): Container {
   const coast = new Graphics().poly(coastPts, false).stroke({ width: 2, color: INK, alpha: 0.7 });
   terrain.addChild(coastBlur, coast);
 
+  // 지류: 가는 먹선
+  for (const st of STREAMS) {
+    const pts = st.points.map(([lo, la]) => project(lo, la)).flat();
+    terrain.addChild(new Graphics().poly(pts, false).stroke({ width: 1.6, color: 0x3d5a63, alpha: 0.5, cap: 'round', join: 'round' }));
+  }
+  // 호수: 물빛 번짐 + 먹선
+  const lakeLabel = new TextStyle({ fontFamily: FONT, fontSize: 12, fill: 0x3d5a63, fontStyle: 'italic' });
+  for (const l of LAKES) {
+    const [cx, cy] = project(l.lon, l.lat);
+    const rx = l.rx * 55, ry = l.ry * 55;
+    const wash = new Graphics().ellipse(cx, cy, rx + 4, ry + 4).fill({ color: 0x4f6f78, alpha: 0.25 });
+    wash.filters = [new BlurFilter({ strength: 4 })];
+    const body = new Graphics().ellipse(cx, cy, rx, ry).fill({ color: SEA, alpha: 0.75 }).stroke({ width: 1.5, color: 0x3d5a63, alpha: 0.7 });
+    const label = new Text({ text: l.name, style: lakeLabel, resolution: 2 });
+    label.anchor.set(0.5, 0);
+    label.position.set(cx, cy + ry + 2);
+    label.alpha = 0.75;
+    terrain.addChild(wash, body, label);
+  }
+
   // 강
   const riverLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: 0x3d5a63, fontStyle: 'italic' });
   for (const river of RIVERS) {
@@ -158,7 +178,11 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
 
       const camera = new Container();
       app.stage.addChild(camera);
-      camera.addChild(buildTerrain());
+      const terrainLayer = buildTerrain();
+      // 종이 밖으로 삐져나가는 해안선·섬은 잘라 낸다
+      const worldMask = new Graphics().rect(0, 0, WORLD_W, WORLD_H).fill(0xffffff);
+      terrainLayer.mask = worldMask;
+      camera.addChild(terrainLayer, worldMask);
 
       const territory = new Container();
       const territoryMask = new Graphics().poly(landPolygon()).fill(0xffffff);
@@ -169,18 +193,22 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       camera.addChild(territory, territoryMask, roads, cities);
       layersRef.current = { territory, roads, cities };
 
-      // 처음 화면: 지도 전체가 들어오게
-      const fit = Math.max(MIN_ZOOM, Math.min(app.screen.width / WORLD_W, app.screen.height / WORLD_H));
+      // 가장 작게 줄여도 종이가 화면을 가득 채운다 (가장자리 빈 곳이 보이지 않게)
+      const minZoom = () => Math.max(MIN_ZOOM, app.screen.width / WORLD_W, app.screen.height / WORLD_H);
+      const fit = minZoom();
       camera.scale.set(fit);
       camera.position.set((app.screen.width - WORLD_W * fit) / 2, (app.screen.height - WORLD_H * fit) / 2);
 
       const clamp = () => {
+        if (camera.scale.x < minZoom()) camera.scale.set(minZoom());
         const s = camera.scale.x, w = app.screen.width, h = app.screen.height;
-        const minX = Math.min(0, w - WORLD_W * s) - 100, maxX = Math.max(0, w - WORLD_W * s) + 100;
-        const minY = Math.min(0, h - WORLD_H * s) - 100, maxY = Math.max(0, h - WORLD_H * s) + 100;
+        const minX = Math.min(0, w - WORLD_W * s), maxX = Math.max(0, w - WORLD_W * s);
+        const minY = Math.min(0, h - WORLD_H * s), maxY = Math.max(0, h - WORLD_H * s);
         camera.x = Math.min(maxX, Math.max(minX, camera.x));
         camera.y = Math.min(maxY, Math.max(minY, camera.y));
       };
+
+      app.renderer.on('resize', clamp); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
 
       // 드래그로 이동
       app.stage.eventMode = 'static';
@@ -212,7 +240,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         const rect = app.canvas.getBoundingClientRect();
         const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
         const old = camera.scale.x;
-        const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, old * Math.exp(-ev.deltaY * 0.0015)));
+        const next = Math.min(MAX_ZOOM, Math.max(minZoom(), old * Math.exp(-ev.deltaY * 0.0015)));
         const wx = (mx - camera.x) / old, wy = (my - camera.y) / old;
         camera.scale.set(next);
         camera.position.set(mx - wx * next, my - wy * next);
