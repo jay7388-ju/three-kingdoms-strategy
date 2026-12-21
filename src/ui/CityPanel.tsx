@@ -4,6 +4,7 @@ import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { RULES } from '../game/rules';
+import { describeProfile, devCaps, terrainProfile } from '../data/terrain';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, type GameState } from '../game/state';
 
 interface Props {
@@ -21,6 +22,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [pending, setPending] = useState<CommandId | null>(null);
   const me = playerForce(state);
+  const caps = devCaps(city);
   const owner = forceOf(state, city.forceId);
   const mine = city.forceId === me.id;
   const here = state.officers.filter((o) => o.cityId === city.id && !o.hidden);
@@ -68,9 +70,10 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           <tr><th>병량</th><td>{city.food.toLocaleString()} {city.forceId && <small>(매달 -{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})</small>}</td></tr>
           <tr><th>병력</th><td>{city.troops.toLocaleString()} <small>(훈련 {city.training})</small></td></tr>
           <tr><th>인구</th><td>{city.population.toLocaleString()}</td></tr>
-          <tr><th>농업</th><td><Bar v={city.agriculture} /></td></tr>
-          <tr><th>상업</th><td><Bar v={city.commerce} /></td></tr>
-          <tr><th>방어</th><td><Bar v={city.defense} /></td></tr>
+          <tr><th>땅</th><td>{describeProfile(terrainProfile(city.x, city.y))}</td></tr>
+          <tr><th>농업</th><td><Bar v={city.agriculture} cap={caps.agriculture} /></td></tr>
+          <tr><th>상업</th><td><Bar v={city.commerce} cap={caps.commerce} /></td></tr>
+          <tr><th>방어</th><td><Bar v={city.defense} cap={caps.defense} /></td></tr>
         </tbody>
       </table>
 
@@ -137,8 +140,12 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   );
 }
 
-function Bar({ v }: { v: number }) {
+function Bar({ v, cap }: { v: number; cap: number }) {
   return (
-    <span className="bar"><i style={{ width: `${(v / RULES.maxStat) * 100}%` }} /><b>{v}</b></span>
+    <span className="bar" title={`이 땅의 상한 ${cap}`}>
+      <i style={{ width: `${(v / RULES.maxStat) * 100}%` }} />
+      {cap < RULES.maxStat && <u style={{ left: `${(cap / RULES.maxStat) * 100}%` }} />}
+      <b>{v}</b>
+    </span>
   );
 }

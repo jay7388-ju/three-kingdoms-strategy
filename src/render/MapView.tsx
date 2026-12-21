@@ -3,7 +3,7 @@ import {
   Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, TextStyle, Texture,
 } from 'pixi.js';
 import { isRuler, type GameState } from '../game/state';
-import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from './geography';
+import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
 const INK = 0x2b2520;

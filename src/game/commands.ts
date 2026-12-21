@@ -4,6 +4,7 @@ import { RULES } from './rules';
 import { cityById, isRuler, officerById, rulerOf, type GameState } from './state';
 import { j } from './josa';
 import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
+import { devCaps } from '../data/terrain';
 
 export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward';
 
@@ -48,18 +49,19 @@ export function canCommand(s: GameState, officerId: string, cmd: CommandId): str
   const info = COMMANDS.find((x) => x.id === cmd);
   const cost = cmd === 'reward' ? RULES.rewardCost : info?.cost ?? 0;
   if (c.gold < cost) return `금이 부족하다 (${cost} 필요)`;
-  if (cmd === 'farm' && c.agriculture >= RULES.maxStat) return '농업이 이미 최대다';
-  if (cmd === 'trade' && c.commerce >= RULES.maxStat) return '상업이 이미 최대다';
-  if (cmd === 'wall' && c.defense >= RULES.maxStat) return '방어가 이미 최대다';
+  const caps = devCaps(c);
+  if (cmd === 'farm' && c.agriculture >= caps.agriculture) return `이 땅의 농업 상한(${caps.agriculture})에 이르렀다`;
+  if (cmd === 'trade' && c.commerce >= caps.commerce) return `이 땅의 상업 상한(${caps.commerce})에 이르렀다`;
+  if (cmd === 'wall' && c.defense >= caps.defense) return '방어가 이미 최대다';
   if (cmd === 'train' && c.training >= 100) return '훈련도가 이미 최대다';
   if (cmd === 'draft' && c.population < 20000) return '인구가 너무 적다';
   return null;
 }
 
 /** 개발 상승량: 정치가 높을수록 크고, 이미 높은 수치일수록 작아진다 */
-const devGain = (s: GameState, o: Officer, current: number) => {
+const devGain = (s: GameState, o: Officer, current: number, cap: number = RULES.maxStat) => {
   const base = 4 + o.stats.politics / 10 + randInt(s, 0, 4);
-  return Math.max(1, Math.round(base * (1 - current / (RULES.maxStat * RULES.devFalloff))));
+  return Math.max(1, Math.round(base * (1 - current / (cap * RULES.devFalloff))));
 };
 
 function finish(s: GameState, o: Officer, message: string, ok = true): CommandResult {
@@ -86,7 +88,8 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       c.gold -= RULES.devCost;
       const key = cmd === 'farm' ? 'agriculture' : cmd === 'trade' ? 'commerce' : 'defense';
       const before = c[key];
-      c[key] = Math.min(RULES.maxStat, before + devGain(s, o, before));
+      const cap = devCaps(c)[key];
+      c[key] = Math.min(cap, before + devGain(s, o, before, cap));
       const name = cmd === 'farm' ? '농업' : cmd === 'trade' ? '상업' : '방어';
       return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}`);
     }

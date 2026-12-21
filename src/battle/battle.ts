@@ -3,6 +3,7 @@ import { BATTLE, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { j } from '../game/josa';
+import type { FieldProfile } from '../data/terrain';
 
 type Rng = { seed: number };
 
@@ -17,32 +18,59 @@ export interface UnitPlan {
   training: number;
 }
 
-/** 전장 만들기: 왼쪽에서 공격군이 들어오고 오른쪽에 성이 있다. 도시 id로 지형이 정해진다. */
-export function makeField(cityId: string): { tiles: Terrain[]; keep: { x: number; y: number } } {
+/** 기본 지형 (도시 정보가 없을 때) */
+const DEFAULT_PROFILE: FieldProfile = { river: 1, mountains: 1, forest: 2, hills: 1, coast: false, lake: false, region: 'none' };
+
+/**
+ * 전장 만들기: 왼쪽에서 공격군이 들어오고 오른쪽에 성이 있다.
+ * 도시 주변의 실제 지형(profile)을 따르고, 같은 도시는 늘 같은 모양이 나온다.
+ */
+export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFILE): { tiles: Terrain[]; keep: { x: number; y: number } } {
   const { width: W, height: H } = BATTLE;
   let h = 2166136261;
   for (const ch of cityId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   const r: Rng = { seed: h };
   const tiles: Terrain[] = Array(W * H).fill('plain');
   const set = (x: number, y: number, t: Terrain) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
+  const get = (x: number, y: number) => tiles[y * W + x];
 
-  // 숲과 언덕 덩어리
-  for (let i = 0; i < 7; i++) {
+  const clump = (t: Terrain, size: number) => {
     const cx = randInt(r, 3, W - 6), cy = randInt(r, 0, H - 1);
-    const t: Terrain = nextRandom(r) < 0.55 ? 'forest' : 'hill';
-    for (let k = 0; k < 5; k++) set(cx + randInt(r, -1, 1), cy + randInt(r, -1, 1), t);
-  }
-  // 산줄기 하나 (위나 아래)
+    for (let k = 0; k < size; k++) set(cx + randInt(r, -1, 1), cy + randInt(r, -1, 1), t);
+  };
+  // 숲과 언덕 덩어리: 지역에 따라 양이 다르다
+  for (let i = 0; i < profile.forest * 3; i++) clump('forest', 5);
+  for (let i = 0; i < profile.hills * 3; i++) clump('hill', 4);
+
+  // 산줄기: 위·아래 가장자리, 험하면 가운데에도 (고개 하나를 남긴다)
+  const ridge = (y: number, x0: number, x1: number, gap?: [number, number]) => {
+    for (let x = x0; x < x1; x++) if (!gap || x < gap[0] || x > gap[1]) set(x, y, 'mountain');
+  };
   const top = nextRandom(r) < 0.5;
-  for (let x = randInt(r, 4, 6); x < randInt(r, 9, 11); x++) {
-    set(x, top ? randInt(r, 0, 1) : H - 1 - randInt(r, 0, 1), 'mountain');
+  if (profile.mountains >= 1) ridge(top ? randInt(r, 0, 1) : H - 1 - randInt(r, 0, 1), randInt(r, 3, 5), randInt(r, 9, 12));
+  if (profile.mountains >= 2) ridge(top ? H - 1 - randInt(r, 0, 1) : randInt(r, 0, 1), randInt(r, 3, 5), randInt(r, 9, 12));
+  if (profile.mountains >= 3) {
+    const gy = randInt(r, 2, 3);
+    const g0 = randInt(r, 5, 8);
+    ridge(top ? gy : H - 1 - gy, 3, 12, [g0, g0 + 2]);
   }
-  // 강: 세로로 흐르고 건널 수 있는 여울이 두 곳
-  if (nextRandom(r) < 0.6) {
+
+  // 바닷가: 아래쪽 가장자리가 바다
+  if (profile.coast) {
+    for (let x = 0; x < W - 5; x++) { set(x, H - 1, 'river'); if (nextRandom(r) < 0.5) set(x, H - 2, 'river'); }
+  }
+  // 호수: 위쪽 가운데에 물 덩어리
+  if (profile.lake) {
+    const cx = randInt(r, 6, 9);
+    for (let y = 0; y <= 2; y++) for (let x = cx - 2 + y % 2; x <= cx + 2 - (y === 2 ? 1 : 0); x++) set(x, y, 'river');
+  }
+  // 강: 세로로 흐른다. 큰 강은 두 칸 너비에 여울 둘, 지류는 한 칸에 여울 셋
+  if (profile.river > 0) {
     let x = randInt(r, 6, 8);
-    const fords = [randInt(r, 1, 4), randInt(r, 7, 10)];
+    const fords = profile.river === 2 ? [randInt(r, 1, 4), randInt(r, 7, 10)] : [randInt(r, 0, 3), randInt(r, 5, 6), randInt(r, 8, 11)];
     for (let y = 0; y < H; y++) {
-      if (!fords.includes(y)) set(x, y, 'river');
+      if (!fords.includes(y)) { set(x, y, 'river'); if (profile.river === 2) set(x + 1, y, 'river'); }
+      else { set(x, y, 'plain'); if (profile.river === 2) set(x + 1, y, 'plain'); }
       if (nextRandom(r) < 0.25) x += nextRandom(r) < 0.5 ? -1 : 1;
       x = Math.max(5, Math.min(9, x));
     }
@@ -53,6 +81,24 @@ export function makeField(cityId: string): { tiles: Terrain[]; keep: { x: number
   set(keep.x, keep.y, 'keep');
   // 출발 지점은 평지로
   for (let y = 0; y < H; y++) { set(0, y, 'plain'); set(1, y, 'plain'); }
+
+  // 창병이 출발점에서 본성까지 갈 수 있어야 한다. 막혔으면 가운데 줄을 평지로 튼다
+  const reach = new Set<number>();
+  const q: number[] = [];
+  for (let y = 0; y < H; y++) { reach.add(y * W); q.push(y * W); }
+  while (q.length) {
+    const i = q.pop()!;
+    const x = i % W, y = Math.floor(i / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const ni = ny * W + nx;
+      if (reach.has(ni) || !Number.isFinite(moveCost(get(nx, ny), 'spear'))) continue;
+      reach.add(ni);
+      q.push(ni);
+    }
+  }
+  if (!reach.has(keep.y * W + keep.x)) for (let x = 0; x < keep.x - 2; x++) if (get(x, keep.y) === 'river' || get(x, keep.y) === 'mountain') set(x, keep.y, 'plain');
   return { tiles, keep };
 }
 
@@ -62,10 +108,11 @@ export function createBattle(opts: {
   fromCityId: string;
   cityId: string;
   cityDefense: number;
+  profile?: FieldProfile;
   attackers: UnitPlan[];
   defenders: UnitPlan[];
 }): BattleState {
-  const { tiles, keep } = makeField(opts.cityId);
+  const { tiles, keep } = makeField(opts.cityId, opts.profile);
   const H = BATTLE.height;
   const startY = (i: number, n: number) => Math.round(((i + 1) * H) / (n + 1)) - 1;
   const mk = (p: UnitPlan, side: Side, i: number, n: number): BattleUnit => {

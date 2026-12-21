@@ -6,6 +6,7 @@ import { nextRandom, randInt } from './random';
 import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
 import { j } from './josa';
 import { pactBetween } from './diplomacy';
+import { terrainProfile } from '../data/terrain';
 
 export interface ExpeditionPick {
   officerId: string;
@@ -82,6 +83,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     fromCityId: from.id,
     cityId: to.id,
     cityDefense: to.defense,
+    profile: terrainProfile(to.x, to.y),
     attackers: picks.map((p) => plan(officerById(s, p.officerId), p.type, p.troops, from.training)),
     defenders,
   });

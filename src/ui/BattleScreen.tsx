@@ -16,6 +16,7 @@ const afterBattle = (s: GameState) => {
   return t.outcome ? t : startNextPending(t);
 };
 import { j } from '../game/josa';
+import { describeProfile, terrainProfile } from '../data/terrain';
 
 interface Props {
   state: GameState;
@@ -118,6 +119,7 @@ export function BattleScreen({ state, setState }: Props) {
       <aside className="panel">
         <h2>{city.name} 공방전</h2>
         <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
+        <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>
         <div className="sides">
           <SideList title={atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
           <SideList title={def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />

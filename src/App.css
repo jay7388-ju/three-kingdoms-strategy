@@ -141,3 +141,4 @@
 .title-box .forces-pick i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #2b2520; }
 .title-box .scenarios button { display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; }
 .title-box .scenarios button.on { border: 2px solid #a8322d; background: #fff3e6; }
+.bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #a8322d; text-decoration: none; }
