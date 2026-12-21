@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import type { City } from '../data/types';
+import type { UnitType } from '../battle/types';
+import { UNIT_INFO } from '../battle/rules';
+import { forceOf, playerForce, type GameState } from '../game/state';
+import { MIN_UNIT_TROOPS, canExpedition, expeditionFood, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
+
+interface Props {
+  state: GameState;
+  city: City;
+  onStart: (s: GameState) => void;
+  onCancel: () => void;
+}
+
+export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
+  const me = playerForce(state);
+  const targets = city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId !== me.id);
+  const ready = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !state.acted.includes(o.id));
+  const [target, setTarget] = useState(targets[0]?.id ?? '');
+  const [picked, setPicked] = useState<Record<string, { on: boolean; type: UnitType; troops: number }>>(() => {
+    const top = [...ready].sort((a, b) => b.stats.leadership - a.stats.leadership).slice(0, 3);
+    const each = Math.floor(Math.min(city.troops * 0.8, city.troops) / Math.max(1, top.length) / 100) * 100;
+    return Object.fromEntries(ready.map((o) => [o.id, { on: top.includes(o), type: suggestType(o), troops: Math.max(MIN_UNIT_TROOPS, each) }]));
+  });
+
+  const picks: ExpeditionPick[] = Object.entries(picked).filter(([, v]) => v.on).map(([id, v]) => ({ officerId: id, type: v.type, troops: v.troops }));
+  const total = picks.reduce((a, p) => a + p.troops, 0);
+  const why = target ? canExpedition(state, city.id, target, picks) : '공격할 이웃 도시가 없다';
+  const tc = state.cities.find((c) => c.id === target);
+  const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId) : [];
+
+  const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) =>
+    setPicked((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
+
+  return (
+    <div className="expedition">
+      <h3>출진</h3>
+      <label>목표 도시{' '}
+        <select value={target} onChange={(e) => setTarget(e.target.value)}>
+          {targets.map((c) => <option key={c.id} value={c.id}>{c.name} ({forceOf(state, c.forceId)?.name ?? '공백지'})</option>)}
+        </select>
+      </label>
+      {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 방어 {tc.defense}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}</p>}
+      <ul className="exp-list">
+        {ready.map((o) => {
+          const v = picked[o.id];
+          return (
+            <li key={o.id} className={v.on ? 'on' : ''}>
+              <label><input type="checkbox" checked={v.on} onChange={(e) => upd(o.id, { on: e.target.checked })} /> <b>{o.name}</b> <small>통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence}</small></label>
+              {v.on && (
+                <span className="row">
+                  <select value={v.type} onChange={(e) => upd(o.id, { type: e.target.value as UnitType })}>
+                    {(Object.keys(UNIT_INFO) as UnitType[]).map((t) => <option key={t} value={t}>{UNIT_INFO[t].name}</option>)}
+                  </select>
+                  <input type="number" step={500} min={MIN_UNIT_TROOPS} value={v.troops} onChange={(e) => upd(o.id, { troops: Math.max(0, Number(e.target.value) || 0) })} /> 명
+                </span>
+              )}
+            </li>
+          );
+        })}
+        {ready.length === 0 && <li className="none">이번 달에 출진할 수 있는 장수가 없어요</li>}
+      </ul>
+      <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFood(total).toLocaleString()} 사용</p>
+      {why && <p className="warn">{why}</p>}
+      <div className="battle-actions">
+        <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks))}>출진!</button>
+        <button className="ghost-dark" onClick={onCancel}>취소</button>
+      </div>
+    </div>
+  );
+}

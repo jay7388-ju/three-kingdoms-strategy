@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import scenarioData from '../data/scenario-189.json';
+import type { Scenario } from '../data/types';
+import { cityById, createGame, officerById } from '../game/state';
+import { canExpedition, resolveBattle, startExpedition } from '../game/war';
+import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, reachable, runAI, tileAt } from './battle';
+import { BATTLE } from './rules';
+import type { UnitType } from './types';
+
+const scenario = scenarioData as Scenario;
+const unit = (name: string, type: UnitType, troops = 5000) => ({ officerId: null, name, type, troops, leadership: 70, war: 70, training: 60 });
+
+describe('전장', () => {
+  it('같은 도시는 늘 같은 지형이고, 본성이 있다', () => {
+    const a = makeField('luoyang'), b = makeField('luoyang');
+    expect(a.tiles).toEqual(b.tiles);
+    expect(a.tiles[a.keep.y * BATTLE.width + a.keep.x]).toBe('keep');
+  });
+  it('강은 건널 수 없고 기병은 산에 못 들어간다', () => {
+    for (const id of ['luoyang', 'xuchang', 'ye', 'wan', 'changan']) {
+      const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: id, cityDefense: 300, attackers: [unit('기', 'cavalry')], defenders: [unit('수', 'spear')] });
+      const u = bt.units[0];
+      for (const key of reachable(bt, u).keys()) {
+        const [x, y] = key.split(',').map(Number);
+        expect(tileAt(bt, x, y)).not.toBe('river');
+        expect(tileAt(bt, x, y)).not.toBe('mountain');
+      }
+    }
+  });
+});
+
+describe('피해', () => {
+  it('상성: 창병은 기병에게, 기병은 궁병에게 강하다', () => {
+    const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0,
+      attackers: [unit('창', 'spear'), unit('기', 'cavalry')], defenders: [unit('기2', 'cavalry'), unit('궁', 'archer')] });
+    const [sp, cv, cv2, ar] = bt.units;
+    for (const u of bt.units) { u.x = 3; u.y = 3; }
+    expect(estimateDamage(bt, sp, cv2)).toBeGreaterThan(estimateDamage(bt, sp, ar) * 1.2);
+    expect(estimateDamage(bt, cv, ar)).toBeGreaterThan(estimateDamage(bt, cv2, sp));
+  });
+  it('공격하면 상대 병력과 사기가 줄고 근접이면 반격을 받는다', () => {
+    const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0,
+      attackers: [unit('창', 'spear')], defenders: [unit('수', 'spear')] });
+    bt.units[0].x = 5; bt.units[0].y = 5; bt.units[1].x = 6; bt.units[1].y = 5;
+    const after = attackUnit(bt, { seed: 1 }, 'attack-0', 'defend-0');
+    expect(after.units[1].troops).toBeLessThan(5000);
+    expect(after.units[1].morale).toBeLessThan(bt.units[1].morale);
+    expect(after.units[0].troops).toBeLessThan(5000);
+  });
+});
+
+describe('AI끼리 싸우면 전투가 끝난다', () => {
+  it.each(['luoyang', 'xuchang', 'ye', 'wan', 'changan', 'chengdu'])('%s', (cityId) => {
+    let bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId, cityDefense: 300,
+      attackers: [unit('창', 'spear', 8000), unit('기', 'cavalry', 8000), unit('궁', 'archer', 6000)],
+      defenders: [unit('수1', 'spear', 6000), unit('수2', 'archer', 5000)] });
+    const r = { seed: 7 };
+    for (let i = 0; i < 40 && !bt.result; i++) {
+      bt = runAI(bt, r, 'attack');
+      if (!bt.result) bt = endBattleTurn(bt, r, 'attack');
+    }
+    expect(bt.result).not.toBeNull();
+  });
+});
+
+describe('출진과 점령', () => {
+  it('이웃한 적 도시만 공격할 수 있고 병사가 있어야 한다', () => {
+    const s = createGame(scenario, 1);
+    expect(canExpedition(s, 'chenliu', 'luoyang', [{ officerId: 'caocao', type: 'spear', troops: 5000 }])).toBeNull();
+    expect(canExpedition(s, 'chenliu', 'changan', [{ officerId: 'caocao', type: 'spear', troops: 5000 }])).toMatch(/이웃/);
+    expect(canExpedition(s, 'chenliu', 'luoyang', [{ officerId: 'caocao', type: 'spear', troops: 99999 }])).toMatch(/병사/);
+  });
+  it('이기면 도시를 얻고 장수가 들어가며, 지면 남은 병사가 돌아온다', () => {
+    let s = createGame(scenario, 1);
+    const before = cityById(s, 'chenliu').troops;
+    s = startExpedition(s, 'chenliu', 'xuchang', [{ officerId: 'xiahoudun', type: 'cavalry', troops: 8000 }]);
+    expect(cityById(s, 'chenliu').troops).toBe(before - 8000);
+    const win = structuredClone(s);
+    win.battle!.result = 'attackerWin';
+    const w = resolveBattle(win);
+    expect(cityById(w, 'xuchang').forceId).toBe('caocao');
+    expect(officerById(w, 'xiahoudun').cityId).toBe('xuchang');
+    expect(w.battle).toBeNull();
+    const lose = structuredClone(s);
+    lose.battle!.result = 'defenderWin';
+    lose.battle!.units[0].troops = 3000;
+    const l = resolveBattle(lose);
+    expect(cityById(l, 'chenliu').troops).toBe(before - 8000 + 3000);
+    expect(cityById(l, 'xuchang').forceId).toBeNull();
+  });
+  it('수비 장수는 이웃한 자기 도시로 달아나고, 마지막 도시를 잃으면 세력이 멸망한다', () => {
+    let s = createGame(scenario, 1);
+    s = startExpedition(s, 'chenliu', 'luoyang', [{ officerId: 'caocao', type: 'spear', troops: 5000 }]);
+    s.battle!.result = 'attackerWin';
+    s = resolveBattle(s);
+    expect(officerById(s, 'dongzhuo').cityId).toBe('changan');
+    let t = createGame(scenario, 1);
+    t = startExpedition(t, 'pingyuan', 'beihai', [{ officerId: 'liubei', type: 'spear', troops: 5000 }]);
+    t.battle!.result = 'attackerWin';
+    t = resolveBattle(t);
+    expect(cityById(t, 'beihai').forceId).toBe('liubei');
+  });
+});

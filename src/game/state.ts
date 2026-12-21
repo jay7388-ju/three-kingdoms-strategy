@@ -1,3 +1,4 @@
+import type { BattleState } from '../battle/types';
 import type { City, Force, Officer, Scenario } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { RULES } from './rules';
@@ -10,6 +11,7 @@ export interface GameState {
   officers: Officer[];
   acted: string[]; // 이번 달에 이미 명령을 받은 장수 id
   seed: number; // 난수 씨앗
+  battle: BattleState | null; // 진행 중인 전투
   log: string[];
 }
 
@@ -22,6 +24,7 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0): GameSta
     officers: structuredClone(scenario.officers),
     acted: [],
     seed,
+    battle: null,
     log: [`${scenario.startYear}년 ${scenario.startMonth}월, ${scenario.title} 시작`],
   };
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ExpeditionPanel } from './ExpeditionPanel';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { RULES } from '../game/rules';
@@ -8,12 +9,14 @@ interface Props {
   state: GameState;
   city: City;
   onResult: (r: CommandResult) => void;
+  onBattle: (s: GameState) => void;
 }
 
 const statLine = (o: Officer) =>
   `통${o.stats.leadership} 무${o.stats.war} 지${o.stats.intelligence} 정${o.stats.politics} 매${o.stats.charisma}`;
 
-export function CityPanel({ state, city, onResult }: Props) {
+export function CityPanel({ state, city, onResult, onBattle }: Props) {
+  const [expedition, setExpedition] = useState(false);
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [pending, setPending] = useState<CommandId | null>(null);
   const me = playerForce(state);
@@ -57,6 +60,11 @@ export function CityPanel({ state, city, onResult }: Props) {
           <tr><th>방어</th><td><Bar v={city.defense} /></td></tr>
         </tbody>
       </table>
+
+      {mine && !expedition && city.neighbors.some((n) => state.cities.find((c) => c.id === n)!.forceId !== me.id) && (
+        <button className="expedition-btn" onClick={() => setExpedition(true)}>⚔ 출진</button>
+      )}
+      {mine && expedition && <ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setExpedition(false)} />}
 
       <h3>장수 {mine && <small>누르면 명령을 내려요</small>}</h3>
       <ul className="officers">

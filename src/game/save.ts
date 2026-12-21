@@ -1,7 +1,7 @@
 import type { GameState } from './state';
 
 const KEY = 'tk-save-1';
-const VERSION = 1;
+const VERSION = 2;
 
 export function saveGame(s: GameState) {
   localStorage.setItem(KEY, JSON.stringify({ version: VERSION, savedAt: new Date().toISOString(), state: s }));

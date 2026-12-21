@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import scenarioData from './data/scenario-189.json';
 import type { Scenario } from './data/types';
 import type { CommandResult } from './game/commands';
@@ -6,6 +6,7 @@ import { loadGame, saveGame, savedAt } from './game/save';
 import { createGame, endTurn, playerForce, seasonOf, type GameState } from './game/state';
 import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
+import { BattleScreen } from './ui/BattleScreen';
 import './App.css';
 
 const scenario = scenarioData as Scenario;
@@ -14,6 +15,10 @@ export default function App() {
   const [state, setState] = useState<GameState>(() => createGame(scenario));
   const [selected, setSelected] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
+  useEffect(() => {
+    if (location.search.includes('debug')) (window as unknown as { __state: GameState }).__state = state;
+  }, [state]);
   const player = playerForce(state);
   const city = state.cities.find((c) => c.id === selected) ?? null;
 
@@ -53,8 +58,9 @@ export default function App() {
           const s = loadGame();
           if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
         }}>불러오기</button>
-        <button className="end-turn" onClick={() => { setState(endTurn(state)); setToast(null); }}>턴 종료</button>
+        <button className="end-turn" disabled={!!state.battle} onClick={() => { setState(endTurn(state)); setToast(null); }}>턴 종료</button>
       </header>
+      {state.battle ? <BattleScreen state={state} setState={setState} /> : (
       <main className="body">
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} />
@@ -62,7 +68,7 @@ export default function App() {
         </div>
         <aside className="panel">
           {city ? (
-            <CityPanel key={city.id} state={state} city={city} onResult={onResult} />
+            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} />
           ) : (
             <>
               <h2>천하 정세</h2>
@@ -86,6 +92,7 @@ export default function App() {
           <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
         </aside>
       </main>
+      )}
     </div>
   );
 }

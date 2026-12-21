@@ -61,3 +61,31 @@
 .targets p { margin: 0 0 2px; font-size: 14px; }
 .targets button { flex-direction: row; justify-content: flex-start; font-size: 13px; }
 .log li.month { font-weight: 700; opacity: 1; margin-top: 4px; }
+.expedition-btn { margin: 14px 0 0; width: 100%; padding: 8px; background: #2b2520; color: #f1e6cf; border: none; border-radius: 4px; font-size: 16px; font-family: inherit; cursor: pointer; }
+.expedition-btn:hover { background: #a8322d; }
+.expedition { margin-top: 14px; padding: 10px 12px; border: 1px solid #2b252055; border-radius: 4px; background: #f6eedb; }
+.expedition h3 { margin-top: 0; }
+.expedition select, .expedition input[type=number] { font-family: inherit; font-size: 14px; padding: 2px 4px; }
+.expedition input[type=number] { width: 80px; }
+.exp-list { list-style: none; padding: 0; margin: 8px 0; }
+.exp-list li { padding: 4px 0; border-bottom: 1px dashed #2b252033; font-size: 14px; }
+.exp-list li .row { display: flex; gap: 6px; align-items: center; margin: 4px 0 2px 22px; }
+.small { font-size: 13px; margin: 4px 0; }
+.warn { color: #a8322d; font-size: 13px; margin: 4px 0; }
+.battle-actions { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.battle-actions button { padding: 6px 14px; font-family: inherit; font-size: 14px; border-radius: 4px; cursor: pointer; border: 1px solid #2b252066; background: #f6eedb; }
+.battle-actions .end-turn { background: #a8322d; color: #fff; border: none; }
+.battle-actions .end-turn:disabled { opacity: .45; cursor: default; }
+.battle-actions .hint { font-size: 12.5px; }
+.ghost-dark { background: transparent !important; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sides h3 { margin-top: 6px; font-size: 15px; }
+.sides .officers li { font-size: 13px; flex-direction: column; align-items: flex-start; gap: 0; }
+.unit-card { margin-top: 10px; padding: 8px 10px; background: #f6eedb; border: 1px solid #2b252044; border-radius: 4px; font-size: 13.5px; }
+.unit-card h3 { margin: 0 0 4px; border: none; }
+.unit-card p { margin: 2px 0; }
+.unit-card .est { color: #a8322d; }
+.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #2b2520aa; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
+.result h2 { font-size: 56px; margin: 0; letter-spacing: 12px; }
+.result button { margin-top: 14px; padding: 10px 22px; font-size: 16px; background: #a8322d; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.topbar .end-turn:disabled { opacity: .4; }
