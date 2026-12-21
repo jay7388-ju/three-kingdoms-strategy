@@ -1,4 +1,6 @@
 import type { City, Force, Officer, Scenario } from '../data/types';
+import { nextRandom, randInt } from './random';
+import { RULES } from './rules';
 
 export interface GameState {
   year: number;
@@ -6,43 +8,84 @@ export interface GameState {
   forces: Force[];
   cities: City[];
   officers: Officer[];
+  acted: string[]; // 이번 달에 이미 명령을 받은 장수 id
+  seed: number; // 난수 씨앗
   log: string[];
 }
 
-export function createGame(scenario: Scenario): GameState {
+export function createGame(scenario: Scenario, seed = Date.now() >>> 0): GameState {
   return {
     year: scenario.startYear,
     month: scenario.startMonth,
     forces: structuredClone(scenario.forces),
     cities: structuredClone(scenario.cities),
     officers: structuredClone(scenario.officers),
+    acted: [],
+    seed,
     log: [`${scenario.startYear}년 ${scenario.startMonth}월, ${scenario.title} 시작`],
   };
 }
 
-/** 월말 처리: 수입을 넣고 다음 달로 넘긴다. 상태를 바꾸지 않고 새 상태를 돌려준다. */
-export function endTurn(state: GameState): GameState {
-  const next = structuredClone(state);
-  for (const city of next.cities) {
-    if (!city.forceId) continue;
-    city.gold += Math.floor(city.commerce / 2); // 매달 상업 수입
-    if (next.month === 7) city.food += city.agriculture * 20; // 7월 수확
-    city.food = Math.max(0, city.food - Math.floor(city.troops / 20)); // 병량 소모
-  }
-  next.month += 1;
-  if (next.month > 12) {
-    next.month = 1;
-    next.year += 1;
-  }
-  next.log = [`${next.year}년 ${next.month}월`, ...next.log].slice(0, 50);
-  return next;
-}
-
-export const forceOf = (state: GameState, id: string | null) =>
-  state.forces.find((f) => f.id === id) ?? null;
-
-export const officersIn = (state: GameState, cityId: string) =>
-  state.officers.filter((o) => o.cityId === cityId);
+export const playerForce = (s: GameState) => s.forces.find((f) => f.isPlayer)!;
+export const forceOf = (s: GameState, id: string | null) => s.forces.find((f) => f.id === id) ?? null;
+export const cityById = (s: GameState, id: string) => s.cities.find((c) => c.id === id)!;
+export const officerById = (s: GameState, id: string) => s.officers.find((o) => o.id === id)!;
+export const officersIn = (s: GameState, cityId: string) => s.officers.filter((o) => o.cityId === cityId);
+export const isRuler = (s: GameState, officerId: string) => s.forces.some((f) => f.rulerId === officerId);
+export const rulerOf = (s: GameState, forceId: string) => officerById(s, forceOf(s, forceId)!.rulerId);
 
 export const seasonOf = (month: number) =>
   month <= 3 ? '봄' : month <= 6 ? '여름' : month <= 9 ? '가을' : '겨울';
+
+/** 인구에 따른 수입 배율 (인구 20만 = 1.0) */
+const popFactor = (c: City) => 0.5 + c.population / 400000;
+
+/** 이번 달 예상 금 수입 */
+export const goldIncome = (c: City) => Math.floor(c.commerce * RULES.goldPerCommerce * popFactor(c));
+/** 7월 예상 수확량 */
+export const foodHarvest = (c: City) => Math.floor(c.agriculture * RULES.foodPerAgriculture * popFactor(c));
+/** 이번 달 병량 소모 */
+export const foodUpkeep = (c: City) => Math.floor(c.troops / RULES.troopsPerFood);
+
+/** 월말 처리: 수입, 수확, 병량 소모, 인구 증가, 충성도 낮은 장수 이탈. 새 상태를 돌려준다. */
+export function endTurn(state: GameState): GameState {
+  const s = structuredClone(state);
+  const me = playerForce(s);
+  const news: string[] = [];
+
+  for (const c of s.cities) {
+    if (!c.forceId) continue;
+    c.gold += goldIncome(c);
+    if (s.month === RULES.harvestMonth) c.food += foodHarvest(c);
+    c.food -= foodUpkeep(c);
+    if (c.food < 0) {
+      const lost = Math.floor(c.troops * RULES.starvationLoss);
+      c.troops -= lost;
+      c.food = 0;
+      if (c.forceId === me.id) news.push(`${c.name}: 병량이 떨어져 병사 ${lost.toLocaleString()}명이 달아났다`);
+    }
+    c.population = Math.min(RULES.maxPopulation, Math.floor(c.population * (1 + RULES.popGrowth * (c.agriculture / 500))));
+  }
+  if (s.month === RULES.harvestMonth) news.push('가을 수확으로 병량이 들어왔다');
+
+  // 충성도가 낮은 장수는 떠날 수 있다
+  for (const o of s.officers) {
+    if (!o.forceId || isRuler(s, o.id) || o.loyalty >= RULES.leaveLoyalty) continue;
+    if (nextRandom(s) < (RULES.leaveLoyalty - o.loyalty) / 100) {
+      const f = forceOf(s, o.forceId)!;
+      if (f.isPlayer) news.push(`${o.name}이(가) 불만을 품고 떠났다`);
+      o.forceId = null;
+      o.loyalty = 0;
+    }
+  }
+
+  s.acted = [];
+  s.month += 1;
+  if (s.month > 12) {
+    s.month = 1;
+    s.year += 1;
+  }
+  s.log = [`── ${s.year}년 ${s.month}월 ──`, ...news, ...s.log].slice(0, 80);
+  randInt(s, 0, 0); // 턴마다 씨앗을 한 번 굴려 같은 행동이 다른 결과를 낼 수 있게
+  return s;
+}

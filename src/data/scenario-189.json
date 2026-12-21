@@ -99,7 +99,8 @@
       "neighbors": [
         "xiangping",
         "nanpi"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "xiangping",
@@ -116,7 +117,8 @@
       "defense": 300,
       "neighbors": [
         "beiping"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "nanpi",
@@ -135,7 +137,8 @@
         "beiping",
         "pingyuan",
         "ye"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "ye",
@@ -155,7 +158,8 @@
         "jinyang",
         "puyang",
         "pingyuan"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "pingyuan",
@@ -175,7 +179,8 @@
         "ye",
         "beihai",
         "puyang"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "beihai",
@@ -193,7 +198,8 @@
       "neighbors": [
         "pingyuan",
         "xiapi"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "jinyang",
@@ -212,7 +218,8 @@
         "ye",
         "luoyang",
         "changan"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "luoyang",
@@ -233,7 +240,8 @@
         "xuchang",
         "chenliu",
         "wan"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "changan",
@@ -253,7 +261,8 @@
         "luoyang",
         "tianshui",
         "hanzhong"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "tianshui",
@@ -272,7 +281,8 @@
         "changan",
         "wuwei",
         "hanzhong"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "wuwei",
@@ -289,7 +299,8 @@
       "defense": 300,
       "neighbors": [
         "tianshui"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "chenliu",
@@ -309,7 +320,8 @@
         "puyang",
         "xuchang",
         "xiaopei"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "puyang",
@@ -328,7 +340,8 @@
         "ye",
         "pingyuan",
         "chenliu"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "xuchang",
@@ -348,7 +361,8 @@
         "chenliu",
         "runan",
         "wan"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "runan",
@@ -367,7 +381,8 @@
         "xuchang",
         "shouchun",
         "jiangxia"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "xiaopei",
@@ -386,7 +401,8 @@
         "chenliu",
         "xiapi",
         "shouchun"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "xiapi",
@@ -405,7 +421,8 @@
         "beihai",
         "xiaopei",
         "jianye"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "shouchun",
@@ -425,7 +442,8 @@
         "xiaopei",
         "lujiang",
         "jianye"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "lujiang",
@@ -444,7 +462,8 @@
         "shouchun",
         "yuzhang",
         "jiangxia"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "wan",
@@ -463,7 +482,8 @@
         "luoyang",
         "xuchang",
         "xiangyang"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "xiangyang",
@@ -482,7 +502,8 @@
         "wan",
         "jiangling",
         "jiangxia"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "jiangling",
@@ -502,7 +523,8 @@
         "yongan",
         "changsha",
         "jiangxia"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "jiangxia",
@@ -523,7 +545,8 @@
         "xiangyang",
         "jiangling",
         "yuzhang"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "changsha",
@@ -543,7 +566,8 @@
         "lingling",
         "guiyang",
         "yuzhang"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "lingling",
@@ -561,7 +585,8 @@
       "neighbors": [
         "changsha",
         "guiyang"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "guiyang",
@@ -580,7 +605,8 @@
         "changsha",
         "lingling",
         "nanhai"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "jianye",
@@ -599,7 +625,8 @@
         "xiapi",
         "shouchun",
         "wu"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "wu",
@@ -617,7 +644,8 @@
       "neighbors": [
         "jianye",
         "kuaiji"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "kuaiji",
@@ -635,7 +663,8 @@
       "neighbors": [
         "wu",
         "yuzhang"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "yuzhang",
@@ -655,7 +684,8 @@
         "jiangxia",
         "changsha",
         "kuaiji"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "hanzhong",
@@ -674,7 +704,8 @@
         "changan",
         "tianshui",
         "chengdu"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "chengdu",
@@ -693,7 +724,8 @@
         "hanzhong",
         "jiangzhou",
         "jianning"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "jiangzhou",
@@ -712,7 +744,8 @@
         "chengdu",
         "yongan",
         "jianning"
-      ]
+      ],
+      "training": 40
     },
     {
       "id": "yongan",
@@ -730,7 +763,8 @@
       "neighbors": [
         "jiangling",
         "jiangzhou"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "jianning",
@@ -748,7 +782,8 @@
       "neighbors": [
         "jiangzhou",
         "chengdu"
-      ]
+      ],
+      "training": 20
     },
     {
       "id": "nanhai",
@@ -765,7 +800,8 @@
       "defense": 300,
       "neighbors": [
         "guiyang"
-      ]
+      ],
+      "training": 20
     }
   ],
   "officers": [
@@ -1371,7 +1407,8 @@
       "loyalty": 0,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "hidden": true
     },
     {
       "id": "xunyu",
@@ -1390,7 +1427,8 @@
       "loyalty": 0,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "hidden": true
     },
     {
       "id": "taishici",
@@ -1409,7 +1447,8 @@
       "loyalty": 0,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "hidden": true
     },
     {
       "id": "ganning",
@@ -1428,7 +1467,8 @@
       "loyalty": 0,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "hidden": true
     }
   ]
 }

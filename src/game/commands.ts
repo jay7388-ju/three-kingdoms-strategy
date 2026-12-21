@@ -1,0 +1,149 @@
+import type { City, Officer } from '../data/types';
+import { nextRandom, randInt } from './random';
+import { RULES } from './rules';
+import { cityById, isRuler, officerById, rulerOf, type GameState } from './state';
+
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'reward';
+
+export interface CommandInfo {
+  id: CommandId;
+  label: string;
+  stat: string; // 효과에 쓰이는 능력치 설명
+  cost: number; // 금
+  desc: string;
+}
+
+export const COMMANDS: CommandInfo[] = [
+  { id: 'farm', label: '농업 개발', stat: '정치', cost: RULES.devCost, desc: '농업을 올려 가을 수확을 늘린다' },
+  { id: 'trade', label: '상업 개발', stat: '정치', cost: RULES.devCost, desc: '상업을 올려 매달 금 수입을 늘린다' },
+  { id: 'wall', label: '성벽 보수', stat: '정치', cost: RULES.devCost, desc: '방어를 올려 공성전에 대비한다' },
+  { id: 'draft', label: '징병', stat: '매력', cost: RULES.draftCost, desc: '병사를 모은다. 인구가 줄고 훈련도가 내려간다' },
+  { id: 'train', label: '훈련', stat: '통솔', cost: 0, desc: '병사 훈련도를 올린다' },
+  { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
+  { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시의 재야 장수를 영입한다' },
+  { id: 'move', label: '이동', stat: '-', cost: 0, desc: '이웃한 아군 도시로 옮긴다' },
+];
+
+export interface CommandResult {
+  state: GameState;
+  ok: boolean;
+  message: string;
+}
+
+/** 명령을 내릴 수 있는지 확인. 안 되면 이유를 돌려준다. */
+export function canCommand(s: GameState, officerId: string, cmd: CommandId): string | null {
+  const o = officerById(s, officerId);
+  const c = cityById(s, o.cityId);
+  if (!o.forceId || c.forceId !== o.forceId) return '아군 도시에 있는 아군 장수만 명령할 수 있다';
+  if (cmd !== 'reward' && s.acted.includes(o.id)) return '이번 달에 이미 명령을 받았다';
+  const info = COMMANDS.find((x) => x.id === cmd);
+  const cost = cmd === 'reward' ? RULES.rewardCost : info?.cost ?? 0;
+  if (c.gold < cost) return `금이 부족하다 (${cost} 필요)`;
+  if (cmd === 'farm' && c.agriculture >= RULES.maxStat) return '농업이 이미 최대다';
+  if (cmd === 'trade' && c.commerce >= RULES.maxStat) return '상업이 이미 최대다';
+  if (cmd === 'wall' && c.defense >= RULES.maxStat) return '방어가 이미 최대다';
+  if (cmd === 'train' && c.training >= 100) return '훈련도가 이미 최대다';
+  if (cmd === 'draft' && c.population < 20000) return '인구가 너무 적다';
+  return null;
+}
+
+/** 개발 상승량: 정치가 높을수록 크고, 이미 높은 수치일수록 작아진다 */
+const devGain = (s: GameState, o: Officer, current: number) => {
+  const base = 4 + o.stats.politics / 10 + randInt(s, 0, 4);
+  return Math.max(1, Math.round(base * (1 - current / (RULES.maxStat * RULES.devFalloff))));
+};
+
+function finish(s: GameState, o: Officer, message: string, ok = true): CommandResult {
+  if (ok) s.acted.push(o.id);
+  s.log = [message, ...s.log].slice(0, 80);
+  return { state: s, ok, message };
+}
+
+/**
+ * 명령 실행. 원래 상태는 건드리지 않고 새 상태를 돌려준다.
+ * targetId: 등용(재야 장수 id), 이동(도시 id), 포상(장수 id)에 쓴다.
+ */
+export function runCommand(state: GameState, officerId: string, cmd: CommandId, targetId?: string): CommandResult {
+  const why = canCommand(state, officerId, cmd);
+  if (why) return { state, ok: false, message: why };
+  const s = structuredClone(state);
+  const o = officerById(s, officerId);
+  const c: City = cityById(s, o.cityId);
+
+  switch (cmd) {
+    case 'farm':
+    case 'trade':
+    case 'wall': {
+      c.gold -= RULES.devCost;
+      const key = cmd === 'farm' ? 'agriculture' : cmd === 'trade' ? 'commerce' : 'defense';
+      const before = c[key];
+      c[key] = Math.min(RULES.maxStat, before + devGain(s, o, before));
+      const name = cmd === 'farm' ? '농업' : cmd === 'trade' ? '상업' : '방어';
+      return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}`);
+    }
+    case 'draft': {
+      c.gold -= RULES.draftCost;
+      const want = RULES.draftBase + o.stats.charisma * RULES.draftPerCharisma;
+      const got = Math.min(want, Math.floor(c.population * RULES.draftMaxPopShare));
+      c.training = Math.floor((c.training * c.troops) / (c.troops + got));
+      c.troops += got;
+      c.population -= got;
+      return finish(s, o, `${c.name}: ${o.name}이(가) 병사 ${got.toLocaleString()}명을 모았다 (훈련도 ${c.training})`);
+    }
+    case 'train': {
+      const before = c.training;
+      c.training = Math.min(100, before + 5 + Math.floor(o.stats.leadership / 10) + randInt(s, 0, 3));
+      return finish(s, o, `${c.name}: ${o.name}의 훈련으로 훈련도 ${before} → ${c.training}`);
+    }
+    case 'search': {
+      const hidden = s.officers.filter((x) => x.cityId === c.id && x.hidden);
+      const pFind = 0.25 + (o.stats.intelligence + o.stats.charisma) / 400;
+      if (hidden.length && nextRandom(s) < pFind) {
+        const found = hidden[randInt(s, 0, hidden.length - 1)];
+        found.hidden = false;
+        return finish(s, o, `${c.name}: ${o.name}이(가) 재야의 인재 ${found.name}을(를) 찾아냈다!`);
+      }
+      const roll = nextRandom(s);
+      if (roll < 0.4) {
+        const g = randInt(s, 50, 200);
+        c.gold += g;
+        return finish(s, o, `${c.name}: ${o.name}이(가) 금 ${g}을(를) 찾았다`);
+      }
+      if (roll < 0.6) {
+        const f = randInt(s, 500, 2000);
+        c.food += f;
+        return finish(s, o, `${c.name}: ${o.name}이(가) 병량 ${f.toLocaleString()}을(를) 찾았다`);
+      }
+      return finish(s, o, `${c.name}: ${o.name}의 탐색은 성과가 없었다`);
+    }
+    case 'recruit': {
+      const t = targetId ? s.officers.find((x) => x.id === targetId) : undefined;
+      if (!t || t.forceId || t.hidden || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
+      const ruler = rulerOf(s, o.forceId!);
+      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300));
+      if (nextRandom(s) < p) {
+        t.forceId = o.forceId;
+        t.loyalty = 70 + randInt(s, 0, 15);
+        return finish(s, o, `${c.name}: ${t.name}이(가) ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`);
+      }
+      return finish(s, o, `${c.name}: ${t.name}은(는) ${o.name}의 권유를 거절했다`);
+    }
+    case 'move': {
+      const dest = targetId ? s.cities.find((x) => x.id === targetId) : undefined;
+      if (!dest || dest.forceId !== o.forceId || !c.neighbors.includes(dest.id)) return { state, ok: false, message: '이웃한 아군 도시를 골라야 한다' };
+      o.cityId = dest.id;
+      return finish(s, o, `${o.name}이(가) ${c.name}에서 ${dest.name}(으)로 이동했다`);
+    }
+    case 'reward': {
+      const t = targetId ? s.officers.find((x) => x.id === targetId) : o;
+      if (!t || t.forceId !== o.forceId || isRuler(s, t.id)) return { state, ok: false, message: '군주가 아닌 아군 장수에게만 포상할 수 있다' };
+      if (t.loyalty >= 100) return { state, ok: false, message: '충성도가 이미 최대다' };
+      c.gold -= RULES.rewardCost;
+      const before = t.loyalty;
+      t.loyalty = Math.min(100, before + 8 + randInt(s, 0, 4));
+      // 포상은 명령 횟수를 쓰지 않는다
+      s.log = [`${t.name}에게 금 ${RULES.rewardCost}을(를) 내렸다. 충성 ${before} → ${t.loyalty}`, ...s.log].slice(0, 80);
+      return { state: s, ok: true, message: s.log[0] };
+    }
+  }
+}

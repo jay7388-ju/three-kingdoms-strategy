@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import type { City, Officer } from '../data/types';
+import { COMMANDS, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { RULES } from '../game/rules';
+import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, type GameState } from '../game/state';
+
+interface Props {
+  state: GameState;
+  city: City;
+  onResult: (r: CommandResult) => void;
+}
+
+const statLine = (o: Officer) =>
+  `통${o.stats.leadership} 무${o.stats.war} 지${o.stats.intelligence} 정${o.stats.politics} 매${o.stats.charisma}`;
+
+export function CityPanel({ state, city, onResult }: Props) {
+  const [officerId, setOfficerId] = useState<string | null>(null);
+  const [pending, setPending] = useState<CommandId | null>(null);
+  const me = playerForce(state);
+  const owner = forceOf(state, city.forceId);
+  const mine = city.forceId === me.id;
+  const here = state.officers.filter((o) => o.cityId === city.id && !o.hidden);
+  const ours = here.filter((o) => o.forceId === city.forceId && city.forceId);
+  const free = here.filter((o) => !o.forceId);
+  const others = here.filter((o) => o.forceId && o.forceId !== city.forceId);
+  const selected = ours.find((o) => o.id === officerId) ?? null;
+
+  const run = (cmd: CommandId, target?: string) => {
+    if (!selected) return;
+    const r = runCommand(state, selected.id, cmd, target);
+    setPending(null);
+    onResult(r);
+  };
+
+  const targets = (cmd: CommandId) => {
+    if (cmd === 'recruit') return free.map((o) => ({ id: o.id, label: `${o.name} (${statLine(o)})` }));
+    if (cmd === 'move')
+      return city.neighbors
+        .map((n) => state.cities.find((c) => c.id === n)!)
+        .filter((c) => c.forceId === me.id)
+        .map((c) => ({ id: c.id, label: c.name }));
+    return [];
+  };
+
+  return (
+    <>
+      <h2>{city.name}</h2>
+      <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}</p>
+      <table>
+        <tbody>
+          <tr><th>금</th><td>{city.gold.toLocaleString()} {city.forceId && <small>(매달 +{goldIncome(city)})</small>}</td></tr>
+          <tr><th>병량</th><td>{city.food.toLocaleString()} {city.forceId && <small>(매달 -{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})</small>}</td></tr>
+          <tr><th>병력</th><td>{city.troops.toLocaleString()} <small>(훈련 {city.training})</small></td></tr>
+          <tr><th>인구</th><td>{city.population.toLocaleString()}</td></tr>
+          <tr><th>농업</th><td><Bar v={city.agriculture} /></td></tr>
+          <tr><th>상업</th><td><Bar v={city.commerce} /></td></tr>
+          <tr><th>방어</th><td><Bar v={city.defense} /></td></tr>
+        </tbody>
+      </table>
+
+      <h3>장수 {mine && <small>누르면 명령을 내려요</small>}</h3>
+      <ul className="officers">
+        {ours.map((o) => {
+          const done = state.acted.includes(o.id);
+          const ruler = isRuler(state, o.id);
+          return (
+            <li key={o.id} className={`${mine ? 'pick' : ''} ${o.id === officerId ? 'on' : ''} ${done ? 'done' : ''}`}
+              onClick={() => { if (mine) { setOfficerId(o.id === officerId ? null : o.id); setPending(null); } }}>
+              <b>{o.name}{ruler && <span className="tag">군주</span>}</b>
+              <span className="st">{statLine(o)}</span>
+              {!ruler && <span className={`loy ${o.loyalty < RULES.leaveLoyalty ? 'low' : ''}`}>충{o.loyalty}</span>}
+              {mine && done && <span className="tag gray">완료</span>}
+              {mine && !ruler && o.loyalty < 100 && (
+                <button className="mini" title={`금 ${RULES.rewardCost}으로 충성도를 올려요`} disabled={city.gold < RULES.rewardCost}
+                  onClick={(e) => { e.stopPropagation(); onResult(runCommand(state, o.id, 'reward', o.id)); }}>포상</button>
+              )}
+            </li>
+          );
+        })}
+        {free.map((o) => (
+          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>재야</em></li>
+        ))}
+        {others.map((o) => (
+          <li key={o.id}><b>{o.name}</b><span className="st">{statLine(o)}</span><em>{forceOf(state, o.forceId)?.name}</em></li>
+        ))}
+        {here.length === 0 && <li className="none">없음</li>}
+      </ul>
+
+      {selected && (
+        <div className="commands">
+          <h3>{selected.name}에게 명령</h3>
+          <div className="grid">
+            {COMMANDS.map((cmd) => {
+              let why = canCommand(state, selected.id, cmd.id);
+              if (!why && (cmd.id === 'recruit' || cmd.id === 'move') && targets(cmd.id).length === 0)
+                why = cmd.id === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없다' : '이웃한 아군 도시가 없다';
+              return (
+                <button key={cmd.id} disabled={!!why} title={why ?? `${cmd.desc} (${cmd.stat}${cmd.cost ? `, 금 ${cmd.cost}` : ''})`}
+                  className={pending === cmd.id ? 'on' : ''}
+                  onClick={() => (cmd.id === 'recruit' || cmd.id === 'move' ? setPending(cmd.id) : run(cmd.id))}>
+                  {cmd.label}
+                  <small>{cmd.cost ? `금 ${cmd.cost}` : cmd.stat}</small>
+                </button>
+              );
+            })}
+          </div>
+          {pending && (
+            <div className="targets">
+              <p>{pending === 'recruit' ? '누구를 등용할까요?' : '어디로 옮길까요?'}</p>
+              {targets(pending).map((t) => <button key={t.id} onClick={() => run(pending, t.id)}>{t.label}</button>)}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Bar({ v }: { v: number }) {
+  return (
+    <span className="bar"><i style={{ width: `${(v / RULES.maxStat) * 100}%` }} /><b>{v}</b></span>
+  );
+}

@@ -22,6 +22,7 @@ export interface Officer {
   forceId: ForceId | null; // null = 재야
   cityId: CityId; // 현재 위치
   loyalty: number; // 충성도 0~100 (군주는 100)
+  hidden?: boolean; // 재야 장수 중 아직 탐색으로 찾지 못한 사람
   // 6단계 RPG 성장용 (지금은 기본값)
   level: number;
   exp: number;
@@ -41,6 +42,7 @@ export interface City {
   agriculture: number; // 농업 (식량 수입)
   commerce: number; // 상업 (금 수입)
   defense: number; // 성벽 방어도
+  training: number; // 병사 훈련도 0~100
   neighbors: CityId[]; // 길로 이어진 도시
 }
 

@@ -1,0 +1,19 @@
+/** 밸런스 수치. 밸런스 조정은 이 파일만 고치면 된다. */
+export const RULES = {
+  maxStat: 999, // 농업·상업·방어 상한
+  devCost: 100,
+  devFalloff: 1.25, // 개발 체감: 수치가 최대의 1.25배에 가까울수록 상승량이 줄어든다 // 농업·상업·성벽 명령 비용 (금)
+  draftCost: 200, // 징병 비용 (금)
+  draftBase: 1000, // 징병 기본 병력
+  draftPerCharisma: 20, // 매력 1당 추가 병력
+  draftMaxPopShare: 0.05, // 한 번에 인구의 5%까지만 징병
+  rewardCost: 100, // 포상 비용 (금)
+  goldPerCommerce: 0.5, // 상업 1당 월 금 수입 (인구 20만 기준)
+  foodPerAgriculture: 25, // 농업 1당 수확 (인구 20만 기준)
+  harvestMonth: 7, // 수확하는 달
+  troopsPerFood: 20, // 병사 20명이 병량 1 소모
+  starvationLoss: 0.1, // 병량이 바닥나면 병사 10% 이탈
+  popGrowth: 0.004, // 월 인구 증가율 (농업 500 기준)
+  maxPopulation: 800000,
+  leaveLoyalty: 40, // 충성도가 이보다 낮으면 떠날 수 있다
+};
