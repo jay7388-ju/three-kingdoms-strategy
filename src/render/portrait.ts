@@ -20,7 +20,12 @@ export const PAINTED = new Set(['diaochan', 'sunshangxiang', 'daqiao', 'xiaoqiao
  * jay가 이미지 생성 AI로 만든 가상 인물 초상화 (public/portraits/<id>.webp, 480×600, 얼굴이 가운데 위쪽).
  * 장수 id를 여기에 더하고 그림 파일만 넣으면 그 장수의 초상화가 바뀐다.
  */
-export const PHOTOS = new Set(['diaochan', 'sunshangxiang']);
+export const PHOTOS = new Set([
+  'diaochan', 'sunshangxiang',
+  'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'caocao', 'lubu',
+  'zhaoyun', 'sunquan', 'zhouyu', 'simayi', 'yuanshao', 'dongzhuo',
+  'daqiao', 'xiaoqiao', 'zhurong', 'yuhaneul', 'chaewonbyeol', 'jieunseo',
+]);
 
 function hash(s: string) {
   let h = 2166136261;

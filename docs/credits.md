@@ -1,5 +1,6 @@
 # 출처
 
+- **그림 초상화** (`public/portraits/*.webp`): jay가 이미지 생성 AI로 만든 가상 얼굴을 잘라 썼다. 만드는 방법은 `scripts/portraits/`.
 - **지형 고도**: Terrain Tiles (Mapzen / AWS Open Data, `s3://elevation-tiles-prod`, terrarium 형식).
   원 자료: SRTM, GMTED, ETOPO1 등 (USGS, NOAA, NASA 공공 자료).
   전략 지도의 실제 지형 그림(`public/map/terrain.jpg`)과 강줄기를 이 고도로 계산했다. 만드는 방법은 `scripts/map/README.md`.
