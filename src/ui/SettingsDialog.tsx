@@ -29,6 +29,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <small>{s.fx === 'high' ? '안개·날씨·전환 효과' : '느린 컴퓨터용'}</small>
         </div>
         <div className="set-row">
+          <span>전략 지도</span>
+          <div className="set-pick">
+            <button className={s.map === 'real' ? 'on' : ''} onClick={() => setSettings({ map: 'real' })}>실제 지형</button>
+            <button className={s.map === 'ink' ? 'on' : ''} onClick={() => setSettings({ map: 'ink' })}>수묵화</button>
+          </div>
+          <small>{s.map === 'real' ? '실측 고도로 그린 산·평야' : '붓으로 그린 옛 지도'}</small>
+        </div>
+        <div className="set-row">
           <span>전투 부대</span>
           <div className="set-pick">
             <button className={s.units === 'sprite' ? 'on' : ''} onClick={() => setSettings({ units: 'sprite' })}>병사 그림</button>

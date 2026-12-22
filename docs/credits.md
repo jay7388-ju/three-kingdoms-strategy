@@ -1,0 +1,6 @@
+# 출처
+
+- **지형 고도**: Terrain Tiles (Mapzen / AWS Open Data, `s3://elevation-tiles-prod`, terrarium 형식).
+  원 자료: SRTM, GMTED, ETOPO1 등 (USGS, NOAA, NASA 공공 자료).
+  전략 지도의 실제 지형 그림(`public/map/terrain.jpg`)과 강줄기를 이 고도로 계산했다. 만드는 방법은 `scripts/map/README.md`.
+- 그 밖의 그림·소리는 모두 코드로 직접 만들었다 (초상화 조합기, 도트 병사, 수묵 지도, Web Audio 합성).

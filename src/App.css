@@ -313,3 +313,20 @@
 :root[data-fx=low] .ink-wipe { display: none; }
 :root[data-fx=low] .cutin, :root[data-fx=low] .cutin * { animation-duration: .01s !important; animation-delay: 0s !important; }
 :root[data-fx=low] .duel { backdrop-filter: none; }
+
+/* ===== 8단계: 튜토리얼·도움말 ===== */
+.coach { position: absolute; left: 18px; bottom: 18px; z-index: 4; width: min(360px, 80%); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 4px;
+  background: var(--paper-grain), linear-gradient(180deg, #f5ecd7, #ebdfc2); color: var(--ink); font-family: "Noto Serif KR", serif; border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #2b252055, inset 0 0 0 4px #f5ecd7, inset 0 0 0 5px var(--gold), 0 0 0 2px #3a2a1c, 0 10px 28px #0008; animation: unroll .35s ease-out; }
+.coach.in-battle { bottom: 18px; }
+.coach small { opacity: .6; font-size: 12px; }
+.coach b { font-family: var(--title-font); font-weight: 400; font-size: 22px; color: var(--seal); }
+.coach p { margin: 2px 0 6px; font-size: 14px; line-height: 1.6; }
+.coach-actions { display: flex; align-items: center; gap: 10px; }
+.coach-actions .end-turn { padding: 6px 16px; font-size: 14px; }
+.coach-wait { font-size: 13px; color: #6c9a5a; font-weight: 600; }
+.coach-skip { margin-left: auto; background: none; border: none; color: #2b252099; text-decoration: underline; cursor: pointer; font-family: inherit; font-size: 12px; }
+.help-box { width: 560px; max-width: 94%; max-height: 86vh; overflow-y: auto; }
+.help-box h3 { margin: 14px 0 4px; font-family: var(--title-font); font-weight: 400; color: var(--seal); }
+.help-box p, .help-box li { font-size: 14px; line-height: 1.6; margin: 2px 0; }
+.help-box ul { padding-left: 20px; margin: 0; }

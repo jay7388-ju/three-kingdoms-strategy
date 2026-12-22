@@ -16,6 +16,7 @@ import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
 import { SettingsButton } from './ui/SettingsDialog';
+import { HelpDialog, Tutorial } from './ui/Tutorial';
 import './App.css';
 
 
@@ -30,6 +31,7 @@ export default function App() {
 function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [state, setState] = useState<GameState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
   useEffect(() => {
@@ -67,12 +69,15 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   return (
     <div className="game">
       <InkWipe key={state.battle ? 'battle' : 'map'} />
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {!state.outcome && <Tutorial state={state} selected={selected} />}
       <header className="topbar">
         <span className="date">{state.year}년 {state.month}월</span>
         <span className="season">{seasonOf(state.month)}</span>
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         <span className="idle">명령 대기 장수 {idle}명</span>
         <span className="spacer" />
+        <button className="ghost" onClick={() => setHelp(true)}>도움말</button>
         <SettingsButton />
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         <button className="ghost" onClick={() => { saveGame(state); setToast({ text: '저장했어요', ok: true }); }}>저장</button>

@@ -6,10 +6,11 @@ export interface SoundSettings {
   sfx: number; // 0~1
   fx: 'high' | 'low'; // 화면 효과
   units: 'sprite' | 'token'; // 전투 부대 그림: 병사 도트 / 나무 장기말
+  map: 'real' | 'ink'; // 전략 지도: 실제 지형 / 수묵화
 }
 
 const KEY = 'tk-settings';
-const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite' };
+const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite', map: 'real' };
 
 function loadSettings(): SoundSettings {
   try {

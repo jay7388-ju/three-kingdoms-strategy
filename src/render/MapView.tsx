@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
+  Application, Assets, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
 import { isRuler, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
@@ -67,6 +67,19 @@ function landPolygon(): number[] {
   return pts;
 }
 
+/** 실제 지형 지도: 고도 데이터로 구운 그림 위에 종이결을 엷게 얹고 강·호수만 그린다 */
+function buildRealTerrain(relief: Texture): Container {
+  const terrain = new Container();
+  const base = new Sprite(relief);
+  base.setSize(WORLD_W, WORLD_H);
+  const paper = new Sprite(paperTexture());
+  paper.blendMode = 'multiply';
+  paper.alpha = 0.35;
+  terrain.addChild(base, paper);
+  drawWater(terrain, true);
+  return terrain;
+}
+
 function buildTerrain(): Container {
   const terrain = new Container();
   terrain.addChild(new Sprite(paperTexture()));
@@ -103,40 +116,7 @@ function buildTerrain(): Container {
   const coast = new Graphics().poly(coastPts, false).stroke({ width: 2, color: INK, alpha: 0.7 });
   terrain.addChild(coastBlur, coast);
 
-  // 지류: 가는 먹선
-  for (const st of STREAMS) {
-    const pts = st.points.map(([lo, la]) => project(lo, la)).flat();
-    terrain.addChild(new Graphics().poly(pts, false).stroke({ width: 1.6, color: 0x3d5a63, alpha: 0.5, cap: 'round', join: 'round' }));
-  }
-  // 호수: 물빛 번짐 + 먹선
-  const lakeLabel = new TextStyle({ fontFamily: FONT, fontSize: 12, fill: 0x3d5a63, fontStyle: 'italic' });
-  for (const l of LAKES) {
-    const [cx, cy] = project(l.lon, l.lat);
-    const rx = l.rx * 55, ry = l.ry * 55;
-    const wash = new Graphics().ellipse(cx, cy, rx + 4, ry + 4).fill({ color: 0x4f6f78, alpha: 0.25 });
-    wash.filters = [new BlurFilter({ strength: 4 })];
-    const body = new Graphics().ellipse(cx, cy, rx, ry).fill({ color: SEA, alpha: 0.75 }).stroke({ width: 1.5, color: 0x3d5a63, alpha: 0.7 });
-    const label = new Text({ text: l.name, style: lakeLabel, resolution: 2 });
-    label.anchor.set(0.5, 0);
-    label.position.set(cx, cy + ry + 2);
-    label.alpha = 0.75;
-    terrain.addChild(wash, body, label);
-  }
-
-  // 강
-  const riverLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: 0x3d5a63, fontStyle: 'italic' });
-  for (const river of RIVERS) {
-    const pts = river.points.map(([lo, la]) => project(lo, la)).flat();
-    const wash = new Graphics().poly(pts, false).stroke({ width: river.width * 3, color: 0x4f6f78, alpha: 0.2, cap: 'round', join: 'round' });
-    wash.filters = [new BlurFilter({ strength: 4 })];
-    const line = new Graphics().poly(pts, false).stroke({ width: river.width * 0.6, color: 0x3d5a63, alpha: 0.75, cap: 'round', join: 'round' });
-    const mid = river.points[Math.floor(river.points.length / 2)];
-    const [lx, ly] = project(mid[0], mid[1]);
-    const label = new Text({ text: river.name, style: riverLabel, resolution: 2 });
-    label.position.set(lx + 8, ly + 6);
-    label.alpha = 0.8;
-    terrain.addChild(wash, line, label);
-  }
+  drawWater(terrain, false);
 
   // 산: 붓으로 찍은 봉우리
   const r = rng(42);
@@ -161,6 +141,45 @@ function buildTerrain(): Container {
   return terrain;
 }
 
+/** 지류·호수·강 (real이면 실제 지형 위에 어울리게 물빛을 더 맑게) */
+function drawWater(terrain: Container, real: boolean) {
+  const water = real ? 0x3f6f86 : 0x3d5a63;
+  // 지류: 가는 선 (실제 지형에는 고도로 계산한 물길이 이미 그려져 있다)
+  if (!real) for (const st of STREAMS) {
+    const pts = st.points.map(([lo, la]) => project(lo, la)).flat();
+    terrain.addChild(new Graphics().poly(pts, false).stroke({ width: real ? 1.3 : 1.6, color: water, alpha: real ? 0.6 : 0.5, cap: 'round', join: 'round' }));
+  }
+  // 호수: 물빛 번짐 + 먹선
+  const lakeLabel = new TextStyle({ fontFamily: FONT, fontSize: 12, fill: 0x3d5a63, fontStyle: 'italic' });
+  for (const l of LAKES) {
+    const [cx, cy] = project(l.lon, l.lat);
+    const rx = l.rx * 55, ry = l.ry * 55;
+    const wash = new Graphics().ellipse(cx, cy, rx + 4, ry + 4).fill({ color: 0x4f6f78, alpha: 0.25 });
+    wash.filters = [new BlurFilter({ strength: 4 })];
+    const body = new Graphics().ellipse(cx, cy, rx, ry).fill({ color: real ? 0x7fa3b0 : SEA, alpha: real ? 0.9 : 0.75 }).stroke({ width: 1.5, color: water, alpha: 0.7 });
+    const label = new Text({ text: l.name, style: lakeLabel, resolution: 2 });
+    label.anchor.set(0.5, 0);
+    label.position.set(cx, cy + ry + 2);
+    label.alpha = 0.75;
+    terrain.addChild(wash, body, label);
+  }
+
+  // 강
+  const riverLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: 0x3d5a63, fontStyle: 'italic' });
+  for (const river of RIVERS) {
+    const pts = river.points.map(([lo, la]) => project(lo, la)).flat();
+    const wash = new Graphics().poly(pts, false).stroke({ width: river.width * 3, color: 0x4f6f78, alpha: 0.2, cap: 'round', join: 'round' });
+    wash.filters = [new BlurFilter({ strength: 4 })];
+    const line = new Graphics().poly(pts, false).stroke({ width: river.width * (real ? 0.5 : 0.6), color: water, alpha: real ? 0.85 : 0.75, cap: 'round', join: 'round' });
+    const mid = river.points[Math.floor(river.points.length / 2)];
+    const [lx, ly] = project(mid[0], mid[1]);
+    const label = new Text({ text: river.name, style: riverLabel, resolution: 2 });
+    label.position.set(lx + 8, ly + 6);
+    label.alpha = 0.8;
+    terrain.addChild(...(real ? [label] : [wash, line, label]));
+  }
+}
+
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
 export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -168,6 +187,9 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   const territoryKey = useRef('');
   const propsRef = useRef({ state, selectedCityId, onSelectCity });
   const draggedRef = useRef(false);
+  // 지도 방식(실제 지형/수묵화)이 바뀌면 지도를 새로 만든다
+  const [mapMode, setMapMode] = useState(getSettings().map);
+  useEffect(() => onSettings((st) => setMapMode(st.map)), []);
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -181,7 +203,15 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
 
       const camera = new Container();
       app.stage.addChild(camera);
-      const terrainLayer = buildTerrain();
+      // 실제 지형 그림은 파일로 받아 온다 (못 받으면 수묵화 지도로)
+      let relief: Texture | null = null, landTex: Texture | null = null;
+      if (mapMode === 'real') {
+        try {
+          [relief, landTex] = await Promise.all([Assets.load<Texture>(`${import.meta.env.BASE_URL}map/terrain.jpg`), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
+        } catch { relief = null; landTex = null; }
+        if (destroyed) return;
+      }
+      const terrainLayer = relief ? buildRealTerrain(relief) : buildTerrain();
       // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
       const baked = RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 });
       app.renderer.render({ container: terrainLayer, target: baked });
@@ -192,11 +222,16 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       const tint = new Graphics();
       tint.blendMode = 'multiply';
       const territory = new Container();
-      const territoryMask = new Graphics().poly(landPolygon()).fill(0xffffff);
+      const landMask = () => {
+        if (!landTex) return new Graphics().poly(landPolygon()).fill(0xffffff);
+        const m = new Sprite(landTex);
+        m.setSize(WORLD_W, WORLD_H);
+        return m;
+      };
+      const territoryMask = landMask();
       territory.mask = territoryMask;
-      territory.filters = [new BlurFilter({ strength: 22, quality: 3 })];
       const borders = new Container();
-      const bordersMask = new Graphics().poly(landPolygon()).fill(0xffffff);
+      const bordersMask = landMask();
       borders.mask = bordersMask;
       const roads = new Graphics();
       const cities = new Container();
@@ -298,7 +333,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       if (app.renderer) app.destroy(true, { children: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mapMode]);
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
   useEffect(() => { propsRef.current = { state, selectedCityId, onSelectCity }; draw(); });
@@ -323,14 +358,17 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       const colorHex = (id: string | null) => state.forces.find((f) => f.id === id)?.color ?? null;
       const { fill, line, scale } = territoryCanvases(state.cities, colorHex);
       for (const layer of [layers.territory, layers.borders]) layer.removeChildren().forEach((c) => c.destroy({ texture: true, textureSource: true }));
-      const wash = new Sprite(Texture.from(fill));
+      // 번짐은 캔버스에서 미리 흐린다 (Pixi 필터+캐시는 큰 영역을 네모나게 잘라 먹었다)
+      const soft = document.createElement('canvas');
+      soft.width = fill.width; soft.height = fill.height;
+      const sg = soft.getContext('2d')!;
+      sg.filter = `blur(${Math.round(16 / scale)}px)`;
+      sg.drawImage(fill, 0, 0);
+      const wash = new Sprite(Texture.from(soft));
       wash.scale.set(scale);
-      wash.alpha = 0.3;
+      wash.alpha = 0.26;
       layers.territory.addChild(wash);
       layers.borders.addChild(new Sprite(Texture.from(line)));
-      // 번진 영역도 소유가 바뀔 때만 다시 굽는다
-      layers.territory.cacheAsTexture(false);
-      layers.territory.cacheAsTexture(true);
     }
 
     // 도로: 살짝 휘어진 붓 점선. 같은 세력 도시끼리는 그 세력색
