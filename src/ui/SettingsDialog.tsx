@@ -31,10 +31,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="set-row">
           <span>전략 지도</span>
           <div className="set-pick">
+            <button className={s.map === 'art' ? 'on' : ''} onClick={() => setSettings({ map: 'art' })}>그림</button>
             <button className={s.map === 'real' ? 'on' : ''} onClick={() => setSettings({ map: 'real' })}>실제 지형</button>
             <button className={s.map === 'ink' ? 'on' : ''} onClick={() => setSettings({ map: 'ink' })}>수묵화</button>
           </div>
-          <small>{s.map === 'real' ? '실측 고도로 그린 산·평야' : '붓으로 그린 옛 지도'}</small>
+          <small>{s.map === 'art' ? '정성 들인 일러스트 지도' : s.map === 'real' ? '실측 고도로 그린 산·평야' : '붓으로 그린 옛 지도'}</small>
         </div>
         <div className="set-row">
           <span>성 안 화면</span>

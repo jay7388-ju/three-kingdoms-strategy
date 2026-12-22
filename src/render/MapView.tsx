@@ -142,15 +142,16 @@ function drawWars(g: Graphics, state: GameState) {
 }
 
 /** 실제 지형 지도: 고도 데이터로 구운 그림 위에 종이결을 엷게 얹고 강·호수만 그린다 */
-function buildRealTerrain(relief: Texture): Container {
+function buildRealTerrain(relief: Texture, water = true): Container {
   const terrain = new Container();
   const base = new Sprite(relief);
   base.setSize(WORLD_W, WORLD_H);
   const paper = new Sprite(paperTexture());
   paper.blendMode = 'multiply';
-  paper.alpha = 0.18;
+  paper.alpha = water ? 0.18 : 0.08;
   terrain.addChild(base, paper);
-  drawWater(terrain, true);
+  // 그림 지도는 강·호수가 그림에 이미 있다
+  if (water) drawWater(terrain, true);
   return terrain;
 }
 
@@ -282,15 +283,15 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       app.stage.addChild(camera);
       // 실제 지형 그림은 파일로 받아 온다 (못 받으면 수묵화 지도로)
       let relief: Texture | null = null, landTex: Texture | null = null;
-      if (mapMode === 'real') {
+      if (mapMode === 'real' || mapMode === 'art') {
         try {
-          [relief, landTex] = await Promise.all([Assets.load<Texture>({ src: `${import.meta.env.BASE_URL}map/terrain.jpg`, data: { autoGenerateMipmaps: true } }), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
+          [relief, landTex] = await Promise.all([Assets.load<Texture>({ src: `${import.meta.env.BASE_URL}map/${mapMode === 'art' ? 'art.webp' : 'terrain.jpg'}`, data: { autoGenerateMipmaps: true } }), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
         } catch { relief = null; landTex = null; }
         if (destroyed) return;
       }
       if (relief) {
         // 실제 지형은 그림 자체가 2배 해상도라 굽지 않고 그대로 쓴다 (굽으면 흐려진다)
-        camera.addChild(buildRealTerrain(relief));
+        camera.addChild(buildRealTerrain(relief, mapMode === 'real'));
       } else {
         const terrainLayer = buildTerrain();
         // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
@@ -479,7 +480,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       sg.drawImage(fill, 0, 0);
       const wash = new Sprite(Texture.from(soft));
       wash.scale.set(scale);
-      wash.alpha = getSettings().map === 'real' ? 0.2 : 0.26;
+      wash.alpha = getSettings().map !== 'ink' ? 0.2 : 0.26;
       layers.territory.addChild(wash);
       layers.borders.addChild(new Sprite(Texture.from(line)));
     }

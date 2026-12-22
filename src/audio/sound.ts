@@ -6,17 +6,21 @@ export interface SoundSettings {
   sfx: number; // 0~1
   fx: 'high' | 'low'; // 화면 효과
   units: 'sprite' | 'token'; // 전투 부대 그림: 병사 도트 / 나무 장기말
-  map: 'real' | 'ink'; // 전략 지도: 실제 지형 / 수묵화
+  map: 'art' | 'real' | 'ink'; // 전략 지도: 그림(AI 일러스트) / 실제 지형 / 수묵화
   speed: 1 | 2; // 전투 연출 속도
-  castle: 'art' | 'code'; // 성 안 화면: 그림(AI 일러스트) / 코드 그림(성 단계·개발도가 그대로 보임)
+  castle: 'art' | 'code';
+  mapV?: number; // 지도 설정 판 (옛 저장값 바꾸기용) // 성 안 화면: 그림(AI 일러스트) / 코드 그림(성 단계·개발도가 그대로 보임)
 }
 
 const KEY = 'tk-settings';
-const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite', map: 'real', speed: 1, castle: 'art' };
+const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite', map: 'art', speed: 1, castle: 'art', mapV: 2 };
 
 function loadSettings(): SoundSettings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // 그림 지도가 생기기 전 저장값(mapV 없음)은 한 번만 새 기본값(그림)으로 바꾼다
+    if (!saved.mapV) { saved.map = 'art'; saved.mapV = 2; }
+    return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
   }
