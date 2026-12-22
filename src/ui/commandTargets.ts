@@ -17,10 +17,10 @@ export function commandTargets(state: GameState, city: City, selected: Officer |
     return city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId === me.id).map((c) => ({ id: c.id, label: c.name }));
   if (!selected) return [];
   const pct = (p: number) => `${Math.round(p * 100)}%`;
-  if (cmd === 'alliance' || cmd === 'truce')
+  if (cmd === 'alliance' || cmd === 'truce' || cmd === 'marriage')
     return pactTargets(state, me.id, cmd).map((f) => ({ id: f.id, label: `${f.name} · 성공 ${pct(pactChance(state, selected, f.id, cmd))}` }));
   if (cmd === 'sow')
-    return sowTargets(state, selected).map((o) => ({ id: o.id, label: `${o.name} (${forceOf(state, o.forceId)?.name}, 충성 ${o.loyalty}) · 성공 ${pct(sowChance(selected, o))}` }));
+    return sowTargets(state, selected).map((o) => ({ id: o.id, label: `${o.name} (${forceOf(state, o.forceId)?.name}, 충성 ${o.loyalty}) · 성공 ${pct(sowChance(state, selected, o))}` }));
   if (cmd === 'forge')
     return ENGINES.map((e) => ({ id: e, label: `${ENGINE_INFO[e].name} · 금 ${ENGINE_INFO[e].cost} (보유 ${enginesOf(city)[e]}) — ${ENGINE_INFO[e].desc}`, off: city.gold < ENGINE_INFO[e].cost }));
   if (cmd === 'upgrade')
@@ -35,6 +35,6 @@ export function commandTargets(state: GameState, city: City, selected: Officer |
 
 export const TARGET_PROMPT: Partial<Record<CommandId, string>> = {
   recruit: '누구를 등용할까요?', move: '어디로 옮길까요?', alliance: '어느 세력에 동맹을 청할까요?',
-  truce: '어느 세력에 휴전을 청할까요?', sow: '누구를 이간할까요?', rumor: '어느 도시에 소문을 퍼뜨릴까요?',
+  truce: '어느 세력에 휴전을 청할까요?', marriage: '어느 세력과 혼인을 맺을까요?', sow: '누구를 이간할까요?', rumor: '어느 도시에 소문을 퍼뜨릴까요?',
   forge: '무엇을 만들까요?', upgrade: '어느 병종을 강화할까요?',
 };

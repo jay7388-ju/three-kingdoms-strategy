@@ -4,6 +4,7 @@ import type { City, Officer } from '../data/types';
 import { canCommand, runCommand, type CommandId } from './commands';
 import { j } from './josa';
 import { aiDiplomacy, atWar } from './diplomacy';
+import { WAR_RULES, warRival } from './greatWar';
 import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
@@ -94,7 +95,8 @@ export function runAiForces(state: GameState): GameState {
 
     // 1) 공격 (한 달에 한 번까지)
     const rested = (s.aiNextAttack?.[f.id] ?? 0) <= s.monthsPlayed;
-    if (rested && nextRandom(s) < diff.aggression) {
+    const rival = warRival(s, f.id); // 관도대전 중이면 맞수를 먼저 노린다
+    if (rested && nextRandom(s) < diff.aggression * (rival ? WAR_RULES.aggression : 1)) {
       let best: { from: City; to: City; ratio: number; officers: Officer[] } | null = null;
       for (const from of cities) {
         const mine = s.officers
@@ -115,7 +117,7 @@ export function runAiForces(state: GameState): GameState {
           const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
           const tierMul = go.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / go.length;
           const ratio = (atk * tierMul) / (defensePower(s, to) * wall);
-          const need = vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio;
+          const need = (vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio) * (!rival ? 1 : to.forceId === rival ? WAR_RULES.rivalNeed : WAR_RULES.otherNeed);
           if (ratio >= need && (!best || ratio / need > best.ratio)) best = { from, to, ratio: ratio / need, officers: go };
         }
       }

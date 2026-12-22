@@ -1,5 +1,6 @@
 import { aiUltimate, canUltimate, ultTargets, castUltimate } from './ultimate';
 import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
+import { BOND_RULES } from '../game/bonds';
 import { nextRandom, randInt } from '../game/random';
 import { BATTLE, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
@@ -23,6 +24,7 @@ export interface UnitPlan {
   tier?: number; // 병종 단계 1~3
   apt?: Grade; // 이 병종의 적성
   ult?: Ultimate | null; // 필살기
+  bonds?: string[]; // 인연 있는 장수
 }
 
 /** 기본 지형 (도시 정보가 없을 때) */
@@ -169,6 +171,7 @@ export function createBattle(opts: {
       tier: p.tier ?? 1,
       ...(p.apt ? { apt: p.apt } : {}),
       ...(p.ult ? { ult: p.ult, ultUsed: false } : {}),
+      ...(p.bonds?.length ? { bonds: p.bonds } : {}),
       exp: 0,
       growth: {},
     };
@@ -320,13 +323,17 @@ function typeMul(a: BattleUnit, d: BattleUnit) {
   return 1;
 }
 
+/** 같은 편으로 싸우고 있는 인연 있는 부대들 */
+export const bondMates = (b: BattleState, u: BattleUnit) =>
+  u.bonds?.length ? b.units.filter((o) => !o.routed && o.side === u.side && o.id !== u.id && o.officerId && u.bonds!.includes(o.officerId)) : [];
+
 /** 예상 피해 (화면 표시용, 난수 없음) */
 export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): number {
   const ranged = dist(a, d) > 1;
   const skill = (a.type === 'cavalry' && a.skills?.includes('charge')) || (a.type === 'archer' && a.skills?.includes('archery')) ? 1.15 : 1;
   // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
   const rangedRate = a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
-  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a));
+  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {

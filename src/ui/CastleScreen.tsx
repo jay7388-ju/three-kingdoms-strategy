@@ -23,7 +23,7 @@ import { commandTargets, TARGET_PROMPT } from './commandTargets';
 
 interface Building { name: string; desc: string; cmds: CommandId[] }
 const BUILDINGS: Record<BuildingId, Building> = {
-  office: { name: '관청', desc: '외교·계략과 장수 이동, 포상을 맡아요', cmds: ['alliance', 'truce', 'sow', 'rumor', 'move'] },
+  office: { name: '관청', desc: '외교·계략과 장수 이동, 포상을 맡아요', cmds: ['alliance', 'truce', 'marriage', 'sow', 'rumor', 'move'] },
   fields: { name: '논밭', desc: '농업을 올리면 7월에 병량을 더 거둬요', cmds: ['farm'] },
   market: { name: '시장', desc: '상업을 올리면 매달 금이 더 들어와요', cmds: ['trade'] },
   barracks: { name: '병영', desc: '병사를 모으고 훈련하고, 병종을 강화해요', cmds: ['draft', 'train', 'upgrade'] },
@@ -38,6 +38,7 @@ const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
   forge: (o) => o.stats.intelligence, upgrade: (o) => o.stats.leadership, train: (o) => o.stats.leadership, draft: (o) => o.stats.charisma,
   search: (o) => (o.stats.intelligence + o.stats.charisma) / 2, recruit: (o) => o.stats.charisma,
   alliance: (o) => (o.stats.politics + o.stats.charisma) / 2, truce: (o) => (o.stats.politics + o.stats.charisma) / 2,
+  marriage: (o) => (o.stats.politics + o.stats.charisma) / 2,
   sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence,
 };
 
@@ -81,7 +82,7 @@ export function CastleScreen({ state, city, onResult, onExit }: { state: GameSta
     const reasons = free.map((o) => canCommand(state, o.id, c));
     if (reasons.every((x) => x)) return reasons[0];
     if (NEEDS_TARGET.includes(c) && commandTargets(state, city, free[0], c).length === 0)
-      return c === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : '대상이 없어요';
+      return c === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
     return null;
   };
 

@@ -30,6 +30,7 @@ export interface BattleUnit {
   tier?: number; // 병종 단계 1~3
   apt?: 'S' | 'A' | 'B' | 'C'; // 이 병종의 적성
   ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
+  bonds?: string[]; // 인연 있는 장수 id들 (같은 편으로 전장에 있으면 공격이 세진다)
   ultUsed?: boolean; // 이번 전투에서 필살기를 썼는가
 }
 

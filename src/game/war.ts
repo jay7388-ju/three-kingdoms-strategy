@@ -6,7 +6,8 @@ import type { Officer } from '../data/types';
 import { nextRandom, randInt } from './random';
 import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
 import { j } from './josa';
-import { pactBetween } from './diplomacy';
+import { BOND_RULES, countComrades, hasPartnerIn, partnerIds } from './bonds';
+import { pactBetween, pactName } from './diplomacy';
 import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
@@ -46,7 +47,7 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   if (!from.neighbors.includes(to.id)) return '이웃한 도시만 공격할 수 있다';
   if (to.forceId === from.forceId) return '아군 도시는 공격할 수 없다';
   const pact = pactBetween(s, from.forceId, to.forceId);
-  if (pact) return `${pact.kind === 'alliance' ? '동맹' : '휴전'} 중인 세력은 공격할 수 없다`;
+  if (pact) return `${pactName(pact)} 중인 세력은 공격할 수 없다`;
   if (picks.length === 0) return '출진할 장수를 골라야 한다';
   if (picks.length > BATTLE.maxUnits) return `한 번에 ${BATTLE.maxUnits}명까지 출진할 수 있다`;
   for (const p of picks) {
@@ -73,6 +74,7 @@ const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training
   tier: isEngine(type) ? 1 : tiersOf(city)[type],
   apt: aptitudeOf(o)[aptKeyOf(type)],
   ult: ultimateOf(o.id),
+  bonds: partnerIds(s, o.id),
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */
@@ -214,6 +216,8 @@ export function resolveBattle(state: GameState): GameState {
     o.feats = { battles: f.battles + 1, wins: f.wins + (won ? 1 : 0), duels: f.duels + (u.duelWins ?? 0), captures: f.captures };
     if (forceOf(s, o.forceId)?.isPlayer) news.push(...ups);
   }
+  // 함께 이긴 아군 장수들은 가까워진다 (여러 번이면 의형제를 청한다)
+  if (forceOf(s, winForceId)?.isPlayer) countComrades(s, survivors(winSide).flatMap((u) => (u.officerId ? [u.officerId] : [])));
   for (const c of b.captured) {
     if (c.bySide !== winSide) continue;
     const foe = b.units.find((u) => u.officerId === c.officerId);
@@ -231,7 +235,7 @@ export function resolveBattle(state: GameState): GameState {
       o.captiveOf = holder.id;
       o.captiveRefused = false;
       news.push(`${j(o.name, '을를')} 포로로 데려왔다`);
-    } else if (nextRandom(s) < 0.4) {
+    } else if (nextRandom(s) < (hasPartnerIn(s, o.id, o.forceId) ? BOND_RULES.aiSurrender : 0.4)) {
       const was = forceOf(s, o.forceId);
       o.forceId = holder.id;
       o.loyalty = 55 + randInt(s, 0, 15);
