@@ -186,3 +186,12 @@ describe('다른 판에서도 벌어지는 큰 강 싸움', () => {
     expect(findCliffs(createGame(s189, 1))).toBeNull();
   });
 });
+
+describe('207년 시나리오와 함께', () => {
+  it('207년 10월에는 조용하고, 208년에 조조가 강가에 이르면 준비가 시작된다', () => {
+    const s = createGame(SCENARIOS.find((x) => x.id === '207-three-visits')!, 3, 'normal', 'sunquan');
+    cityById(s, 'jiangling').forceId = 'caocao';
+    expect(findCliffs({ ...s, year: 207, month: 10 })).toBeNull();
+    expect(runEvents(at(s, 208, 10, 12)).cliffs).toBeDefined();
+  });
+});

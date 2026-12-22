@@ -134,7 +134,7 @@
 .duel-box.event h2 { font-size: 30px; letter-spacing: .1em; }
 .event-date { margin: 0; opacity: .6; font-size: 13px; text-align: center; }
 .event-text { line-height: 1.7; font-size: 15px; }
-.title-box .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.title-box .scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .title-box .forces-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
 .title-box .forces-pick button { padding: 6px 12px; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; font-family: inherit; color: inherit; font-size: 14px; }
 .title-box .forces-pick button.on { border: 2px solid #a8322d; background: #fff3e6; font-weight: 700; }

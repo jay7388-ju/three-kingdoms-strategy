@@ -8,7 +8,7 @@ import { cityById, createGame, isRuler, playerForce, type GameState } from './st
 import { advanceMonth, checkOutcome } from './turn';
 import { resolveBattle } from './war';
 
-const [s189, s208] = SCENARIOS;
+const [s189, , s208] = SCENARIOS;
 const at = (s: GameState, year: number, month: number) => ({ ...s, year, month });
 
 describe('시나리오 데이터', () => {

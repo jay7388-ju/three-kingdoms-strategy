@@ -80,5 +80,6 @@ export interface Scenario {
   cities: City[];
   officers: Officer[];
   items?: import('../game/items').Item[]; // 보물
+  pacts?: { a: ForceId; b: ForceId; kind: 'alliance' | 'truce'; months: number }[]; // 시작할 때 이미 맺은 약속
   reserve?: Officer[]; // 아직 어려서 나오지 않은 인재 (16세가 되면 재야에 나타난다)
 }

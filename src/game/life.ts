@@ -1,6 +1,7 @@
 import { officerGrade } from './officers';
 import type { Officer, Stats } from '../data/types';
 import { killOfficer } from './events';
+import { isFated } from './story';
 import { j } from './josa';
 import { nextRandom, randInt } from './random';
 import { forceOf, isRuler, playerForce, type GameState } from './state';
@@ -36,7 +37,7 @@ export function newYear(state: GameState): GameState {
 
   // 병사: 나이 든 장수부터 굴린다 (군주가 죽으면 뒤를 잇는다)
   for (const o of [...s.officers]) {
-    if (!s.officers.includes(o) || o.captiveOf) continue;
+    if (!s.officers.includes(o) || o.captiveOf || isFated(s, o.id)) continue;
     const age = ageOf(s, o);
     if (nextRandom(s) >= deathChance(age)) continue;
     const f = forceOf(s, o.forceId);

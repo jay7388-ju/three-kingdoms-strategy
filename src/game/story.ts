@@ -5,11 +5,13 @@ import { BOND_RULES, bondsOf, pairKey, swornName } from './bonds';
 import { addPact, borders, forceAlive, pactBetween } from './diplomacy';
 import type { ChoiceResult, EventNotice, HistEvent } from './events';
 import { WAR_RULES } from './greatWar';
+import { dropItems } from './items';
 import { j } from './josa';
 import { nextRandom } from './random';
-import { cityById, isRuler, playerForce, type GameState } from './state';
+import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
-const S189 = '189-anti-dongzhuo', S208 = '208-red-cliffs';
+const S189 = '189-anti-dongzhuo', S207 = '207-three-visits', S208 = '208-red-cliffs';
+const WOLONG = [S189, S207]; // 제갈량이 아직 융중에 있는 시나리오
 const officer = (s: GameState, id: string): Officer | undefined => s.officers.find((o) => o.id === id);
 const rules = (s: GameState, id: string) => isRuler(s, id) && officer(s, id)?.forceId === id && forceAlive(s, id);
 const citiesOf = (s: GameState, f: string) => s.cities.filter((c) => c.forceId === f);
@@ -28,7 +30,7 @@ function nearWolong(s: GameState): boolean {
 
 /** 삼고초려 이야기가 끝나기 전에는 탐색으로 제갈량을 찾을 수 없다 (유비로 할 때만) */
 export function isRecluse(s: GameState, officerId: string): boolean {
-  return officerId === 'zhugeliang' && s.scenarioId === S189 && playerForce(s).id === 'liubei'
+  return officerId === 'zhugeliang' && WOLONG.includes(s.scenarioId) && playerForce(s).id === 'liubei'
     && rules(s, 'liubei') && s.year <= SANGO.until && s.sango?.step !== 'over';
 }
 
@@ -155,6 +157,56 @@ function sunLiuWedding(s: GameState): ChoiceResult {
   return { title: '손유 혼인', text: '유비와 손상향이 혼례를 올렸다. 손권군과 유비군은 5년 동안 혼인 동맹을 맺고, 손상향이 유비군에 들어갔다.', scene: { bg: 'wedding', who: ['liubei', 'sunshangxiang'] } };
 }
 
+// ── 유표의 죽음 (207년 시나리오) ──
+/** 유표는 '유표의 죽음' 이야기가 나올 때까지 병으로 먼저 죽지 않는다 */
+export const isFated = (s: GameState, officerId: string) =>
+  officerId === 'liubiao' && s.scenarioId === S207 && s.year <= 208 && !s.firedEvents?.includes('liubiao-death');
+
+/** 도시와 그곳 장수를 넘긴다. keep은 따라가지 않는 장수, 갇혀 있던 포로는 새 주인이 맡는다 */
+function handOver(s: GameState, cityId: string, to: string, keep: string[], loyalty: number) {
+  const c = cityById(s, cityId), from = c.forceId;
+  c.forceId = to;
+  delete c.delegated;
+  for (const o of s.officers) {
+    if (o.cityId !== cityId) continue;
+    if (o.captiveOf === from) {
+      if (o.forceId === to) { delete o.captiveOf; delete o.captiveRefused; } else o.captiveOf = to;
+    } else if (o.forceId === from && !o.captiveOf && !keep.includes(o.id)) { o.forceId = to; o.loyalty = loyalty; }
+  }
+}
+
+/** 유표가 죽고 형주가 갈라진다. 유비가 물려받으면 양양은 유비에게, 아니면 조조에게 넘어간다. 나머지는 유기가 잇는다 */
+function splitJing(s: GameState, toLiuBei: boolean): ChoiceResult {
+  const biao = officer(s, 'liubiao'), qi = officer(s, 'liuqi');
+  if (!biao || !rules(s, 'liubiao') || !qi || qi.forceId !== 'liubiao' || qi.captiveOf) return { title: '엇갈린 형주', text: '그사이 형주의 형편이 달라졌다.' };
+  const mine = (id: string) => cityById(s, id).forceId === 'liubiao';
+  const parts: string[] = [];
+  const cao = forceAlive(s, 'caocao');
+  if (mine('xiangyang') && (toLiuBei || cao)) {
+    handOver(s, 'xiangyang', toLiuBei ? 'liubei' : 'caocao', ['liubiao', 'liuqi'], toLiuBei ? 60 : 65);
+    parts.push(toLiuBei ? '양양이 유비군에 들어왔다.' : '채모의 무리가 양양을 들어 조조에게 항복했다.');
+  }
+  if (mine('jiangling') && cao) {
+    handOver(s, 'jiangling', 'caocao', ['liubiao', 'liuqi'], 65);
+    parts.push(toLiuBei ? '이에 반발한 강릉은 조조에게 항복했다.' : '강릉도 뒤를 따랐다.');
+  }
+  dropItems(s, 'liubiao', biao.cityId);
+  s.officers = s.officers.filter((o) => o.id !== 'liubiao');
+  const left = citiesOf(s, 'liubiao');
+  if (left.length) {
+    // 도시를 잃은 사람(유기, 넘어간 도시에 남은 사람)은 남은 도시로 모인다
+    const home = left.find((c) => c.id === 'jiangxia') ?? left[0];
+    for (const o of s.officers) if (o.forceId === 'liubiao' && !o.captiveOf && cityById(s, o.cityId).forceId !== 'liubiao') o.cityId = home.id;
+    forceOf(s, 'liubiao')!.rulerId = 'liuqi';
+    qi.loyalty = 100;
+    parts.push(`맏아들 유기가 ${left.map((c) => c.name).join('·')}에서 뒤를 이었다.`);
+  } else {
+    for (const o of s.officers) if (o.forceId === 'liubiao') { o.forceId = null; o.loyalty = 0; }
+    if (rules(s, 'liubei')) { qi.forceId = 'liubei'; qi.cityId = officer(s, 'liubei')!.cityId; qi.loyalty = 85; parts.push('갈 곳을 잃은 유기는 유비에게 몸을 맡겼다.'); }
+  }
+  return { title: toLiuBei ? '형주를 물려받다' : '갈라진 형주', scene: { bg: 'camp', who: toLiuBei ? ['liubei', 'liuqi'] : ['caimao', 'liuqi'] }, text: parts.join(' ') };
+}
+
 export const STORY_EVENTS: HistEvent[] = [
   {
     id: 'taoyuan', scenario: S189, year: 189, month: 2, until: 189,
@@ -165,7 +217,7 @@ export const STORY_EVENTS: HistEvent[] = [
     }),
   },
   {
-    id: 'sango-rumor', scenario: S189, year: SANGO.from, month: 1, until: SANGO.until,
+    id: 'sango-rumor', scenario: WOLONG, year: SANGO.from, month: 1, until: SANGO.until,
     when: (s) => playerForce(s).id === 'liubei' && nearWolong(s),
     run: (s) => ({
       eventId: 'sango-rumor', title: '와룡의 소문', scene: { bg: 'cottage', who: ['liubei'] },
@@ -184,7 +236,7 @@ export const STORY_EVENTS: HistEvent[] = [
   },
   {
     // 방문 뒤의 '다시 찾아간다 / 포기한다' (저절로 일어나지는 않고, 위아래 사건이 이어서 띄운다)
-    id: 'sango-visit', scenario: S189, year: SANGO.from, month: 1,
+    id: 'sango-visit', scenario: WOLONG, year: SANGO.from, month: 1,
     when: () => false,
     run: () => null,
     choose: (s, option) => (option === 0
@@ -192,7 +244,7 @@ export const STORY_EVENTS: HistEvent[] = [
       : giveUp(s, '유비는 발길을 돌려 다시 찾지 않기로 했다.')),
   },
   {
-    id: 'sango-2', scenario: S189, year: SANGO.from, month: 1, until: SANGO.until,
+    id: 'sango-2', scenario: WOLONG, year: SANGO.from, month: 1, until: SANGO.until,
     when: (s) => canVisit(s, 1),
     run: (s) => {
       visit(s, 2);
@@ -204,7 +256,7 @@ export const STORY_EVENTS: HistEvent[] = [
     },
   },
   {
-    id: 'sango-3', scenario: S189, year: SANGO.from, month: 1, until: SANGO.until,
+    id: 'sango-3', scenario: WOLONG, year: SANGO.from, month: 1, until: SANGO.until,
     when: (s) => canVisit(s, 2),
     run: (s) => {
       visit(s, 3);
@@ -223,7 +275,7 @@ export const STORY_EVENTS: HistEvent[] = [
   },
   {
     // 유비가 AI일 때: 근처에 자리 잡으면 스스로 제갈량을 얻는다. 플레이어가 그 도시를 쥐고 있으면 먼저 찾을 수 있게 둔다
-    id: 'sango-ai', scenario: S189, year: SANGO.from, month: 3, until: SANGO.until,
+    id: 'sango-ai', scenario: WOLONG, year: SANGO.from, month: 3, until: SANGO.until,
     when: (s) => playerForce(s).id !== 'liubei' && nearWolong(s) && cityById(s, officer(s, 'zhugeliang')!.cityId).forceId !== playerForce(s).id,
     run: (s) => {
       joinLiuBei(s, 100);
@@ -298,7 +350,27 @@ export const STORY_EVENTS: HistEvent[] = [
     run: endWar,
   },
   {
-    id: 'sun-liu-wedding', scenario: S208, year: 209, month: 1, until: 211,
+    id: 'liubiao-death', scenario: S207, year: 208, month: 8, until: 209,
+    when: (s) => rules(s, 'liubiao') && officer(s, 'liuqi')?.forceId === 'liubiao' && !officer(s, 'liuqi')?.captiveOf,
+    run: (s) => {
+      if (playerForce(s).id === 'liubei' && rules(s, 'liubei') && cityById(s, 'xiangyang').forceId === 'liubiao' && !!pactBetween(s, 'liubei', 'liubiao')) {
+        return {
+          eventId: 'liubiao-death', title: '유표의 부탁', scene: { bg: 'cottage', who: ['liubiao', 'liubei'] },
+          text: '병이 깊은 유표가 유비의 손을 잡는다. “내 아들들은 형주를 지킬 그릇이 못 되오. 그대가 맡아 주시오.” 맡으면 양양을 얻지만 채모의 무리가 등을 돌린다. 사양하면 조조가 형주를 노릴 것이다.',
+          options: ['형주를 맡는다', '의리를 지켜 사양한다'],
+        };
+      }
+      const r = splitJing(s, false);
+      return { ...r, eventId: 'liubiao-death', title: '유표의 죽음', text: `형주목 유표가 병으로 세상을 떠났다. ${r.text}` };
+    },
+    choose: (s, option) => {
+      const r = splitJing(s, option === 0);
+      if (option !== 0) for (const o of s.officers) if (o.forceId === 'liubei' && !isRuler(s, o.id)) o.loyalty = Math.min(100, o.loyalty + 5);
+      return option === 0 ? r : { ...r, text: `유비가 끝내 사양하자 장수들은 그 의리에 감복했다 (충성 +5). 얼마 뒤 유표가 숨을 거두었다. ${r.text}` };
+    },
+  },
+  {
+    id: 'sun-liu-wedding', scenario: [S207, S208], year: 209, month: 1, until: 211,
     when: (s) => rules(s, 'sunquan') && rules(s, 'liubei') && pactBetween(s, 'sunquan', 'liubei')?.kind === 'alliance'
       && officer(s, 'sunshangxiang')?.forceId === 'sunquan' && !officer(s, 'sunshangxiang')?.captiveOf,
     run: (s) => {

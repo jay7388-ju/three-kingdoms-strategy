@@ -77,7 +77,7 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     eventQueue: [],
     difficulty,
     monthsPlayed: 0,
-    pacts: [],
+    pacts: (scenario.pacts ?? []).map(({ a, b, kind, months }) => ({ a, b, kind, until: months })),
     offers: [],
     items: structuredClone(scenario.items ?? []),
     reserve: structuredClone(scenario.reserve ?? []).map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) })),
