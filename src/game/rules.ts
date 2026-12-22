@@ -17,7 +17,7 @@ export const RULES = {
   maxPopulation: 800000,
   leaveLoyalty: 40, // 충성도가 이보다 낮으면 떠날 수 있다
   // AI
-  aiAttackRatio: 1.25, // 상대 전력보다 이만큼 강해야 공격한다
+  aiAttackRatio: 1.12, // AI끼리: 상대 전력보다 이만큼 강해야 공격한다 (8단계 밸런스: 1.25 → 1.12, 세상이 더 움직이고 격퇴도 나오게)
   aiAggression: 0.45, // 공격 조건이 맞을 때 실제로 공격할 확률 (한 세력 한 달에 한 번)
   aiKeepTroops: 0.2, // 출진할 때 도시에 남겨 두는 병력 비율
   aiRewardBelow: 65, // 이 충성도보다 낮은 장수에게 포상
@@ -36,5 +36,5 @@ export const DIFFICULTY: Record<Difficulty, {
 }> = {
   easy: { name: '쉬움', desc: '첫 1년은 공격받지 않고, 적이 신중해요', graceMonths: 12, vsPlayerRatio: 1.7, aggression: 0.3, aiRest: 4 },
   normal: { name: '보통', desc: '첫 6개월은 공격받지 않아요', graceMonths: 6, vsPlayerRatio: 1.4, aggression: 0.4, aiRest: 3 },
-  hard: { name: '어려움', desc: '처음부터 사방에서 노려요', graceMonths: 0, vsPlayerRatio: RULES.aiAttackRatio, aggression: RULES.aiAggression, aiRest: 2 },
+  hard: { name: '어려움', desc: '처음부터 사방에서 노려요', graceMonths: 0, vsPlayerRatio: 1.25, aggression: RULES.aiAggression, aiRest: 2 },
 };
