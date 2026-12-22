@@ -262,7 +262,7 @@ export function CastleScene({ s, bld, onPick, plates }: { s: SceneData; bld: Bui
   for (let i = 0; i < nCr; i++) cracks.push(i % 2 ? crack(W0 + 2 + r() * (W1 - W0 - 4), W1, 4 + r() * (wh - 12), i) : crack(W1, W0 + 2 + r() * (W1 - W0 - 4), 4 + r() * (wh - 12), i));
   const rubble: ReactNode[] = [];
   for (let i = 0; i < Math.round(s.dmg * 10); i++) { const [a, b] = P(W1 + 0.6 + r() * 0.6, W0 + 2 + r() * 24); rubble.push(<circle key={i} cx={a} cy={b} r={2 + r() * 2} fill="#8a857c" stroke={INK} strokeWidth={0.5} />); }
-  const Tower = ({ x, y }: { x: number; y: number }) => (
+  const tower = (x: number, y: number) => (
     <g>
       <Box x={x - 1} y={y - 1} w={2} d={2} h={wh + 14} c="#8c877e" sw={1.2} />
       <TopHall x={x - 0.7} y={y - 0.7} w={1.4} d={1.4} z={wh + 14} snow={snow} />
@@ -289,12 +289,12 @@ export function CastleScene({ s, bld, onPick, plates }: { s: SceneData; bld: Bui
   const frontWalls = (
     <g>
       <WallRun x={W0} y={W1 - 1} w={W1 - W0 - 1} d={1} h={wh} lv={s.lv} snow={snow} />
-      {towers && <Tower x={W0} y={W1} />}
+      {towers && tower(W0, W1)}
       <WallRun x={W1 - 1} y={W0} w={1} d={GATE_Y0 - W0} h={wh} lv={s.lv} snow={snow} />
-      {towers && <Tower x={W1} y={W0} />}
+      {towers && tower(W1, W0)}
       {gate}
       <WallRun x={W1 - 1} y={GATE_Y1} w={1} d={W1 - GATE_Y1} h={wh} lv={s.lv} snow={snow} />
-      {towers && <Tower x={W1} y={W1} />}
+      {towers && tower(W1, W1)}
       {cracks}
       {rubble}
     </g>
@@ -325,7 +325,7 @@ export function CastleScene({ s, bld, onPick, plates }: { s: SceneData; bld: Bui
       {ground}
       {fieldsNode}
       {hot('wall', <g>{backWalls}</g>)}
-      {s.lv >= 3 && <g>{(() => { const T = ({ x, y }: { x: number; y: number }) => <g><Box x={x - 1} y={y - 1} w={2} d={2} h={wh + 14} c="#8c877e" sw={1.2} /><TopHall x={x - 0.7} y={y - 0.7} w={1.4} d={1.4} z={wh + 14} snow={snow} /></g>; return <T x={W0} y={W0} />; })()}</g>}
+      {s.lv >= 3 && <g>{tower(W0, W0)}</g>}
       {items.map((it, i) => <g key={i}>{it.n}</g>)}
       <g className={`bld ${bld === 'wall' ? 'on' : ''}`} onClick={() => onPick('wall')} role="button" aria-label="성벽"><g>{frontWalls}</g></g>
       <g className="plates">{plateNodes}</g>
