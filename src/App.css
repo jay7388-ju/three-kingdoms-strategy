@@ -464,3 +464,10 @@ html, body { overflow-x: clip; }
 .castle-pic .pn { font-size: 20px; }
 .castle-pic .ps { font-size: 14px; }
 .castle-pic .plate rect { filter: drop-shadow(0 2px 3px #0006); }
+/* 휴대폰: 안내 상자가 도시 창(성 안으로 버튼)을 가리지 않게 지도 위쪽에 작게 */
+@media (max-width: 900px) {
+  .coach { top: 96px; bottom: auto; left: 8px; right: 8px; width: auto; padding: 8px 12px 6px; }
+  .coach.in-battle { bottom: auto; }
+  .coach b { font-size: 17px; }
+  .coach p { font-size: 12.5px; line-height: 1.45; margin: 0 0 4px; }
+}

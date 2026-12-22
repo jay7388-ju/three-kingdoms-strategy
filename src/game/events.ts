@@ -36,7 +36,7 @@ export function succeed(s: GameState, forceId: string): string {
   const heirs = s.officers.filter((o) => o.forceId === forceId && !o.captiveOf)
     .sort((a, b) => b.stats.charisma + b.stats.leadership - (a.stats.charisma + a.stats.leadership));
   if (!heirs.length) {
-    for (const c of s.cities) if (c.forceId === forceId) c.forceId = null;
+    for (const c of s.cities) if (c.forceId === forceId) { c.forceId = null; delete c.delegated; }
     return `${j(f.name, '은는')} 이을 사람이 없어 흩어졌다`;
   }
   const h = heirs[0];
@@ -111,7 +111,7 @@ export const EVENTS: HistEvent[] = [
     when: (s) => rulerOfForce(s, 'taoqian', 'taoqian'),
     run: (s) => {
       if (forceAlive(s, 'liubei') && borders(s, 'taoqian', 'liubei')) {
-        for (const c of s.cities) if (c.forceId === 'taoqian') c.forceId = 'liubei';
+        for (const c of s.cities) if (c.forceId === 'taoqian') { c.forceId = 'liubei'; delete c.delegated; }
         for (const o of s.officers) if (o.forceId === 'taoqian' && o.id !== 'taoqian') { o.forceId = 'liubei'; o.loyalty = 70; }
         dropItems(s, 'taoqian', officer(s, 'taoqian')!.cityId);
         s.officers = s.officers.filter((o) => o.id !== 'taoqian');

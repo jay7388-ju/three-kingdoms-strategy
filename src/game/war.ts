@@ -189,6 +189,7 @@ export function resolveBattle(state: GameState): GameState {
       news.push(`갇혀 있던 ${j(o.name, '이가')} 성이 무너진 틈에 풀려났다`);
     }
     city.forceId = atkForce.id;
+    delete city.delegated; // 빼앗긴 도시는 위임이 풀린다 (다시 찾아도 내가 다시 맡겨야 한다)
     city.troops = atkTroops;
     city.training = Math.min(city.training, from.training);
     for (const u of b.units) if (u.side === 'attack' && u.officerId) officerById(s, u.officerId).cityId = city.id;

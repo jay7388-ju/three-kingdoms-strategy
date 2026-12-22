@@ -5,7 +5,7 @@ import { devCaps } from '../data/terrain';
 import { startNextPending } from './ai';
 import { autoBattleKeepPlayer } from './autoplay';
 import { ITEM_RULES } from './items';
-import { createGame, isRuler, type GameState } from './state';
+import { createGame, isRuler, playerForce, type GameState } from './state';
 import { advanceMonth, checkOutcome } from './turn';
 import { resolveBattle } from './war';
 import { resolveNotice } from './events';
@@ -57,6 +57,17 @@ function check(s: GameState, tag: string) {
     expect(c.agriculture <= cap.agriculture && c.commerce <= cap.commerce, `${at} ${c.name} 개발 상한`).toBe(true);
     expect(c.training <= 100, `${at} ${c.name} 훈련`).toBe(true);
     if (c.forceId) expect(forceIds.has(c.forceId), `${at} ${c.name} 주인`).toBe(true);
+    // 9~10단계: 성 단계·파손·병종·병기·위임
+    const lv = c.wallLevel ?? 1;
+    expect(lv >= 1 && lv <= 3, `${at} ${c.name} 성 단계 ${lv}`).toBe(true);
+    const dmg = c.fortDamage ?? 0;
+    expect(dmg >= 0 && dmg <= 0.8 + 1e-9, `${at} ${c.name} 파손 ${dmg}`).toBe(true);
+    for (const [k, v] of Object.entries(c.tiers ?? {})) expect(v! >= 1 && v! <= 3, `${at} ${c.name} ${k} 단계 ${v}`).toBe(true);
+    for (const [k, v] of Object.entries(c.engines ?? {})) expect(Number.isInteger(v) && v! >= 0, `${at} ${c.name} ${k} ${v}`).toBe(true);
+    if (c.delegated) expect(c.forceId, `${at} ${c.name} 위임인데 주인 없음`).toBe(playerForce(s).id);
+  }
+  for (const o of s.officers) {
+    if (o.debutYear && o.forceId) expect(o.debutYear <= s.year, `${at} ${o.name} 등장 전에 세력에 있음`).toBe(true);
   }
   for (const f of s.forces) {
     if (!s.cities.some((c) => c.forceId === f.id)) continue;
@@ -88,6 +99,17 @@ describe('전체 점검', () => {
       }, 120000);
     }
   }
+
+  it('내 도시를 모두 AI에게 맡기고 8년 진행해도 문제가 없다', () => {
+    for (const sc of SCENARIOS) {
+      let s = createGame(sc, 23, 'normal');
+      for (let m = 0; m < 96 && !s.outcome; m++) {
+        s = { ...s, cities: s.cities.map((c) => (c.forceId === playerForce(s).id ? { ...c, delegated: true } : c)) };
+        s = step(s);
+        check(s, `${sc.id}/위임`);
+      }
+    }
+  }, 180000);
 
   it('고를 수 있는 모든 세력으로 2년씩 진행해도 문제가 없다', () => {
     for (const sc of SCENARIOS) {
