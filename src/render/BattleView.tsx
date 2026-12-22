@@ -5,6 +5,7 @@ import { unitSprite } from './unitSprite';
 import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain } from '../battle/types';
 import { UNIT_INFO } from '../battle/rules';
+import { loadPack, paintField, type FieldLook } from './fieldArt';
 
 const T = 52; // 칸 크기
 const INK = 0x2b2520;
@@ -24,6 +25,8 @@ interface Props {
   /** 병사 그림에 쓸 장수 얼굴 정보 (부대 officerId → 초상화 입력) */
   faces?: Record<string, PortraitInput & { ruler: boolean }>;
   highlight: Highlight;
+  /** 전장의 지역과 계절 (땅 빛깔) */
+  look: FieldLook;
   onTile: (x: number, y: number) => void;
 }
 
@@ -114,6 +117,19 @@ function drawTerrain(b: BattleState): Container {
   for (let x = 0; x <= b.width; x++) g.moveTo(x * T, 0).lineTo(x * T, b.height * T);
   for (let y = 0; y <= b.height; y++) g.moveTo(0, y * T).lineTo(b.width * T, y * T);
   g.stroke({ width: 1, color: INK, alpha: 0.1 });
+  c.addChild(g, drawMarks(b, false));
+  return c;
+}
+
+/** 땅 위의 표시: 칸 선, 본성·본영 */
+function drawMarks(b: BattleState, lines = true): Container {
+  const c = new Container();
+  const g = new Graphics();
+  if (lines) {
+    for (let x = 1; x < b.width; x++) g.moveTo(x * T, 0).lineTo(x * T, b.height * T);
+    for (let y = 1; y < b.height; y++) g.moveTo(0, y * T).lineTo(b.width * T, y * T);
+    g.stroke({ width: 1, color: 0x1f1a12, alpha: 0.2 });
+  }
   // 성벽: 두꺼운 먹선 + 성가퀴 (내구도가 있는 성벽·성문은 따로 그때그때 그린다)
   const k = b.keep;
   if (!b.fort && !b.setpiece) {
@@ -213,6 +229,21 @@ function drawFort(g: Graphics, b: BattleState) {
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
   const r = rng(7);
+  const damage = (x: number, y: number, frac: number) => {
+    // 금: 내구도가 줄수록 많아진다
+    const cracks = frac < 0.25 ? 4 : frac < 0.5 ? 3 : frac < 0.8 ? 1 : 0;
+    for (let n = 0; n < cracks; n++) {
+      let cx = x + 8 + r() * (T - 16), cy = y + 12 + r() * 10;
+      g.moveTo(cx, cy);
+      for (let m = 0; m < 4; m++) { cx += (r() - 0.5) * 12; cy += 5 + r() * 5; g.lineTo(cx, Math.min(y + T - 3, cy)); }
+      g.stroke({ width: 1.6, color: INK, alpha: 0.75 });
+    }
+    // 내구도 막대 (줄었을 때만)
+    if (frac < 1) {
+      g.rect(x + 4, y + T - 7, T - 8, 4).fill({ color: INK, alpha: 0.7 });
+      g.rect(x + 4, y + T - 7, (T - 8) * frac, 4).fill(frac > 0.5 ? 0xd9c27a : frac > 0.25 ? 0xe08a3a : 0xc0392b);
+    }
+  };
   for (const k of Object.keys(b.fort.max)) {
     const i = Number(k);
     const x = (i % b.width) * T, y = Math.floor(i / b.width) * T;
@@ -224,6 +255,16 @@ function drawFort(g: Graphics, b: BattleState) {
     }
     const gate = b.tiles[i] === 'gate';
     const frac = hp / b.fort.max[i];
+    const under = b.tiles[i + b.width];
+    if (!gate && y < (b.height - 1) * T && b.fort.hp[i + b.width] !== undefined && (under === 'wall' || under === 'gate')) {
+      // 세로로 이어진 성벽: 위에서 본 성 위 길과 양옆 성가퀴
+      g.rect(x + 1, y - 2, T - 2, T + 2).fill(look.line);
+      g.rect(x + 9, y - 2, T - 18, T + 2).fill(look.top);
+      for (let row = 0; row < 5; row++) g.moveTo(x + 9, y + 4 + row * 10.4).lineTo(x + T - 9, y + 4 + row * 10.4).stroke({ width: 1, color: look.line, alpha: 0.3 });
+      for (let m = 0; m < 4; m++) for (const sx of [x + 1, x + T - 9]) g.rect(sx, y + 1 + m * 13, 8, 9).fill(look.face).stroke({ width: 1, color: look.line });
+      damage(x, y, frac);
+      continue;
+    }
     // 벽 몸통 + 윗면 + 성가퀴
     g.rect(x + 1, y + 8, T - 2, T - 10).fill(look.face).stroke({ width: 1.5, color: look.line });
     g.rect(x + 1, y + 4, T - 2, 6).fill(look.top).stroke({ width: 1, color: look.line });
@@ -242,19 +283,7 @@ function drawFort(g: Graphics, b: BattleState) {
       g.moveTo(cx, y + 17).lineTo(cx, y + T - 2).stroke({ width: 1, color: INK, alpha: 0.6 });
       if (b.fort.level >= 2) for (const [dx, dy] of [[-7, 30], [7, 30], [-7, 42], [7, 42]]) g.circle(cx + dx, y + dy, 1.6).fill(look.band);
     }
-    // 금: 내구도가 줄수록 많아진다
-    const cracks = frac < 0.25 ? 4 : frac < 0.5 ? 3 : frac < 0.8 ? 1 : 0;
-    for (let n = 0; n < cracks; n++) {
-      let cx = x + 8 + r() * (T - 16), cy = y + 12 + r() * 10;
-      g.moveTo(cx, cy);
-      for (let m = 0; m < 4; m++) { cx += (r() - 0.5) * 12; cy += 5 + r() * 5; g.lineTo(cx, Math.min(y + T - 3, cy)); }
-      g.stroke({ width: 1.6, color: INK, alpha: 0.75 });
-    }
-    // 내구도 막대 (줄었을 때만)
-    if (frac < 1) {
-      g.rect(x + 4, y + T - 7, T - 8, 4).fill({ color: INK, alpha: 0.7 });
-      g.rect(x + 4, y + T - 7, (T - 8) * frac, 4).fill(frac > 0.5 ? 0xd9c27a : frac > 0.25 ? 0xe08a3a : 0xc0392b);
-    }
+    damage(x, y, frac);
   }
 }
 
@@ -370,12 +399,12 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: 1, color: INK });
 }
 
-export function BattleView({ battle, colors, faces, highlight, onTile }: Props) {
+export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string; fort?: Record<number, number> } | null>(null);
-  const propsRef = useRef({ battle, colors, faces, highlight, onTile });
+  const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -390,11 +419,19 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
       app.stage.addChild(world);
       // 지형은 한 장으로 구워 둔다
       const b0 = propsRef.current.battle;
-      const terrain = drawTerrain(b0);
-      const baked = RenderTexture.create({ width: b0.width * T, height: b0.height * T, resolution: 2 });
-      app.renderer.render({ container: terrain, target: baked });
-      terrain.destroy({ children: true });
-      world.addChild(new Sprite(baked));
+      if (getSettings().units === 'sprite') {
+        const pack = await loadPack(b0);
+        if (destroyed) { app.destroy(true); return; }
+        const ground = new Sprite(Texture.from(paintField(b0, propsRef.current.look, T, pack)));
+        ground.setSize(b0.width * T, b0.height * T);
+        world.addChild(ground, drawMarks(b0));
+      } else {
+        const terrain = drawTerrain(b0);
+        const baked = RenderTexture.create({ width: b0.width * T, height: b0.height * T, resolution: 2 });
+        app.renderer.render({ container: terrain, target: baked });
+        terrain.destroy({ children: true });
+        world.addChild(new Sprite(baked));
+      }
       const fort = new Graphics();
       world.addChild(fort);
       const over = new Graphics();
@@ -498,7 +535,7 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
   }, []);
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
-  useEffect(() => { propsRef.current = { battle, colors, faces, highlight, onTile }; draw(); });
+  useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile }; draw(); });
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
@@ -551,7 +588,7 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
       const [x, y] = key.split(',').map(Number);
       L.over.rect(x * T + 1, y * T + 1, T - 2, T - 2).fill({ color: 0xe0612a, alpha: 0.3 }).stroke({ width: 1, color: 0xb8401a, alpha: 0.5 });
     }
-    for (const key of highlight.move) box(key, 0x2e86c1, 0.2, 1.5);
+    for (const key of highlight.move) box(key, getSettings().units === 'sprite' ? 0x6fd0ff : 0x2e86c1, getSettings().units === 'sprite' ? 0.27 : 0.2, 1.5);
     for (const key of highlight.attack) box(key, 0xa8322d, 0.25, 2.5);
     for (const key of highlight.special) box(key, 0x7d3c98, 0.25, 2.5);
 
