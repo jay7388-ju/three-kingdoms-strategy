@@ -1,0 +1,199 @@
+// 강 위의 결전 (적벽): 북군이 배를 늘어놓은 강을 건너고, 남군은 바람이 바뀌면 배에 불을 놓는다
+import { nextRandom } from '../game/random';
+import { alive, createBattle, damage, distanceField, earn, moveUnit, type UnitPlan } from './battle';
+import { BATTLE, RIVER } from './rules';
+import type { BattleState, BattleUnit, RiverState, Setpiece, Terrain } from './types';
+
+type Rng = { seed: number };
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const xy = (b: BattleState, i: number) => ({ x: i % b.width, y: Math.floor(i / b.width) });
+
+/** 결전에 나선 부대: 어느 세력의 어느 도시에서 왔는가 */
+export type RiverPlan = UnitPlan & Pick<BattleUnit, 'forceId' | 'homeCityId' | 'naval' | 'atkMul'> & { moraleBonus?: number };
+
+/** 자리: 북군은 배 위, 남군은 나루와 본영 */
+const NORTH_SPOTS = [[5, 6], [5, 4], [5, 8], [4, 5], [4, 7], [4, 3]];
+const SOUTH_SPOTS = [[12, 6], [12, 2], [12, 9], [14, 6], [13, 3], [13, 7]];
+
+/** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 셋)과 본영 */
+export function riverField(linked: boolean): { tiles: Terrain[]; keep: { x: number; y: number } } {
+  const { width: W, height: H } = BATTLE;
+  const tiles: Terrain[] = Array(W * H).fill('water');
+  const set = (x: number, y: number, t: Terrain) => { tiles[y * W + x] = t; };
+  const landings = [2, 6, 9];
+  for (let y = 0; y < H; y++) {
+    set(0, y, 'plain');
+    set(1, y, y < 2 || y > 9 ? 'forest' : 'plain');
+    for (let x = 2; x <= 5; x++) {
+      const corner = (x === 5 || x === 2) && (y === 1 || y === 10);
+      if (y >= 1 && y <= 10 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
+    }
+    // 남안: 물가는 절벽이고 나루로만 오른다
+    set(11, y, landings.includes(y) ? 'plain' : 'mountain');
+    for (let x = 12; x < W; x++) set(x, y, 'plain');
+  }
+  for (const [x, y] of [[12, 0], [13, 0], [14, 1], [12, 4], [13, 10], [12, 11], [15, 11], [14, 10]]) set(x, y, 'forest');
+  for (const [x, y] of [[13, 4], [13, 8], [15, 3], [12, 8]]) set(x, y, 'hill');
+  for (const [x, y] of NORTH_SPOTS) set(x, y, 'ship'); // 북군은 모두 배 위에서 시작한다
+  const keep = { x: 14, y: 6 };
+  set(keep.x, keep.y, 'keep');
+  return { tiles, keep };
+}
+
+export function createRiverBattle(opts: {
+  attackerForceId: string;
+  defenderForceId: string;
+  fromCityId: string;
+  cityId: string;
+  setpiece: Setpiece;
+  river: Pick<RiverState, 'windDay' | 'linked' | 'defector'>;
+  north: RiverPlan[];
+  south: RiverPlan[];
+}): BattleState {
+  const b = createBattle({ ...opts, cityDefense: 0, attackers: opts.north, defenders: opts.south });
+  const { tiles, keep } = riverField(opts.river.linked);
+  b.tiles = tiles;
+  b.keep = keep;
+  b.maxDays = RIVER.maxDays;
+  b.setpiece = opts.setpiece;
+  const place = (side: 'attack' | 'defend', plans: RiverPlan[], spots: number[][]) =>
+    b.units.filter((u) => u.side === side).forEach((u, i) => {
+      const p = plans[i];
+      [u.x, u.y] = spots[i];
+      u.forceId = p.forceId;
+      u.homeCityId = p.homeCityId;
+      if (p.naval) u.naval = true;
+      if (p.atkMul) u.atkMul = p.atkMul;
+      u.morale = Math.max(20, Math.min(100, u.morale + (p.moraleBonus ?? 0)));
+      delete u.moveBonus; // 배에서는 명마도 소용없다
+    });
+  place('attack', opts.north, NORTH_SPOTS);
+  place('defend', opts.south, SOUTH_SPOTS);
+  const ships = tiles.filter((t) => t === 'ship').length;
+  b.river = { ...opts.river, wind: 'nw', fire: {}, ships, goal: Math.ceil(ships * RIVER.goal) };
+  b.log = ['강을 사이에 두고 두 군대가 마주 섰다'];
+  return b;
+}
+
+export const onFire = (b: BattleState, x: number, y: number) => b.river?.fire[y * b.width + x] !== undefined;
+/** 탔거나 타고 있는 배 칸 수 */
+export const burntShips = (b: BattleState) => (b.river ? b.river.ships - b.tiles.filter((t, i) => t === 'ship' && b.river!.fire[i] === undefined).length : 0);
+
+const ignite = (b: BattleState, i: number) => { if (b.river && b.tiles[i] === 'ship' && b.river.fire[i] === undefined) b.river.fire[i] = RIVER.burnDays; };
+/** 화계·화공 필살기에 맞은 부대가 배 위에 있으면 배에도 불이 붙는다 (동남풍일 때만) */
+export function igniteUnder(b: BattleState, t: { x: number; y: number }) {
+  if (b.river?.wind === 'se') ignite(b, t.y * b.width + t.x);
+}
+
+/** 거짓 항복한 장수는 의심받지 않고 멀리서도 배를 보낼 수 있다 */
+export const fireRange = (b: BattleState, u: BattleUnit) => (b.river?.defector && u.officerId === b.river.defector ? RIVER.defectorRange : RIVER.fireRange);
+
+/** 화공선을 보낼 수 있는 배 칸 */
+export function fireTargets(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number }[] {
+  if (!b.river || b.river.wind !== 'se' || u.side !== 'defend' || !u.officerId) return [];
+  const range = fireRange(b, u);
+  return b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined && dist(xy(b, i), { x, y }) <= range ? [xy(b, i)] : []));
+}
+
+export function fireChance(b: BattleState, u: BattleUnit): number {
+  return Math.min(0.95, RIVER.fireBase + u.intelligence / 300 + (b.river?.defector ? 0.15 : 0) + (u.skills.includes('fireMaster') ? 0.15 : 0) + (u.naval ? 0.05 : 0));
+}
+
+/** 화공: 배에 불을 놓는다. 묶인 배라면 옆 배까지 한꺼번에 */
+export function setFire(b0: BattleState, r: Rng, unitId: string, x: number, y: number): BattleState {
+  const b = structuredClone(b0);
+  const u = b.units.find((v) => v.id === unitId)!;
+  if (u.done || b.result || !fireTargets(b, u).some((t) => t.x === x && t.y === y)) return b0;
+  u.moved = true;
+  u.done = true;
+  if (nextRandom(r) >= fireChance(b, u)) {
+    b.log.unshift(`${u.name}의 화공선이 배에 닿지 못했다`);
+    earn(u, 3, { intelligence: 1 });
+    return b;
+  }
+  ignite(b, y * b.width + x);
+  if (b.river!.linked) for (const [dx, dy] of [[-1, 0], [0, -1]]) if (x + dx >= 0 && y + dy >= 0) ignite(b, (y + dy) * b.width + x + dx);
+  b.log.unshift(`${u.name}의 화공! 북군의 배가 불길에 휩싸인다`);
+  earn(u, 12, { intelligence: 2 });
+  checkShips(b);
+  return b;
+}
+
+function checkShips(b: BattleState) {
+  if (b.result || !b.river || burntShips(b) < b.river.goal) return;
+  b.result = 'defenderWin';
+  b.log.unshift('북군의 배가 거의 다 타 버렸다. 남은 군사가 북쪽으로 달아난다!');
+}
+
+/** 하루가 바뀔 때: 바람, 불길에 다치는 부대, 옆 배로 번지는 불 */
+export function riverDay(b: BattleState, r: Rng) {
+  const v = b.river!;
+  const burning = Object.keys(v.fire).map(Number);
+  for (const u of b.units) {
+    if (u.routed || !onFire(b, u.x, u.y)) continue;
+    const loss = Math.min(u.troops, Math.floor(u.maxTroops * RIVER.burnTroops));
+    b.log.unshift(`불타는 배 위에서 ${u.name} 부대가 병사 ${loss.toLocaleString()}명을 잃었다`);
+    damage(b, r, u, loss, RIVER.burnMorale);
+  }
+  // 돌아갈 배가 타는 것을 보는 북군은 사기가 꺾인다
+  if (burning.length) {
+    const fear = Math.min(RIVER.fearMax, burning.length);
+    for (const u of alive(b, 'attack')) u.morale = Math.max(1, u.morale - fear);
+    b.log.unshift(`돌아갈 배가 불타자 북군이 술렁인다 (북군 사기 −${fear})`);
+  }
+  const p = v.linked ? RIVER.spread.linked : RIVER.spread.loose;
+  for (const i of burning) {
+    const { x, y } = xy(b, i);
+    // 동남풍: 불은 북서쪽(왼쪽·위)으로 잘 번진다
+    for (const [dx, dy, down] of [[-1, 0, 1], [0, -1, 1], [1, 0, 0], [0, 1, 0]]) {
+      if (x + dx < 0 || y + dy < 0 || x + dx >= b.width || y + dy >= b.height) continue;
+      if (nextRandom(r) < (down ? p.down : p.other)) ignite(b, (y + dy) * b.width + x + dx);
+    }
+    v.fire[i] -= 1;
+    if (v.fire[i] <= 0) { delete v.fire[i]; b.tiles[i] = 'water'; }
+  }
+  if (v.wind === 'nw' && b.day >= v.windDay) {
+    v.wind = 'se';
+    b.log.unshift('바람이 바뀌었다! 동남풍이 북쪽 배를 향해 분다');
+  }
+  if (!b.result && alive(b, 'attack').length === 0) { b.result = 'defenderWin'; b.log.unshift('북군이 모두 무너졌다'); }
+  checkShips(b);
+}
+
+/** 남군 AI: 동남풍이 불면 불을 잘 놓을 둘이 배를 태우러 간다. 본영에 선 부대는 남는다 */
+export function aiFire(b: BattleState, r: Rng, u: BattleUnit, spots: Map<string, number>): BattleState | null {
+  if (b.river?.wind !== 'se' || !u.officerId || (u.x === b.keep.x && u.y === b.keep.y)) return null;
+  const crew = alive(b, 'defend').filter((v) => v.officerId && !(v.x === b.keep.x && v.y === b.keep.y))
+    .sort((a, c) => fireChance(b, c) + (c.naval ? 0.2 : 0) - fireChance(b, a) - (a.naval ? 0.2 : 0)).slice(0, 2);
+  if (!crew.some((v) => v.id === u.id)) return null;
+  // 배가 흩어져 있으면 불이 더디니, 본영이 위태로울 때는 지키는 게 먼저다
+  if (!b.river.linked && alive(b, 'attack').some((e) => dist(e, b.keep) <= 4)) return null;
+  let best: { x: number; y: number; t: { x: number; y: number } } | null = null, bestScore = -Infinity;
+  for (const key of spots.keys()) {
+    const [x, y] = key.split(',').map(Number);
+    const danger = alive(b, 'attack').filter((e) => dist(e, { x, y }) === 1).length;
+    for (const t of fireTargets(b, u, x, y)) {
+      // 바람을 타고 번질 배가 많은 곳 (오른쪽 아래)
+      const near = b.tiles.filter((k, i) => k === 'ship' && !onFire(b, xy(b, i).x, xy(b, i).y) && xy(b, i).x <= t.x && xy(b, i).y <= t.y).length;
+      const score = near - danger * 4;
+      if (score > bestScore) { bestScore = score; best = { x, y, t }; }
+    }
+  }
+  if (best) {
+    const nb = best.x !== u.x || best.y !== u.y ? moveUnit(b, u.id, best.x, best.y) : b;
+    return setFire(nb, r, u.id, best.t.x, best.t.y);
+  }
+  // 아직 멀면 가장 가까운 배 쪽으로 간다
+  const goals = b.tiles.flatMap((k, i) => (k === 'ship' && b.river!.fire[i] === undefined ? [xy(b, i)] : []));
+  if (!goals.length) return null;
+  const goal = goals.reduce((a, c) => (dist(c, u) < dist(a, u) ? c : a));
+  const field = distanceField(b, goal, u.type, 'defend');
+  const at = (k: string) => { const [x, y] = k.split(',').map(Number); return field[y * b.width + x]; };
+  const step = [...spots.keys()].reduce((a, c) => (at(c) < at(a) ? c : a));
+  const [x, y] = step.split(',').map(Number);
+  if (x === u.x && y === u.y) return null; // 길이 막혔으면 앞의 적부터
+  const nb = moveUnit(b, u.id, x, y);
+  const done = structuredClone(nb);
+  Object.assign(done.units.find((v) => v.id === u.id)!, { moved: true, done: true });
+  return done;
+}

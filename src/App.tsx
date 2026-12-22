@@ -13,6 +13,8 @@ import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
 import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
+import { SoloResult } from './ui/SoloResult';
+import { createSolo } from './game/redCliffs';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, pactBetween, pactName } from './game/diplomacy';
 import { RelationsDialog, WarNews } from './ui/WarNews';
@@ -44,6 +46,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     if (location.search.includes('debug')) Object.assign(window, { __state: state, __setState: setState });
   }, [state]);
   const player = playerForce(state);
+  const solo = !!state.cliffs?.solo; // 적벽만 따로 하기
   useEffect(() => { setMood(state.battle ? 'battle' : 'map'); }, [state.battle]);
   const outcome = state.outcome;
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
@@ -78,19 +81,19 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     <div className="game">
       <InkWipe key={state.battle ? 'battle' : 'map'} />
       {help && <HelpDialog onClose={() => setHelp(false)} />}
-      {!state.outcome && <Tutorial state={state} selected={selected} />}
+      {!state.outcome && !solo && <Tutorial state={state} selected={selected} />}
       <header className="topbar">
         <span className="date">{state.year}년 {state.month}월</span>
         <span className="season">{seasonOf(state.month)}</span>
         <span className="player" style={{ color: player.color }}>{player.name}</span>
-        <span className="idle">명령 대기 장수 {idle}명</span>
+        {!solo && <span className="idle">명령 대기 장수 {idle}명</span>}
         <span className="spacer" />
         <button className="ghost" onClick={() => setHelp(true)}>도움말</button>
         <SettingsButton />
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
-        <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>
-        <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>
-        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>
+        {!solo && <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>}
+        {!solo && <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>}
+        {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>}
       </header>
       {state.outcome && (
         <div className="duel">
@@ -101,6 +104,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
           </div>
         </div>
       )}
+      {state.cliffs?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(SCENARIOS.find((x) => x.id === state.scenarioId)!, player.id, state.difficulty))} />}
       {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
         <CastleScreen state={state} city={castleCity} onResult={onResult} onExit={() => setCastle(null)} />
       ) : (

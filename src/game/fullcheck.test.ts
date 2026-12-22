@@ -14,13 +14,14 @@ import type { Difficulty } from './rules';
 /** 한 달을 진행하고, 전투·알림은 자동으로 처리한다 */
 function step(s: GameState): GameState {
   s = advanceMonth(s);
-  for (let guard = 0; s.battle && guard < 50; guard++) {
+  // 알림의 답이 결전(적벽)을 열기도 하고, 결전이 뒷이야기 알림을 만들기도 한다
+  for (let guard = 0; (s.battle || s.eventQueue?.length) && guard < 80; guard++) {
+    if (!s.battle) { s = resolveNotice(s, 0); continue; }
     s = autoBattleKeepPlayer(s);
     s = resolveBattle(s);
     s = checkOutcome(s);
     if (!s.outcome) s = startNextPending(s);
   }
-  for (let guard = 0; (s.eventQueue?.length ?? 0) > 0 && guard < 20; guard++) s = resolveNotice(s, 0);
   return s;
 }
 

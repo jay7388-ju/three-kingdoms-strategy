@@ -483,3 +483,14 @@ html, body { overflow-x: clip; }
 .duel-box.event .battle-actions { flex-wrap: wrap; justify-content: center; }
 .bond-line { color: #8a4a1e; }
 @media (max-width: 900px) { .event-scene { height: 180px; } .event-cast .portrait { zoom: .82; } }
+
+/* 적벽대전 */
+.event-text { white-space: pre-line; }
+.river-line { margin: 6px 0 10px; padding: 8px 10px; background: #dfe8e6aa; border: 1px solid #2b252033; border-radius: 4px; }
+.river-line p { margin: 2px 0; font-size: 13.5px; }
+.burn-bar { display: inline-block; width: 90px; height: 7px; margin-left: 6px; background: #2b252033; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.burn-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f2a63b, #c0392b); }
+.solo-result ul { list-style: none; margin: 8px auto; padding: 0; width: 260px; }
+.solo-result li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #2b252033; }
+.solo-grade { margin: 0; font-size: 64px; line-height: 1.1; text-align: center; font-family: "Song Myung", serif; color: #a8322d; }
+.solo-total { text-align: center; font-size: 18px; }

@@ -1,6 +1,8 @@
 import { nextRandom, randInt } from '../game/random';
 import { alive, checkEnd, damage, earn, rout, tileAt } from './battle';
-import { BATTLE, TACTICS, type TacticId } from './rules';
+import { igniteUnder } from './river';
+import { duelHelpers } from './field';
+import { BATTLE, SETPIECE, TACTICS, type TacticId } from './rules';
 import type { BattleState, BattleUnit, DuelRecord } from './types';
 import { j } from '../game/josa';
 
@@ -44,11 +46,12 @@ export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId
   earn(u, 10, { intelligence: 2 });
   if (id === 'fire') {
     const terrain = tileAt(b, t.x, t.y);
-    const mul = terrain === 'forest' ? 1.5 : terrain === 'river' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
+    const mul = terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
     const fm = u.skills?.includes('fireMaster') ? 1.3 : 1;
     const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * fm * (0.9 + nextRandom(r) * 0.2)));
     b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);
     damage(b, r, t, loss, 8);
+    if (u.side === 'defend') igniteUnder(b, t);
   } else if (id === 'confuse') {
     t.confused = 3; // 이번 날 + 다음 이틀 → 날이 바뀔 때 줄어 실제로 이틀
     t.moved = true;
@@ -90,13 +93,17 @@ export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string):
     checkEnd(b);
     return b;
   }
+  // 의형제가 함께 에워쌌으면 셋이 번갈아 덤빈다 (호로관의 여포)
+  const helpers = duelHelpers(b, a, d);
+  const warOf = (u: BattleUnit) => u.war + (u.id === a.id ? helpers.length * SETPIECE.helperWar : 0);
+  if (helpers.length) b.log.unshift(`${[a, ...helpers].map((h) => h.name).join('·')} — 의형제가 함께 ${j(d.name, '을를')} 에워쌌다!`);
   let aHp = 100, dHp = 100;
   const strike = (atk: BattleUnit, def: BattleUnit) => {
     const roll = nextRandom(r);
-    const hitChance = 0.55 + (atk.war - def.war) / 120 + (atk.skills?.includes('duelist') ? 0.08 : 0);
+    const hitChance = 0.55 + (warOf(atk) - warOf(def)) / 120 + (atk.skills?.includes('duelist') ? 0.08 : 0);
     if (roll > hitChance) return { dmg: 0, text: `${j(def.name, '이가')} ${atk.name}의 공격을 막아냈다` };
-    const crit = nextRandom(r) < 0.12 + Math.max(0, atk.war - 85) / 100;
-    const dmg = Math.floor((8 + atk.war / 8 + randInt(r, 0, 6)) * (crit ? 2 : 1));
+    const crit = nextRandom(r) < 0.12 + Math.max(0, warOf(atk) - 85) / 100;
+    const dmg = Math.floor((8 + warOf(atk) / 8 + randInt(r, 0, 6)) * (crit ? 2 : 1));
     return { dmg, text: crit ? `${atk.name}의 회심의 일격! ${def.name}에게 ${dmg}` : `${atk.name}의 공격이 ${def.name}에게 ${dmg}` };
   };
   for (let i = 0; i < BATTLE.duelRounds && aHp > 0 && dHp > 0; i++) {
@@ -131,7 +138,7 @@ export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string):
 export function aiSpecial(b: BattleState, r: Rng, u: BattleUnit): BattleState | null {
   // 일기토: 무력이 크게 앞서면 가끔 신청
   for (const t of duelTargets(b, u)) {
-    if (u.war >= t.war + 8 && acceptsDuel(u, t) && nextRandom(r) < 0.35) return duel(b, r, u.id, t.id);
+    if (u.war + duelHelpers(b, u, t).length * SETPIECE.helperWar >= t.war + 8 && acceptsDuel(u, t) && nextRandom(r) < 0.35) return duel(b, r, u.id, t.id);
   }
   // 계략: 지력이 높으면 성공 확률이 좋은 대상에게
   for (const id of availableTactics(u)) {

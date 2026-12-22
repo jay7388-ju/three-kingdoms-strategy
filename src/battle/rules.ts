@@ -25,6 +25,30 @@ export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: bool
   rally: { name: '고무', desc: '아군 부대(자신 포함)의 사기를 올린다', enemy: false, minInt: 40 },
 };
 
+/** 강 위의 싸움 (적벽) */
+export const RIVER = {
+  maxDays: 18,
+  waterAtk: 0.85, // 물에 서툰 부대가 배 위에서 칠 때
+  fireRange: 2, // 화공선이 닿는 거리
+  defectorRange: 4, // 거짓 항복한 장수
+  fireBase: 0.4, // 화공 성공률 = 이 값 + 지력/300 + (거짓 항복·화신·수군)
+  burnDays: 2,
+  burnTroops: 0.2, // 불타는 배 위의 부대가 하루에 잃는 병력 (처음 병력 대비)
+  burnMorale: 18,
+  spread: { linked: { down: 0.6, other: 0.25 }, loose: { down: 0.25, other: 0.08 } }, // 하루에 옆 배로 번질 확률 (바람 쪽/나머지)
+  fearMax: 10, // 배가 타는 날마다 북군 모두가 잃는 사기 (타는 배 수만큼, 최대)
+  goal: 0.65, // 배가 이만큼 타면 북군이 물러난다
+};
+
+/** 결전 공통 */
+export const SETPIECE = {
+  championFall: 20, // 으뜸 장수가 무너질 때 그편이 잃는 사기
+  championGuard: 0.45, // 으뜸 장수가 받는 병사 피해 배수 (일기토는 그대로)
+  helperWar: 7, // 함께 에워싼 의형제 한 명마다 일기토 무력
+  depotShock: 35, // 군량이 탈 때 공격군이 잃는 사기
+  depotDaily: 8, // 그 뒤로 날마다
+};
+
 export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; minRange: number; atk: number; def: number; beats: UnitType | null }> = {
   spear: { name: '창병', move: 4, range: 1, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
   cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.2, def: 0.95, beats: 'archer' },
@@ -56,7 +80,10 @@ export function moveCost(t: Terrain, type: UnitType, side: 'attack' | 'defend' =
     // 성벽·성문: 수비군은 성 위를 오가지만, 공격군은 부수기 전에는 못 들어간다
     case 'wall':
     case 'gate': return side === 'defend' && !engine ? 1 : Infinity;
+    case 'cliff':
     case 'river': return Infinity;
+    case 'water': return 2; // 물에 익숙한 부대는 1 (battle.ts의 stepCost)
+    case 'ship': return 1;
     case 'castle': return 1;
     case 'keep': return 1;
   }
@@ -64,9 +91,9 @@ export function moveCost(t: Terrain, type: UnitType, side: 'attack' | 'defend' =
 
 /** 지형 방어 배율 (받는 피해에 곱함) */
 export const TERRAIN_DEFENSE: Record<Terrain, number> = {
-  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7, wall: 0.65, gate: 0.72,
+  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7, wall: 0.65, gate: 0.72, water: 1.05, ship: 0.95, cliff: 1,
 };
 
 export const TERRAIN_NAME: Record<Terrain, string> = {
-  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문',
+  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문', water: '강물', ship: '배', cliff: '절벽',
 };

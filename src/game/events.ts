@@ -2,6 +2,9 @@ import { addPact, borders, forceAlive } from './diplomacy';
 import { j } from './josa';
 import { dropItems } from './items';
 import { nextRandom } from './random';
+import { HULAO_EVENT } from './hulao';
+import { GUANDU_BATTLE } from './guandu';
+import { chooseCliffs, runCliffs } from './redCliffs';
 import { chooseSworn, STORY_EVENTS, swornNotice } from './story';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
@@ -14,7 +17,7 @@ export interface EventNotice {
   scene?: { bg: SceneId; who: string[] }; // 장면 그림과 등장하는 장수
 }
 
-export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding';
+export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding' | 'river' | 'pass';
 /** 고른 결과. options와 eventId를 주면 그 사건의 선택이 이어진다 */
 export type ChoiceResult = Omit<EventNotice, 'eventId'> & { eventId?: string };
 
@@ -26,7 +29,7 @@ export interface HistEvent {
   until?: number; // 이 해가 지나면 더는 일어나지 않는다
   when: (s: GameState) => boolean;
   run: (s: GameState) => EventNotice | null; // 상태를 바꾸고 알림을 돌려준다 (플레이어와 상관없으면 null도 된다)
-  choose?: (s: GameState, option: number) => ChoiceResult; // 선택지가 있는 사건: 고른 결과
+  choose?: (s: GameState, option: number) => ChoiceResult | null; // 선택지가 있는 사건: 고른 결과
 }
 
 const alive = (s: GameState, id: string) => s.officers.some((o) => o.id === id);
@@ -76,6 +79,7 @@ export const EVENTS: HistEvent[] = [
       return { eventId: 'coalition', title: '반동탁연합', text: `낙양을 쥔 동탁의 폭정에 맞서 제후들이 손을 잡았다. ${members.map((f) => forceOf(s, f)!.name).join(', ')}이 1년 동안 동맹을 맺는다.` };
     },
   },
+  HULAO_EVENT,
   {
     id: 'move-capital', scenario: '189-anti-dongzhuo', year: 190, month: 3, until: 191,
     when: (s) => owns(s, 'dongzhuo', 'luoyang') && owns(s, 'dongzhuo', 'changan') && rulerOfForce(s, 'dongzhuo', 'dongzhuo'),
@@ -146,25 +150,6 @@ export const EVENTS: HistEvent[] = [
     },
   },
   {
-    id: 'red-cliffs', scenario: ['207-three-visits', '208-red-cliffs'], year: 208, month: 11, until: 209,
-    when: (s) => owns(s, 'caocao', 'jiangling') && forceAlive(s, 'sunquan') && rulerOfForce(s, 'caocao', 'caocao'),
-    run: (s) => {
-      if (playerForce(s).id === 'caocao') {
-        return {
-          eventId: 'red-cliffs', title: '황개의 투항',
-          text: '손권군의 노장 황개가 몰래 사람을 보내 배를 이끌고 항복하겠다고 한다. 바람은 동남쪽으로 바뀌고 있다.',
-          options: ['받아들인다', '의심하고 배를 흩어 둔다'],
-        };
-      }
-      return fireAtRedCliffs(s);
-    },
-    choose: (s, option) => {
-      if (option === 0) return fireAtRedCliffs(s);
-      cityById(s, 'jiangling').training = Math.max(0, cityById(s, 'jiangling').training - 5);
-      return { title: '흩어진 수채', text: '배를 흩어 두자 화공은 통하지 않았다. 다만 장병들은 강바람에 지쳐 간다 (강릉 훈련 −5).' };
-    },
-  },
-  {
     id: 'zhouyu-death', scenario: ['207-three-visits', '208-red-cliffs'], year: 210, month: 12, until: 212,
     when: (s) => alive(s, 'zhouyu'),
     run: (s) => {
@@ -182,17 +167,9 @@ export const EVENTS: HistEvent[] = [
       return { eventId: 'mateng-death', title: '마등의 죽음', text: `마등이 허도에서 죽임을 당했다. 서량의 군사들이 복수를 다짐한다. ${next}` };
     },
   },
+  GUANDU_BATTLE, // 오소 기습(이야기)보다 먼저
   ...STORY_EVENTS,
 ];
-
-function fireAtRedCliffs(s: GameState): EventNotice {
-  const jl = cityById(s, 'jiangling');
-  const lost = Math.floor(jl.troops * 0.5);
-  jl.troops -= lost;
-  jl.training = Math.max(0, jl.training - 20);
-  jl.food = Math.floor(jl.food * 0.6);
-  return { eventId: 'red-cliffs', title: '적벽의 불길', text: `동남풍을 탄 화공선이 조조군의 수채를 덮쳤다. 강릉의 병사 ${lost.toLocaleString()}명을 잃고 병량이 불탔다.` };
-}
 
 /** 해마다 생길 수 있는 재해·풍년 (플레이어 도시만 알린다) */
 function randomEvents(s: GameState): string[] {
@@ -237,6 +214,7 @@ export function runEvents(state: GameState): GameState {
     const n = e.run(s);
     if (n) notices.push(n);
   }
+  notices.push(...runCliffs(s)); // 적벽대전 (준비·결전·뒷이야기)
   // 의형제 청은 다른 이야기가 없는 달에만
   const sworn = notices.length || s.eventQueue?.length ? null : swornNotice(s);
   if (sworn) notices.push(sworn);
@@ -254,7 +232,8 @@ export function resolveNotice(state: GameState, option?: number): GameState {
   if (!n) return state;
   s.eventQueue = rest;
   if (n.options && option !== undefined) {
-    const r = n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
+    const r = n.eventId.startsWith('cliffs:') ? chooseCliffs(s, n.eventId, option)
+      : n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
     if (r) s.eventQueue = [{ ...r, eventId: r.eventId ?? n.eventId + '-result' }, ...s.eventQueue];
     s.log = [`【${r?.title ?? n.title}】 ${r?.text ?? n.options[option]}`, ...s.log].slice(0, 80);
   }

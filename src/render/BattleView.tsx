@@ -20,7 +20,7 @@ export interface Highlight {
 
 interface Props {
   battle: BattleState;
-  colors: { attack: number; defend: number };
+  colors: { attack: number; defend: number; forces?: Record<string, number> };
   /** 병사 그림에 쓸 장수 얼굴 정보 (부대 officerId → 초상화 입력) */
   faces?: Record<string, PortraitInput & { ruler: boolean }>;
   highlight: Highlight;
@@ -28,11 +28,11 @@ interface Props {
 }
 
 const INK_COLORS: Record<Terrain, number> = {
-  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4,
+  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4, water: 0xa9c0c2, ship: 0xa9c0c2, cliff: 0xb8ab92,
 };
 /** 병사 그림과 어울리는 들판 빛 (의용군 전기 느낌) */
 const FIELD_COLORS: Record<Terrain, number> = {
-  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98,
+  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98, water: 0x4f84a4, ship: 0x4f84a4, cliff: 0x857862,
 };
 let TERRAIN_COLOR = INK_COLORS;
 
@@ -52,6 +52,7 @@ function drawTerrain(b: BattleState): Container {
   const c = new Container();
   const g = new Graphics();
   const r = rng(11);
+  const wet = (t: Terrain | null) => t === 'river' || t === 'water' || t === 'ship';
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= b.width || y >= b.height ? null : b.tiles[y * b.width + x]);
   for (let y = 0; y < b.height; y++) {
     for (let x = 0; x < b.width; x++) {
@@ -76,7 +77,7 @@ function drawTerrain(b: BattleState): Container {
       } else if (t === 'hill') {
         g.moveTo(px + 4, py + T - 12).quadraticCurveTo(px + T / 2, py + 8, px + T - 4, py + T - 12).fill({ color: 0x9b7d4f, alpha: 0.18 });
         g.moveTo(px + 6, py + T - 12).quadraticCurveTo(px + T / 2, py + 10, px + T - 6, py + T - 12).stroke({ width: 2, color: 0x6b5233, alpha: 0.55 });
-      } else if (t === 'mountain') {
+      } else if (t === 'mountain' || t === 'cliff') {
         // 두 봉우리, 왼쪽은 먹을 진하게 (빛은 오른쪽 위)
         const peak = (bx: number, w: number, h: number, a: number) => {
           g.moveTo(bx - w, py + T - 6).lineTo(bx, py + T - 6 - h).lineTo(bx + w, py + T - 6).closePath().fill({ color: INK, alpha: a });
@@ -85,13 +86,13 @@ function drawTerrain(b: BattleState): Container {
         };
         peak(px + T * 0.62, 16, 30, 0.16);
         peak(px + T * 0.36, 17, 40, 0.24);
-      } else if (t === 'river') {
+      } else if (wet(t)) {
         // 물가: 옆이 땅이면 둑을 그린다
         const bank = { width: 2, color: 0x5b7378, alpha: 0.5 };
-        if (at(x, y - 1) && at(x, y - 1) !== 'river') g.moveTo(px, py + 2).lineTo(px + T, py + 2).stroke(bank);
-        if (at(x, y + 1) && at(x, y + 1) !== 'river') g.moveTo(px, py + T - 2).lineTo(px + T, py + T - 2).stroke(bank);
-        if (at(x - 1, y) && at(x - 1, y) !== 'river') g.moveTo(px + 2, py).lineTo(px + 2, py + T).stroke(bank);
-        if (at(x + 1, y) && at(x + 1, y) !== 'river') g.moveTo(px + T - 2, py).lineTo(px + T - 2, py + T).stroke(bank);
+        if (at(x, y - 1) && !wet(at(x, y - 1))) g.moveTo(px, py + 2).lineTo(px + T, py + 2).stroke(bank);
+        if (at(x, y + 1) && !wet(at(x, y + 1))) g.moveTo(px, py + T - 2).lineTo(px + T, py + T - 2).stroke(bank);
+        if (at(x - 1, y) && !wet(at(x - 1, y))) g.moveTo(px + 2, py).lineTo(px + 2, py + T).stroke(bank);
+        if (at(x + 1, y) && !wet(at(x + 1, y))) g.moveTo(px + T - 2, py).lineTo(px + T - 2, py + T).stroke(bank);
         for (let k = 0; k < 3; k++) {
           const wy = py + 12 + k * 13, wx = px + 4 + r() * 10;
           g.moveTo(wx, wy).quadraticCurveTo(wx + 8, wy - 5, wx + 16, wy).quadraticCurveTo(wx + 24, wy + 5, wx + 32, wy).stroke({ width: 1.4, color: 0xf4f1e8, alpha: 0.7 });
@@ -115,7 +116,7 @@ function drawTerrain(b: BattleState): Container {
   g.stroke({ width: 1, color: INK, alpha: 0.1 });
   // 성벽: 두꺼운 먹선 + 성가퀴 (내구도가 있는 성벽·성문은 따로 그때그때 그린다)
   const k = b.keep;
-  if (!b.fort) {
+  if (!b.fort && !b.setpiece) {
     const x0 = (k.x - 2) * T, y0 = (k.y - 2) * T, s = 4 * T;
     g.rect(x0, y0, s, s).stroke({ width: 6, color: 0x6f6458 }).stroke({ width: 2, color: INK, alpha: 0.7 });
     for (let i = 0; i < s; i += 13) {
@@ -125,16 +126,62 @@ function drawTerrain(b: BattleState): Container {
   }
   // 본성: 궁궐 지붕
   const kx = k.x * T + T / 2, ky = k.y * T + T / 2;
-  g.rect(kx - 12, ky - 4, 24, 14).fill(0xa8322d).stroke({ width: 1.2, color: INK });
-  g.moveTo(kx - 20, ky - 3).quadraticCurveTo(kx, ky - 8, kx + 20, ky - 3).lineTo(kx + 13, ky - 13).lineTo(kx - 13, ky - 13).closePath().fill(0x3a332d);
-  g.moveTo(kx - 13, ky - 13).lineTo(kx + 13, ky - 13).stroke({ width: 2, color: 0xc9a24a });
-  g.rect(kx - 3, ky + 3, 6, 7).fill(INK);
+  if (b.setpiece) {
+    // 본영: 장막과 깃발
+    g.moveTo(kx - 20, ky + 10).lineTo(kx, ky - 16).lineTo(kx + 20, ky + 10).closePath().fill(0xe6d3a3).stroke({ width: 1.4, color: INK });
+    g.moveTo(kx - 6, ky + 10).lineTo(kx, ky - 4).lineTo(kx + 6, ky + 10).closePath().fill(0x5b4632);
+    g.moveTo(kx, ky - 16).lineTo(kx, ky - 25).stroke({ width: 1.6, color: INK });
+    g.moveTo(kx, ky - 25).lineTo(kx + 13, ky - 22).lineTo(kx, ky - 18).closePath().fill(0xa8322d);
+  } else {
+    g.rect(kx - 12, ky - 4, 24, 14).fill(0xa8322d).stroke({ width: 1.2, color: INK });
+    g.moveTo(kx - 20, ky - 3).quadraticCurveTo(kx, ky - 8, kx + 20, ky - 3).lineTo(kx + 13, ky - 13).lineTo(kx - 13, ky - 13).closePath().fill(0x3a332d);
+    g.moveTo(kx - 13, ky - 13).lineTo(kx + 13, ky - 13).stroke({ width: 2, color: 0xc9a24a });
+    g.rect(kx - 3, ky + 3, 6, 7).fill(INK);
+  }
   c.addChild(g);
-  const label = new Text({ text: '본성', style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 12, fill: 0xa8322d }), resolution: 3 });
+  const label = new Text({ text: b.setpiece ? '본영' : '본성', style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 12, fill: 0xa8322d }), resolution: 3 });
   label.anchor.set(0.5, 0);
   label.position.set(kx, ky + 11);
   c.addChild(label);
   return c;
+}
+
+/** 북군의 배: 묶인 배는 쇠사슬과 널빤지로 이어지고, 불이 붙으면 검게 그을린다 */
+function drawShips(g: Graphics, b: BattleState) {
+  if (!b.river) return;
+  const ship = (x: number, y: number) => x >= 0 && y >= 0 && x < b.width && y < b.height && b.tiles[y * b.width + x] === 'ship';
+  b.tiles.forEach((t, i) => {
+    if (t !== 'ship') return;
+    const x = i % b.width, y = Math.floor(i / b.width), px = x * T, py = y * T;
+    const lit = b.river!.fire[i] !== undefined;
+    const hull = lit ? 0x2e1d14 : 0x6b4526, deck = lit ? 0x4a2c1a : 0xa97a48;
+    // 선체 (뱃머리는 오른쪽)
+    g.moveTo(px + 3, py + 12).lineTo(px + T - 13, py + 10).quadraticCurveTo(px + T - 2, py + T / 2, px + T - 13, py + T - 8).lineTo(px + 3, py + T - 10).closePath().fill(hull).stroke({ width: 1.4, color: INK });
+    g.moveTo(px + 6, py + 16).lineTo(px + T - 15, py + 14).quadraticCurveTo(px + T - 7, py + T / 2, px + T - 15, py + T - 13).lineTo(px + 6, py + T - 14).closePath().fill(deck);
+    for (let k = 1; k < 4; k++) g.moveTo(px + 6 + k * 8, py + 15).lineTo(px + 6 + k * 8, py + T - 14).stroke({ width: 1, color: INK, alpha: 0.25 });
+    // 돛대와 접은 돛
+    g.moveTo(px + 13, py + 24).lineTo(px + 13, py - 3).stroke({ width: 2.4, color: 0x3a2616 });
+    g.poly([px + 14, py - 1, px + 30, py + 3, px + 28, py + 13, px + 14, py + 15]).fill({ color: lit ? 0x7a4a2a : 0xe9dcbc, alpha: 0.95 }).stroke({ width: 1, color: INK, alpha: 0.7 });
+    if (b.river!.linked) {
+      if (ship(x + 1, y)) g.moveTo(px + T - 8, py + T / 2).lineTo(px + T + 6, py + T / 2).stroke({ width: 3, color: 0x3a3a3e });
+      if (ship(x, y + 1)) for (const cx of [px + 14, px + 32]) g.moveTo(cx, py + T - 10).lineTo(cx, py + T + 13).stroke({ width: 3, color: 0x3a3a3e });
+    }
+    if (lit) {
+      const r = rng(i * 97 + b.day);
+      for (let k = 0; k < 7; k++) {
+        const fx = px + 7 + r() * (T - 16), h = 14 + r() * 22, fy = py + T - 12 - r() * 10;
+        g.moveTo(fx - 5, fy).quadraticCurveTo(fx - 6, fy - h * 0.5, fx - 3, fy - h).quadraticCurveTo(fx + 7, fy - h * 0.4, fx + 5, fy).closePath().fill({ color: [0xe2572a, 0xf2a63b, 0xf7cf6a][k % 3], alpha: 0.85 });
+      }
+    }
+  });
+}
+
+/** 강 위에 뜬 부대 밑의 작은 배 */
+function drawBoat(col: number): Graphics {
+  const g = new Graphics();
+  g.moveTo(-25, 10).quadraticCurveTo(0, 16, 25, 10).lineTo(17, 24).quadraticCurveTo(0, 28, -17, 24).closePath().fill(0x6b4526).stroke({ width: 1.4, color: INK });
+  g.moveTo(-23, 13).quadraticCurveTo(0, 19, 23, 13).stroke({ width: 2, color: col });
+  return g;
 }
 
 /** 성벽·성문: 단계마다 재질이 다르고(흙·돌·두꺼운 돌), 금이 가다가 무너지면 돌무더기가 된다 */
@@ -143,8 +190,26 @@ const WALL_LOOK = [
   { face: 0x9a958a, top: 0xb8b2a4, line: 0x5c574e, gate: 0x6a4020, band: 0x3a3a3e }, // 석성: 돌 + 쇠 띠 문
   { face: 0x7e7a74, top: 0x9c978e, line: 0x3e3a36, gate: 0x4a4a50, band: 0xc9a24a }, // 견고한 성: 두꺼운 돌 + 철문
 ];
+/** 군량 창고: 곡식 가마와 창고. 타면 불길 */
+function drawDepot(g: Graphics, b: BattleState) {
+  const d = b.depot;
+  if (!d || (!d.known && !d.burnt)) return;
+  const x = d.x * T, y = d.y * T;
+  g.rect(x + 8, y + 20, 24, 20).fill(d.burnt ? 0x2e1d14 : 0xb08a58).stroke({ width: 1.4, color: INK });
+  g.poly([x + 4, y + 22, x + 20, y + 8, x + 36, y + 22]).fill(d.burnt ? 0x3a2616 : 0x8a6f49).stroke({ width: 1.4, color: INK });
+  for (const [cx, cy] of [[38, 40], [44, 34], [32, 43]]) g.ellipse(x + cx, y + cy, 6, 5).fill(d.burnt ? 0x3a2616 : 0xe2c27a).stroke({ width: 1, color: INK });
+  if (!d.burnt) return;
+  const r = rng(b.day + 5);
+  for (let k = 0; k < 8; k++) {
+    const fx = x + 8 + r() * 34, h = 16 + r() * 22, fy = y + 42 - r() * 8;
+    g.moveTo(fx - 5, fy).quadraticCurveTo(fx - 6, fy - h * 0.5, fx - 3, fy - h).quadraticCurveTo(fx + 7, fy - h * 0.4, fx + 5, fy).closePath().fill({ color: [0xe2572a, 0xf2a63b, 0xf7cf6a][k % 3], alpha: 0.85 });
+  }
+}
+
 function drawFort(g: Graphics, b: BattleState) {
   g.clear();
+  drawDepot(g, b);
+  drawShips(g, b);
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
   const r = rng(7);
@@ -389,6 +454,28 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
             if (t.fade <= 0) { t.node.destroy({ children: true }); tokens.delete(id); }
           }
         }
+        // 결전: 불타는 배에서 바람을 타고 날리는 불티와 강바람 결
+        const rv = propsRef.current.battle.river;
+        if (rv && fx.children.length < 160) {
+          const wx = rv.wind === 'se' ? -1 : 1;
+          for (const k of Object.keys(rv.fire)) {
+            if (Math.random() > dt * 0.05) continue;
+            const i = Number(k), g = new Graphics();
+            const smoke = Math.random() < 0.35;
+            g.circle(0, 0, smoke ? 6 + Math.random() * 7 : 2 + Math.random() * 3).fill({ color: smoke ? 0x4a4440 : Math.random() < 0.5 ? 0xf2a63b : 0xe2572a, alpha: smoke ? 0.4 : 0.9 });
+            g.position.set((i % b0.width + 0.2 + Math.random() * 0.6) * T, (Math.floor(i / b0.width) + 0.5) * T);
+            Object.assign(g, { life: 45 + Math.random() * 30, vx: wx * (0.5 + Math.random() * 0.7), vy: -0.6 - Math.random() * 0.6 });
+            fx.addChild(g);
+          }
+          if (Math.random() < dt * 0.04) {
+            const g = new Graphics();
+            g.moveTo(-26, 0).quadraticCurveTo(-8, -5, 8, 0).quadraticCurveTo(18, 3, 28, -1).stroke({ width: 1.6, color: 0xffffff, alpha: 0.5 });
+            g.rotation = Math.PI / 5;
+            g.position.set(Math.random() * b0.width * T, Math.random() * b0.height * T);
+            Object.assign(g, { life: 55, vx: wx * 2.6, vy: wx * 1.9 });
+            fx.addChild(g);
+          }
+        }
         // 효과(피해 숫자·불꽃·화살)
         for (const f of [...fx.children]) {
           const d = f as Container & { life?: number; vy?: number; vx?: number };
@@ -471,7 +558,7 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
     const tokens = tokensRef.current;
     const prev = prevRef.current;
     const newLines = prev ? b.log.slice(0, Math.max(0, b.log.indexOf(prev.log0) === -1 ? b.log.length - prev.logLen : b.log.indexOf(prev.log0))) : [];
-    const fireHit = newLines.some((l) => l.includes('화계') && l.includes('피해'));
+    const fireHit = newLines.some((l) => (l.includes('화계') && l.includes('피해')) || l.includes('화공!') || l.startsWith('불타는 배') || l.includes('오소의 군량'));
 
     for (const u of b.units) {
       let t = tokens.get(u.id);
@@ -492,9 +579,10 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
       }
       if (t.tx !== px || t.ty !== py) movedAny = true;
       t.tx = px; t.ty = py;
-      const col = u.side === 'attack' ? colors.attack : colors.defend;
+      const col = (u.forceId ? colors.forces?.[u.forceId] : undefined) ?? (u.side === 'attack' ? colors.attack : colors.defend);
       if (getSettings().units === 'sprite') drawSoldier(t, u, col, u.id === highlight.selected, u.officerId ? faces?.[u.officerId] : undefined);
       else { t.soldier = null; drawToken(t, u, col, u.id === highlight.selected); }
+      if (b.tiles[u.y * b.width + u.x] === 'water') t.body.addChildAt(drawBoat(col), 0);
     }
 
     // 지난 그림과 비교해 맞은 부대·친 부대를 찾아 연출한다
