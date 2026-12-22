@@ -1,5 +1,5 @@
 import { nextRandom, randInt } from '../game/random';
-import { BATTLE, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
+import { BATTLE, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { j } from '../game/josa';
@@ -18,6 +18,7 @@ export interface UnitPlan {
   training: number;
   skills?: string[];
   moveBonus?: number;
+  tier?: number; // 병종 단계 1~3
 }
 
 /** 기본 지형 (도시 정보가 없을 때) */
@@ -113,8 +114,28 @@ export function createBattle(opts: {
   profile?: FieldProfile;
   attackers: UnitPlan[];
   defenders: UnitPlan[];
+  /** 성벽·성문 (없으면 예전처럼 성곽을 걸어 들어갈 수 있다) */
+  fort?: { level: number; gate: number; wall: number; damage: number };
 }): BattleState {
   const { tiles, keep } = makeField(opts.cityId, opts.profile);
+  let fort: BattleState['fort'];
+  if (opts.fort) {
+    // 4×4 성곽의 바깥 둘레가 성벽, 왼쪽(공격군 쪽) 가운데가 성문. 지난 전투에서 부서진 만큼 깎인 채로 시작한다
+    fort = { level: opts.fort.level, hp: {}, max: {} };
+    const W = BATTLE.width;
+    for (let y = keep.y - 2; y <= keep.y + 1; y++) {
+      for (let x = keep.x - 2; x <= keep.x + 1; x++) {
+        const ring = y === keep.y - 2 || y === keep.y + 1 || x === keep.x - 2 || x === keep.x + 1;
+        if (!ring) continue;
+        const gate = x === keep.x - 2 && y === keep.y;
+        const i = y * W + x;
+        tiles[i] = gate ? 'gate' : 'wall';
+        const max = gate ? opts.fort.gate : opts.fort.wall;
+        fort.max[i] = max;
+        fort.hp[i] = Math.max(1, Math.round(max * (1 - opts.fort.damage)));
+      }
+    }
+  }
   const H = BATTLE.height;
   const startY = (i: number, n: number) => Math.round(((i + 1) * H) / (n + 1)) - 1;
   const mk = (p: UnitPlan, side: Side, i: number, n: number): BattleUnit => {
@@ -140,7 +161,8 @@ export function createBattle(opts: {
       training: p.training,
       confused: 0,
       skills: p.skills ?? [],
-      moveBonus: p.moveBonus ?? 0,
+      moveBonus: (p.moveBonus ?? 0) + (p.type === 'cavalry' && (p.tier ?? 1) >= 3 ? 1 : 0),
+      tier: p.tier ?? 1,
       exp: 0,
       growth: {},
     };
@@ -165,6 +187,7 @@ export function createBattle(opts: {
     captured: [],
     lastDuel: null,
     result: null,
+    ...(fort ? { fort } : {}),
   };
 }
 
@@ -191,7 +214,7 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
       if (nx < 0 || ny < 0 || nx >= b.width || ny >= b.height) continue;
       const other = unitAt(b, nx, ny);
       if (other && other.side !== u.side) continue;
-      const nc = c + moveCost(tileAt(b, nx, ny), u.type);
+      const nc = c + moveCost(tileAt(b, nx, ny), u.type, u.side);
       if (nc > budget) continue;
       const key = `${nx},${ny}`;
       if (nc < (best.get(key) ?? Infinity)) {
@@ -211,8 +234,54 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
 
 /** 지금 자리에서 공격할 수 있는 적 */
 export function targetsFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): BattleUnit[] {
-  const range = UNIT_INFO[u.type].range;
-  return b.units.filter((o) => !o.routed && o.side !== u.side && dist(o, { x, y }) <= range && dist(o, { x, y }) >= 1);
+  const { range, minRange } = UNIT_INFO[u.type];
+  return b.units.filter((o) => !o.routed && o.side !== u.side && dist(o, { x, y }) <= range && dist(o, { x, y }) >= minRange);
+}
+
+/** 지금 자리에서 칠 수 있는 성문·성벽 칸 (공격군만) */
+export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number; i: number; kind: 'gate' | 'wall' }[] {
+  if (!b.fort || u.side !== 'attack') return [];
+  const { range, minRange } = UNIT_INFO[u.type];
+  const out: { x: number; y: number; i: number; kind: 'gate' | 'wall' }[] = [];
+  for (const k of Object.keys(b.fort.hp)) {
+    const i = Number(k);
+    const sx = i % b.width, sy = Math.floor(i / b.width);
+    const d = Math.abs(sx - x) + Math.abs(sy - y);
+    if (d >= minRange && d <= range) out.push({ x: sx, y: sy, i, kind: b.tiles[i] === 'gate' ? 'gate' : 'wall' });
+  }
+  return out;
+}
+
+/** 성문·성벽에 주는 예상 피해 (난수 없음) */
+export function estimateStructure(u: BattleUnit, kind: 'gate' | 'wall'): number {
+  const h = STRUCT_HIT[u.type];
+  const siege = u.skills?.includes('siege') ? 1.3 : 1;
+  if (h.fixed) return Math.round(h[kind] * (0.6 + 0.4 * Math.min(1, u.troops / Math.max(1, u.maxTroops))) * siege);
+  return Math.round(power(u) * 0.022 * h[kind] * siege);
+}
+
+/** 성문·성벽을 친다. 내구도가 0이 되면 무너진 터(성곽 칸)가 되어 지나갈 수 있다 */
+export function attackStructure(b0: BattleState, r: Rng, unitId: string, x: number, y: number): BattleState {
+  const b = structuredClone(b0);
+  const u = b.units.find((v) => v.id === unitId)!;
+  const i = y * b.width + x;
+  const target = structuresFrom(b, u).find((t) => t.i === i);
+  if (u.done || b.result || !target || !b.fort) return b0;
+  const dmg = Math.max(1, Math.round(estimateStructure(u, target.kind) * (0.9 + nextRandom(r) * 0.2)));
+  const name = target.kind === 'gate' ? '성문' : '성벽';
+  b.fort.hp[i] = Math.max(0, b.fort.hp[i] - dmg);
+  if (b.fort.hp[i] <= 0) {
+    delete b.fort.hp[i];
+    b.tiles[i] = 'castle';
+    b.log.unshift(`${j(name, '이가')} 무너졌다!`);
+    earn(u, 12, { leadership: 1 });
+  } else {
+    b.log.unshift(`${u.name} → ${name}: 내구도 ${dmg} 피해 (남은 ${b.fort.hp[i]})`);
+    earn(u, 3, { leadership: 1 });
+  }
+  u.moved = true;
+  u.done = true;
+  return b;
 }
 
 /** 부대 전투력: 병력 × 통솔·무력 × 훈련 × 사기 */
@@ -220,17 +289,25 @@ export function power(u: BattleUnit): number {
   return u.troops * (0.55 + u.leadership / 220 + u.war / 450) * (0.6 + u.training / 250) * (0.7 + u.morale / 333);
 }
 
+const TIER_ATK = [1, 1.12, 1.25];
+const TIER_DEF = [1, 1.08, 1.16];
+const tierOf = (u: BattleUnit) => Math.max(1, Math.min(3, u.tier ?? 1));
+
 function defenseMul(b: BattleState, u: BattleUnit): number {
-  let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def;
+  let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def / TIER_DEF[tierOf(u) - 1];
   if (u.skills?.includes('ironwall')) m *= 0.9;
   const t = tileAt(b, u.x, u.y);
-  if (u.side === 'defend' && (t === 'castle' || t === 'keep')) m *= 1 - Math.min(0.35, b.cityDefense / 2500);
+  if (u.side === 'defend' && (t === 'castle' || t === 'keep' || t === 'wall' || t === 'gate')) {
+    m *= 1 - Math.min(0.35, b.cityDefense / 2500);
+    if (u.skills?.includes('defender')) m *= 0.85; // 수성 특기
+  }
   return m;
 }
 
-function typeMul(a: UnitType, d: UnitType) {
-  if (UNIT_INFO[a].beats === d) return BATTLE.counterBonus;
-  if (UNIT_INFO[d].beats === a) return BATTLE.counterPenalty;
+function typeMul(a: BattleUnit, d: BattleUnit) {
+  // 극병(창병 3단계)은 기병을 더 잘 막는다
+  if (UNIT_INFO[a.type].beats === d.type) return a.type === 'spear' && tierOf(a) >= 3 ? BATTLE.counterBonus + 0.15 : BATTLE.counterBonus;
+  if (UNIT_INFO[d.type].beats === a.type) return BATTLE.counterPenalty;
   return 1;
 }
 
@@ -238,7 +315,9 @@ function typeMul(a: UnitType, d: UnitType) {
 export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): number {
   const ranged = dist(a, d) > 1;
   const skill = (a.type === 'cavalry' && a.skills?.includes('charge')) || (a.type === 'archer' && a.skills?.includes('archery')) ? 1.15 : 1;
-  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * typeMul(a.type, d.type) * defenseMul(b, d) * (ranged ? BATTLE.rangedRate : 1) * skill);
+  // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
+  const rangedRate = a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
+  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill);
 }
 
 function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -287,7 +366,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   if (a.done || b.result || !targetsFrom(b, a).some((t) => t.id === d.id)) return b0;
   const dmg = hit(b, r, a, d, 1);
   let msg = `${a.name} → ${d.name}: 병사 ${dmg.toLocaleString()} 피해`;
-  if (!d.routed && dist(a, d) === 1 && UNIT_INFO[d.type].range >= 1) {
+  if (!d.routed && dist(a, d) === 1 && UNIT_INFO[d.type].minRange <= 1) {
     const back = hit(b, r, d, a, BATTLE.counterRate);
     msg += `, 반격 ${back.toLocaleString()}`;
   }
@@ -339,6 +418,18 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     if (!enemies.length) break;
     const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
     const spots = onKeep ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
+    const engine = u.type === 'ram' || u.type === 'catapult';
+    const blocked = side === 'attack' && keepBlocked(b);
+
+    // 0) 병기는 성이 막혀 있으면 먼저 성문·성벽을 친다
+    if (engine && blocked && u.confused <= 0) {
+      const sb = bestStructureHit(b, u, spots);
+      if (sb) {
+        if (sb.x !== u.x || sb.y !== u.y) b = moveUnit(b, u.id, sb.x, sb.y);
+        b = attackStructure(b, r, u.id, sb.tx, sb.ty);
+        continue;
+      }
+    }
 
     // 1) 이동 후 공격할 수 있으면, 예상 피해가 가장 크고 받는 반격이 작은 곳을 고른다
     let bestScore = -Infinity, bestSpot: [number, number] | null = null, bestTarget: BattleUnit | null = null;
@@ -373,13 +464,25 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
       continue;
     }
 
-    // 2) 공격할 수 없으면: 공격군은 본성 쪽으로(가까운 적이 있으면 그쪽), 수비군은 본성을 지키거나 가까운 적 쪽으로
+    // 성이 막혀 있으면 칠 수 있는 성문·성벽을 친다 (성문 먼저)
+    if (blocked) {
+      const sb = bestStructureHit(b, u, spots);
+      if (sb) {
+        if (sb.x !== u.x || sb.y !== u.y) b = moveUnit(b, u.id, sb.x, sb.y);
+        b = attackStructure(b, r, u.id, sb.tx, sb.ty);
+        continue;
+      }
+    }
+
+    // 2) 공격할 수 없으면: 공격군은 본성 쪽으로(가까운 적이 있으면 그쪽), 성이 막혀 있으면 성문 쪽으로.
+    //    수비군은 본성을 지키거나 가까운 적 쪽으로
     const keepEmpty = !unitAt(b, b.keep.x, b.keep.y);
     const near = nearest(enemies, u);
+    const gate = b.fort ? Object.keys(b.fort.hp).map(Number).find((i) => b.tiles[i] === 'gate') : undefined;
     const goal = side === 'attack'
-      ? (dist(near, u) <= 4 ? near : b.keep)
+      ? (dist(near, u) <= 4 && !engine ? near : blocked && gate !== undefined ? { x: gate % b.width, y: Math.floor(gate / b.width) } : b.keep)
       : (keepEmpty ? b.keep : near);
-    const field = distanceField(b, goal, u.type);
+    const field = distanceField(b, goal, u.type, side);
     let best: [number, number] = [u.x, u.y];
     let bestD = field[u.y * b.width + u.x];
     for (const key of spots.keys()) {
@@ -395,7 +498,9 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
 }
 
 /** 목표까지 지형 비용을 따진 거리표 (부대는 무시). 강을 돌아가는 길도 찾는다. */
-export function distanceField(b: BattleState, goal: { x: number; y: number }, type: UnitType): number[] {
+export function distanceField(b: BattleState, goal: { x: number; y: number }, type: UnitType, side: Side = 'attack'): number[] {
+  // 공격군 길찾기에서 성벽·성문은 '부수고 지나갈' 칸으로 본다 (성문이 더 싸다)
+  const cost = (t: Terrain) => (side === 'attack' && (t === 'gate' || t === 'wall') ? (t === 'gate' ? 3 : 7) : moveCost(t, type, side));
   const d = Array(b.width * b.height).fill(Infinity);
   d[goal.y * b.width + goal.x] = 0;
   const queue: [number, number][] = [[goal.x, goal.y]];
@@ -407,8 +512,8 @@ export function distanceField(b: BattleState, goal: { x: number; y: number }, ty
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= b.width || ny >= b.height) continue;
       // 거꾸로 걷는 것이므로 지금 칸에 들어가는 비용을 쓴다
-      const c = moveCost(tileAt(b, x, y), type);
-      if (!Number.isFinite(c) || !Number.isFinite(moveCost(tileAt(b, nx, ny), type))) continue;
+      const c = cost(tileAt(b, x, y));
+      if (!Number.isFinite(c) || !Number.isFinite(cost(tileAt(b, nx, ny)))) continue;
       if (here + c < d[ny * b.width + nx]) {
         d[ny * b.width + nx] = here + c;
         queue.push([nx, ny]);
@@ -416,6 +521,44 @@ export function distanceField(b: BattleState, goal: { x: number; y: number }, ty
     }
   }
   return d;
+}
+
+/** 공격군이 성벽을 부수지 않고는 본성에 닿을 수 없는가 (부대는 무시) */
+export function keepBlocked(b: BattleState): boolean {
+  if (!b.fort || !Object.keys(b.fort.hp).length) return false;
+  const seen = new Set<number>();
+  const q: number[] = [];
+  for (let y = 0; y < b.height; y++) { seen.add(y * b.width); q.push(y * b.width); }
+  while (q.length) {
+    const i = q.pop()!;
+    if (i === b.keep.y * b.width + b.keep.x) return false;
+    const x = i % b.width, y = Math.floor(i / b.width);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= b.width || ny >= b.height) continue;
+      const ni = ny * b.width + nx;
+      if (seen.has(ni) || !Number.isFinite(moveCost(b.tiles[ni], 'spear', 'attack'))) continue;
+      seen.add(ni);
+      q.push(ni);
+    }
+  }
+  return true;
+}
+
+/** 갈 수 있는 자리 중 성문·성벽을 가장 잘 칠 수 있는 곳 (성문, 남은 내구도가 적은 곳 우선) */
+function bestStructureHit(b: BattleState, u: BattleUnit, spots: Map<string, number>) {
+  let best: { x: number; y: number; tx: number; ty: number } | null = null, bestScore = -Infinity;
+  for (const key of spots.keys()) {
+    const [x, y] = key.split(',').map(Number);
+    for (const t of structuresFrom(b, u, x, y)) {
+      // 충차는 성문을 노린다 (성문이 없으면 성벽)
+      if (u.type === 'ram' && t.kind === 'wall' && Object.keys(b.fort!.hp).some((i) => b.tiles[Number(i)] === 'gate')) continue;
+      const dmg = estimateStructure(u, t.kind);
+      const score = (dmg / b.fort!.hp[t.i]) * (t.kind === 'gate' ? 2 : 1) - (spots.get(key) ?? 0) * 0.001;
+      if (score > bestScore) { bestScore = score; best = { x, y, tx: t.x, ty: t.y }; }
+    }
+  }
+  return best;
 }
 
 const nearest = (list: BattleUnit[], from: { x: number; y: number }) =>

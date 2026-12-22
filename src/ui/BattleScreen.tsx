@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CutIn } from './CutIn';
 import { play } from '../audio/sound';
-import { alive, attackUnit, endBattleTurn, estimateDamage, moveUnit, reachable, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, endBattleTurn, estimateDamage, estimateStructure, moveUnit, reachable, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { WALL_LEVELS, tierName } from '../game/siege';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { DuelDialog } from './DuelDialog';
@@ -75,6 +76,7 @@ export function BattleScreen({ state, setState }: Props) {
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
       for (const t of targetsFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
+      for (const t of structuresFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
     }
     return h;
   }, [b, sel, mySide, mode]);
@@ -91,8 +93,15 @@ export function BattleScreen({ state, setState }: Props) {
     }
     setMode(null);
     if (sel && sel.side === mySide && !sel.done) {
-      if (u && u.side !== mySide && highlight.attack.has(`${x},${y}`)) {
+      if (u && u.side !== mySide && highlight.attack.has(`${x},${y}`) && targetsFrom(b, sel).some((t) => t.id === u.id)) {
         apply((bb, r) => attackUnit(bb, r, sel.id, u.id));
+        setSelId(null);
+        return;
+      }
+      // 성문·성벽 치기
+      if (highlight.attack.has(`${x},${y}`) && structuresFrom(b, sel).some((t) => t.x === x && t.y === y)) {
+        apply((bb, r) => attackStructure(bb, r, sel.id, x, y));
+        play('hit');
         setSelId(null);
         return;
       }
@@ -159,6 +168,7 @@ export function BattleScreen({ state, setState }: Props) {
         <h2>{city.name} 공방전</h2>
         <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
         <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>
+        {b.fort && <FortLine b={b} />}
         <div className="sides">
           <SideList title={atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
           <SideList title={def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
@@ -187,11 +197,25 @@ export function BattleScreen({ state, setState }: Props) {
             <button className="ghost-dark" onClick={retreat}>퇴각</button>
           </div>
         )}
-        <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적을 공격할 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>
+        <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>
         <h3>전투 기록</h3>
         <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
       </aside>
     </main>
+  );
+}
+
+function FortLine({ b }: { b: BattleState }) {
+  const ids = Object.keys(b.fort!.max).map(Number);
+  const gateId = b.keep.y * b.width + b.keep.x - 2;
+  const gate = b.fort!.hp[gateId];
+  const walls = ids.filter((i) => i !== gateId);
+  const broken = walls.filter((i) => b.fort!.hp[i] === undefined).length;
+  return (
+    <p className="small fort-line">
+      {WALL_LEVELS[b.fort!.level - 1].name} · 성문 {gate === undefined ? <b className="warn-text">무너짐</b> : `${gate} / ${b.fort!.max[gateId]}`}
+      {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
+    </p>
   );
 }
 
@@ -203,7 +227,7 @@ function SideList({ title, color, units, onPick, sel }: { title: string; color?:
         {units.map((u) => (
           <li key={u.id} className={`pick ${u.id === sel ? 'on' : ''} ${u.routed ? 'done' : ''}`} onClick={() => !u.routed && onPick(u.id)}>
             <b>{u.name}</b>
-            <span className="st">{UNIT_INFO[u.type].name} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
+            <span className="st">{tierName(u.type, u.tier)} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
           </li>
         ))}
       </ul>
@@ -215,13 +239,16 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
   const enemies = targetsFrom(b, u);
   return (
     <div className="unit-card">
-      <h3>{u.name} <small>{UNIT_INFO[u.type].name} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
+      <h3>{u.name} <small>{tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
-      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move} · 사거리 {UNIT_INFO[u.type].range}</p>
+      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{UNIT_INFO[u.type].range}</p>
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
       {(u.skills ?? []).length > 0 && <p className="skills-line">특기 {(u.skills ?? []).map((id) => SKILLS[id as SkillId]?.name).filter(Boolean).join(' · ')}</p>}
       {mine && enemies.map((t) => (
         <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {estimateDamage(b, u, t).toLocaleString()}</p>
+      ))}
+      {mine && structuresFrom(b, u).map((t) => (
+        <p key={'s' + t.i} className="est">→ {t.kind === 'gate' ? '성문' : '성벽'} ({b.fort!.hp[t.i]}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
       ))}
       {mine && availableTactics(u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || id === 'rally').slice(0, 3).map((t) => (
         <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>

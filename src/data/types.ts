@@ -49,6 +49,11 @@ export interface City {
   defense: number; // 성벽 방어도
   training: number; // 병사 훈련도 0~100
   neighbors: CityId[]; // 길로 이어진 도시
+  // 9단계 공성전 (없으면 기본값: src/game/siege.ts)
+  wallLevel?: number; // 성 단계 1 토성, 2 석성, 3 견고한 성
+  fortDamage?: number; // 성문·성벽이 부서진 정도 0~0.8 (보수·시간이 지나면 회복)
+  tiers?: Partial<Record<'spear' | 'cavalry' | 'archer', number>>; // 병종 단계 1~3
+  engines?: Partial<Record<'ram' | 'catapult', number>>; // 공성 병기 보유 수
 }
 
 export interface Force {

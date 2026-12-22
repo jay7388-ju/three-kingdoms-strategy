@@ -363,3 +363,4 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .rel-table td.hot { background: #a8322d22; color: #a8322d; font-weight: 700; }
 .rel-table td.war { color: #6b5b45; }
 .rel-table td.far { color: #2b252055; }
+.warn-text { color: #a8322d; font-weight: 700; }

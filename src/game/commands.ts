@@ -7,8 +7,9 @@ import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 import { devCaps } from '../data/terrain';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
+import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade';
 
 export interface CommandInfo {
   id: CommandId;
@@ -21,7 +22,10 @@ export interface CommandInfo {
 export const COMMANDS: CommandInfo[] = [
   { id: 'farm', label: '농업 개발', stat: '정치', cost: RULES.devCost, desc: '농업을 올려 가을 수확을 늘린다' },
   { id: 'trade', label: '상업 개발', stat: '정치', cost: RULES.devCost, desc: '상업을 올려 매달 금 수입을 늘린다' },
-  { id: 'wall', label: '성벽 보수', stat: '정치', cost: RULES.devCost, desc: '방어를 올려 공성전에 대비한다' },
+  { id: 'wall', label: '성벽 보수', stat: '정치', cost: RULES.devCost, desc: '방어를 올리고 부서진 성문·성벽을 고친다' },
+  { id: 'fortify', label: '성 개축', stat: '정치', cost: 0, desc: '성을 한 단계 높인다 (토성 → 석성 → 견고한 성). 성문·성벽 내구도가 크게 오른다' },
+  { id: 'forge', label: '병기 제작', stat: '지력', cost: 0, desc: '공성 병기를 만든다. 충차는 성문을, 발석차는 멀리서 성벽과 적을 친다' },
+  { id: 'upgrade', label: '병종 강화', stat: '통솔', cost: 0, desc: '이 도시의 창병·기병·궁병 중 하나를 한 단계 높인다. 높은 단계는 출진 병량이 더 든다' },
   { id: 'draft', label: '징병', stat: '매력', cost: RULES.draftCost, desc: '병사를 모은다. 인구가 줄고 훈련도가 내려간다' },
   { id: 'train', label: '훈련', stat: '통솔', cost: 0, desc: '병사 훈련도를 올린다' },
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
@@ -34,7 +38,15 @@ export const COMMANDS: CommandInfo[] = [
 ];
 
 /** 대상을 골라야 하는 명령 */
-export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'sow', 'rumor'];
+export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'sow', 'rumor', 'forge', 'upgrade'];
+
+/** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
+export function costOf(c: City, cmd: CommandId, target?: string): number {
+  if (cmd === 'fortify') return WALL_UPGRADE_COST[wallLevel(c)] ?? 0;
+  if (cmd === 'forge') return target ? ENGINE_INFO[target as Engine]?.cost ?? 0 : Math.min(...ENGINES.map((e) => ENGINE_INFO[e].cost));
+  if (cmd === 'upgrade') return target ? TIER_COST[tiersOf(c)[target as Arm]] ?? 0 : Math.min(...ARMS.map((a) => TIER_COST[tiersOf(c)[a]] ?? Infinity));
+  return COMMANDS.find((x) => x.id === cmd)?.cost ?? 0;
+}
 
 export interface CommandResult {
   state: GameState;
@@ -43,18 +55,21 @@ export interface CommandResult {
 }
 
 /** 명령을 내릴 수 있는지 확인. 안 되면 이유를 돌려준다. */
-export function canCommand(s: GameState, officerId: string, cmd: CommandId): string | null {
+export function canCommand(s: GameState, officerId: string, cmd: CommandId, target?: string): string | null {
   const o = officerById(s, officerId);
   const c = cityById(s, o.cityId);
   if (!o.forceId || o.captiveOf || c.forceId !== o.forceId) return '아군 도시에 있는 아군 장수만 명령할 수 있다';
   if (cmd !== 'reward' && s.acted.includes(o.id)) return '이번 달에 이미 명령을 받았다';
-  const info = COMMANDS.find((x) => x.id === cmd);
-  const cost = cmd === 'reward' ? RULES.rewardCost : info?.cost ?? 0;
+  const cost = cmd === 'reward' ? RULES.rewardCost : costOf(c, cmd, target);
+  if (cmd === 'fortify' && wallLevel(c) >= 3) return '이미 가장 높은 성이다';
+  if (cmd === 'upgrade' && ARMS.every((a) => tiersOf(c)[a] >= 3)) return '모든 병종이 이미 최고 단계다';
+  if (cmd === 'upgrade' && target && tiersOf(c)[target as Arm] >= 3) return `${TIER_NAMES[target as Arm][2]}는 이미 최고 단계다`;
+  if (cmd === 'forge' && ENGINES.reduce((a, e) => a + enginesOf(c)[e], 0) >= 6) return '병기를 더 둘 곳이 없다 (최대 6대)';
   if (c.gold < cost) return `금이 부족하다 (${cost} 필요)`;
   const caps = devCaps(c);
   if (cmd === 'farm' && c.agriculture >= caps.agriculture) return `이 땅의 농업 상한(${caps.agriculture})에 이르렀다`;
   if (cmd === 'trade' && c.commerce >= caps.commerce) return `이 땅의 상업 상한(${caps.commerce})에 이르렀다`;
-  if (cmd === 'wall' && c.defense >= caps.defense) return '방어가 이미 최대다';
+  if (cmd === 'wall' && c.defense >= caps.defense && !c.fortDamage) return '방어가 이미 최대이고 부서진 곳도 없다';
   if (cmd === 'train' && c.training >= 100) return '훈련도가 이미 최대다';
   if (cmd === 'draft' && c.population < 20000) return '인구가 너무 적다';
   return null;
@@ -80,7 +95,7 @@ function finish(s: GameState, o: Officer, message: string, growth: Partial<Recor
  * targetId: 등용(재야 장수 id), 이동(도시 id), 포상(장수 id)에 쓴다.
  */
 export function runCommand(state: GameState, officerId: string, cmd: CommandId, targetId?: string): CommandResult {
-  const why = canCommand(state, officerId, cmd);
+  const why = canCommand(state, officerId, cmd, targetId);
   if (why) return { state, ok: false, message: why };
   const s = structuredClone(state);
   const o = officerById(s, officerId);
@@ -98,7 +113,12 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       const gain = Math.round(devGain(s, o, before, cap) * (hasSkill(o, skill) ? 1.3 : 1));
       c[key] = Math.min(cap, before + gain);
       const name = cmd === 'farm' ? '농업' : cmd === 'trade' ? '상업' : '방어';
-      return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}`, { politics: 1 });
+      let fixed = '';
+      if (cmd === 'wall' && c.fortDamage) {
+        c.fortDamage = Math.max(0, Math.round((c.fortDamage - 0.3 - o.stats.politics / 500) * 100) / 100) || undefined;
+        fixed = c.fortDamage ? ', 성문·성벽 일부 수리' : ', 성문·성벽 수리 완료';
+      }
+      return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}${fixed}`, { politics: 1 });
     }
     case 'draft': {
       c.gold -= RULES.draftCost;
@@ -163,6 +183,33 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       const r = cmd === 'sow' ? sow(s, o, targetId) : cmd === 'rumor' ? rumor(s, o, targetId) : sendEnvoy(s, o, cmd, targetId);
       if (!r.ok) return { state, ok: false, message: r.message };
       return finish(s, o, r.message, cmd === 'sow' || cmd === 'rumor' ? { intelligence: 1 } : { politics: 1, charisma: 1 });
+    }
+    case 'fortify': {
+      const lv = wallLevel(c);
+      c.gold -= WALL_UPGRADE_COST[lv];
+      c.wallLevel = lv + 1;
+      c.fortDamage = undefined;
+      return finish(s, o, `${c.name}: ${o.name}의 감독으로 성을 ${j(WALL_LEVELS[lv].name, '으로')} 개축했다!`, { politics: 1 });
+    }
+    case 'forge': {
+      const e = targetId as Engine;
+      if (!ENGINES.includes(e)) return { state, ok: false, message: '만들 병기를 골라야 한다' };
+      c.gold -= ENGINE_INFO[e].cost;
+      const stock = enginesOf(c);
+      // 지력이 높으면 가끔 하나를 더 만든다
+      const extra = nextRandom(s) < o.stats.intelligence / 400 ? 1 : 0;
+      stock[e] = Math.min(6, stock[e] + 1 + extra);
+      c.engines = stock;
+      return finish(s, o, `${c.name}: ${j(o.name, '이가')} ${ENGINE_INFO[e].name} ${1 + extra}대를 만들었다 (보유 ${stock[e]})`, { intelligence: 1 });
+    }
+    case 'upgrade': {
+      const a = targetId as Arm;
+      if (!ARMS.includes(a)) return { state, ok: false, message: '강화할 병종을 골라야 한다' };
+      const t = tiersOf(c);
+      c.gold -= TIER_COST[t[a]];
+      t[a] += 1;
+      c.tiers = t;
+      return finish(s, o, `${c.name}: ${o.name}의 조련으로 ${j(TIER_NAMES[a][t[a] - 2], '이가')} ${j(TIER_NAMES[a][t[a] - 1], '으로')} 거듭났다!`, { leadership: 1 });
     }
     case 'reward': {
       const t = targetId ? s.officers.find((x) => x.id === targetId) : o;

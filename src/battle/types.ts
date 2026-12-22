@@ -1,5 +1,5 @@
-export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep';
-export type UnitType = 'spear' | 'cavalry' | 'archer';
+export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate';
+export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
 
 export interface BattleUnit {
@@ -27,6 +27,7 @@ export interface BattleUnit {
   growth: Partial<Record<'leadership' | 'war' | 'intelligence' | 'politics' | 'charisma', number>>;
   duelWins?: number;
   moveBonus?: number; // 명마: 이동력 추가
+  tier?: number; // 병종 단계 1~3
 }
 
 export interface Capture {
@@ -59,4 +60,6 @@ export interface BattleState {
   captured: Capture[]; // 전투 중 사로잡은 장수
   lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토
   result: null | 'attackerWin' | 'defenderWin';
+  /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
+  fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
 }

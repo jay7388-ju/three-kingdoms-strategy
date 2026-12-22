@@ -25,19 +25,37 @@ export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: bool
   rally: { name: '고무', desc: '아군 부대(자신 포함)의 사기를 올린다', enemy: false, minInt: 40 },
 };
 
-export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; atk: number; def: number; beats: UnitType }> = {
-  spear: { name: '창병', move: 4, range: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
-  cavalry: { name: '기병', move: 6, range: 1, atk: 1.2, def: 0.95, beats: 'archer' },
-  archer: { name: '궁병', move: 3, range: 2, atk: 0.9, def: 0.85, beats: 'spear' },
+export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; minRange: number; atk: number; def: number; beats: UnitType | null }> = {
+  spear: { name: '창병', move: 4, range: 1, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
+  cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.2, def: 0.95, beats: 'archer' },
+  archer: { name: '궁병', move: 3, range: 2, minRange: 1, atk: 0.9, def: 0.85, beats: 'spear' },
+  ram: { name: '충차', move: 3, range: 1, minRange: 1, atk: 0.35, def: 0.75, beats: null },
+  catapult: { name: '발석차', move: 2, range: 4, minRange: 2, atk: 0.6, def: 0.6, beats: null },
+};
+
+/**
+ * 성문·성벽을 칠 때의 힘. 보통 부대는 (전투력 × 0.022 × 배율), 병기는 정해진 값 × (남은 병력 비율에 따라 0.6~1).
+ * 토성 성문(약 300)은 창병 한 부대가 5~6번, 충차는 한두 번에 부순다.
+ */
+export const STRUCT_HIT: Record<UnitType, { gate: number; wall: number; fixed: boolean }> = {
+  spear: { gate: 1, wall: 0.5, fixed: false },
+  cavalry: { gate: 0.6, wall: 0.3, fixed: false },
+  archer: { gate: 0.35, wall: 0.2, fixed: false },
+  ram: { gate: 300, wall: 120, fixed: true },
+  catapult: { gate: 170, wall: 210, fixed: true },
 };
 
 /** 이동 비용. Infinity = 못 들어감 */
-export function moveCost(t: Terrain, type: UnitType): number {
+export function moveCost(t: Terrain, type: UnitType, side: 'attack' | 'defend' = 'attack'): number {
+  const engine = type === 'ram' || type === 'catapult';
   switch (t) {
     case 'plain': return 1;
-    case 'forest': return type === 'cavalry' ? 3 : 2;
-    case 'hill': return 2;
-    case 'mountain': return type === 'cavalry' ? Infinity : 3;
+    case 'forest': return type === 'cavalry' || engine ? 3 : 2;
+    case 'hill': return engine ? 3 : 2;
+    case 'mountain': return type === 'cavalry' || engine ? Infinity : 3;
+    // 성벽·성문: 수비군은 성 위를 오가지만, 공격군은 부수기 전에는 못 들어간다
+    case 'wall':
+    case 'gate': return side === 'defend' && !engine ? 1 : Infinity;
     case 'river': return Infinity;
     case 'castle': return 1;
     case 'keep': return 1;
@@ -46,9 +64,9 @@ export function moveCost(t: Terrain, type: UnitType): number {
 
 /** 지형 방어 배율 (받는 피해에 곱함) */
 export const TERRAIN_DEFENSE: Record<Terrain, number> = {
-  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7,
+  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7, wall: 0.65, gate: 0.72,
 };
 
 export const TERRAIN_NAME: Record<Terrain, string> = {
-  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성',
+  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문',
 };

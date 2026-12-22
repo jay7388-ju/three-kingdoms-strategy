@@ -136,6 +136,8 @@ export function endTurn(state: GameState): GameState {
   const news: string[] = [];
 
   for (const c of s.cities) {
+    // 부서진 성문·성벽은 달마다 조금씩 저절로 고쳐진다
+    if (c.fortDamage) c.fortDamage = Math.max(0, Math.round((c.fortDamage - 0.08) * 100) / 100) || undefined;
     if (!c.forceId) continue;
     c.gold += goldIncome(c);
     if (s.month === RULES.harvestMonth) c.food += foodHarvest(c);

@@ -8,6 +8,7 @@ import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
+import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
 
 const isBorder = (s: GameState, c: City) => c.neighbors.some((n) => cityById(s, n).forceId !== c.forceId);
 
@@ -24,7 +25,25 @@ function chooseCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; tar
   const wantTroops = border ? 15000 + c.population / 20 : 6000;
   if (c.troops < wantTroops && ok('draft') && o.stats.charisma >= 50) return { cmd: 'draft' };
   if (c.training < (border ? 70 : 45) && ok('train') && o.stats.leadership >= 60) return { cmd: 'train' };
-  if (border && c.defense < 600 && ok('wall') && nextRandom(s) < 0.3) return { cmd: 'wall' };
+  if (border && (c.defense < 600 || fortDamage(c) > 0.15) && ok('wall') && nextRandom(s) < (fortDamage(c) > 0.15 ? 0.7 : 0.3)) return { cmd: 'wall' };
+  // 9단계: 돈이 넉넉하면 성 개축·병종 강화·공성 병기 (접경 도시 위주)
+  if (border && c.gold > 2600) {
+    const roll = nextRandom(s);
+    const okT = (cmd: CommandId, t?: string) => canCommand(s, o.id, cmd, t) === null;
+    if (roll < 0.15 && wallLevel(c) < 3 && c.gold > 4000 && okT('fortify')) return { cmd: 'fortify' };
+    if (roll < 0.55) {
+      const arm = suggestType(o);
+      const pick = tiersOf(c)[arm] < 3 ? arm : ARMS.find((a) => tiersOf(c)[a] < 3);
+      if (pick && okT('upgrade', pick)) return { cmd: 'upgrade', target: pick };
+    }
+    // 이웃 적 도시가 석성 이상이면 병기를 갖춘다
+    const hard = c.neighbors.some((n) => { const x = cityById(s, n); return x.forceId !== c.forceId && wallLevel(x) >= 2; });
+    const e = enginesOf(c);
+    if (roll < 0.8 && (hard || e.ram === 0) && e.ram + e.catapult < 3) {
+      const t = e.ram <= e.catapult ? 'ram' : 'catapult';
+      if (okT('forge', t)) return { cmd: 'forge', target: t };
+    }
+  }
   if (nextRandom(s) < 0.08 && ok('search')) return { cmd: 'search' };
   // 그 밖에는 낮은 쪽을 개발
   const order: CommandId[] = c.agriculture <= c.commerce ? ['farm', 'trade'] : ['trade', 'farm'];
@@ -90,7 +109,12 @@ export function runAiForces(state: GameState): GameState {
           if (to.forceId === f.id || !atWar(s, f.id, to.forceId)) continue;
           const vsPlayer = !!forceOf(s, to.forceId)?.isPlayer;
           if (vsPlayer && graced) continue;
-          const ratio = atk / defensePower(s, to);
+          // 성이 높을수록 지키기 쉽다. 병기가 있으면 그 이점이 크게 줄고, 강화한 병종은 더 세다
+          const e = enginesOf(from);
+          // 실제 공성 승률이 높아서(9할 넘음) 성벽 부담은 절반만 따진다
+          const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
+          const tierMul = go.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / go.length;
+          const ratio = (atk * tierMul) / (defensePower(s, to) * wall);
           const need = vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio;
           if (ratio >= need && (!best || ratio / need > best.ratio)) best = { from, to, ratio: ratio / need, officers: go };
         }
@@ -101,6 +125,11 @@ export function runAiForces(state: GameState): GameState {
         const picks = best.officers
           .map((o) => ({ officerId: o.id, type: suggestType(o), troops: Math.floor((total * o.stats.leadership) / sum / 100) * 100 }))
           .filter((p) => p.troops >= MIN_UNIT_TROOPS);
+        // 병기를 가져간다: 막내 장수가 충차를, 석성 이상이면 그다음이 발석차를 맡는다 (병사는 최소만)
+        const e = enginesOf(best.from);
+        const slots = [...picks].sort((a, b) => a.troops - b.troops);
+        if (picks.length >= 2 && e.ram > 0) Object.assign(slots[0], { type: 'ram', troops: MIN_UNIT_TROOPS });
+        if (picks.length >= 3 && e.catapult > 0 && wallLevel(best.to) >= 2) Object.assign(slots[1], { type: 'catapult', troops: MIN_UNIT_TROOPS });
         if (picks.length && canExpedition(s, best.from.id, best.to.id, picks) === null) {
           s.aiNextAttack = { ...s.aiNextAttack, [f.id]: s.monthsPlayed + 1 + diff.aiRest };
           const target = forceOf(s, best.to.forceId);

@@ -15,6 +15,11 @@ export interface PortraitInput {
 
 /** 따로 그린 초상화가 있는 장수 (public/portraits/<id>.svg) */
 export const PAINTED = new Set(['diaochan', 'sunshangxiang', 'daqiao', 'xiaoqiao', 'zhurong']);
+/**
+ * jay가 이미지 생성 AI로 만든 가상 인물 초상화 (public/portraits/<id>.webp, 480×600, 얼굴이 가운데 위쪽).
+ * 장수 id를 여기에 더하고 그림 파일만 넣으면 그 장수의 초상화가 바뀐다.
+ */
+export const PHOTOS = new Set(['diaochan', 'sunshangxiang']);
 
 function hash(s: string) {
   let h = 2166136261;
@@ -258,6 +263,7 @@ const cache = new Map<string, string>();
 
 /** <img src>에 바로 넣을 수 있는 주소. 같은 입력이면 다시 만들지 않는다 */
 export function portraitUrl(p: PortraitInput): string {
+  if (PHOTOS.has(p.id)) return `${import.meta.env.BASE_URL}portraits/${p.id}.webp`;
   if (PAINTED.has(p.id)) return `${import.meta.env.BASE_URL}portraits/${p.id}.svg`;
   const ageStep = [22, 26, 30, 45, 48, 50, 55, 56, 68].filter((a) => p.age >= a).length; // 그림이 바뀌는 나이 구간
   const key = `${p.id}|${ageStep}|${p.color}|${p.ruler}`;

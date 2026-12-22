@@ -9,6 +9,8 @@ import { pactBetween } from './diplomacy';
 import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
+import type { City } from '../data/types';
+import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
 export interface ExpeditionPick {
   officerId: string;
@@ -17,7 +19,7 @@ export interface ExpeditionPick {
 }
 
 /** 장수 능력에 맞는 병종 추천 */
-export function suggestType(o: Officer): UnitType {
+export function suggestType(o: Officer): 'spear' | 'cavalry' | 'archer' {
   const { war, intelligence, leadership } = o.stats;
   if (intelligence >= war + 10) return 'archer';
   if (war >= 85 || war > leadership) return 'cavalry';
@@ -27,6 +29,10 @@ export function suggestType(o: Officer): UnitType {
 export const MIN_UNIT_TROOPS = 1000;
 /** 출진할 때 가져가는 병량 (병사 10명당 1) */
 export const expeditionFood = (troops: number) => Math.ceil(troops / 10);
+/** 병종 단계를 따진 출진 병량: 높은 단계 병사는 더 먹는다 */
+export const expeditionFoodFor = (from: City, picks: ExpeditionPick[]) =>
+  picks.reduce((a, p) => a + Math.ceil((p.troops / 10) * (isEngine(p.type) ? 1 : TIER_FOOD[(tiersOf(from)[p.type as 'spear'] ?? 1) - 1])), 0);
+export const isEngine = (t: UnitType): t is Engine => t === 'ram' || t === 'catapult';
 
 export function canExpedition(s: GameState, fromId: string, toId: string, picks: ExpeditionPick[]): string | null {
   const from = cityById(s, fromId);
@@ -46,13 +52,20 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   }
   const total = picks.reduce((a, p) => a + p.troops, 0);
   if (total > from.troops) return '병사가 모자란다';
-  if (expeditionFood(total) > from.food) return `병량이 모자란다 (${expeditionFood(total).toLocaleString()} 필요)`;
+  const food = expeditionFoodFor(from, picks);
+  if (food > from.food) return `병량이 모자란다 (${food.toLocaleString()} 필요)`;
+  const stock = enginesOf(from);
+  for (const e of ['ram', 'catapult'] as Engine[]) {
+    const n = picks.filter((p) => p.type === e).length;
+    if (n > stock[e]) return `${ENGINE_INFO[e].name}가 모자란다 (${stock[e]}대 있음)`;
+  }
   return null;
 }
 
-const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number): UnitPlan => ({
+const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number, city: City): UnitPlan => ({
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
   skills: o.skills, moveBonus: hasHorse(s, o.id) ? ITEM_RULES.horseMove : 0,
+  tier: isEngine(type) ? 1 : tiersOf(city)[type],
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */
@@ -64,7 +77,11 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
   const to = cityById(s, toId);
   const total = picks.reduce((a, p) => a + p.troops, 0);
   from.troops -= total;
-  from.food -= expeditionFood(total);
+  from.food -= expeditionFoodFor(from, picks);
+  // 공성 병기는 출진할 때 가져가서 전투에서 다 쓴다
+  const stock = enginesOf(from);
+  for (const p of picks) if (isEngine(p.type)) stock[p.type] -= 1;
+  if (picks.some((p) => isEngine(p.type))) from.engines = stock;
   for (const p of picks) s.acted.push(p.officerId);
 
   // 수비군: 그 도시의 장수 중 통솔이 높은 순으로 최대 5명, 병력은 통솔 비율로 나눈다
@@ -75,9 +92,9 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
   let defenders: UnitPlan[];
   if (guards.length && to.troops > 0) {
     const sum = guards.reduce((a, o) => a + o.stats.leadership, 0);
-    defenders = guards.map((o) => plan(s, o, suggestType(o), Math.max(300, Math.floor((to.troops * o.stats.leadership) / sum)), to.training));
+    defenders = guards.map((o) => plan(s, o, suggestType(o), Math.max(300, Math.floor((to.troops * o.stats.leadership) / sum)), to.training, to));
   } else {
-    defenders = [{ officerId: null, name: '수비대', type: 'spear', troops: Math.max(500, to.troops), leadership: 45, war: 45, intelligence: 30, training: to.training }];
+    defenders = [{ officerId: null, name: '수비대', type: 'spear', troops: Math.max(500, to.troops), leadership: 45, war: 45, intelligence: 30, training: to.training, tier: tiersOf(to).spear }];
   }
 
   s.battle = createBattle({
@@ -87,8 +104,9 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     cityId: to.id,
     cityDefense: to.defense,
     profile: terrainProfile(to.x, to.y),
-    attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training)),
+    attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training, from)),
     defenders,
+    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to) },
   });
   const atk = forceOf(s, from.forceId)!;
   s.log = [`${j(atk.name, '이가')} ${from.name}에서 ${j(to.name, '으로')} 출진했다 (병사 ${total.toLocaleString()})`, ...s.log].slice(0, 80);
@@ -124,6 +142,16 @@ export function resolveBattle(state: GameState): GameState {
     defenderLoss: Math.max(0, sum('defend', 'maxTroops') - sum('defend', 'troops')),
     captured: b.result === 'attackerWin',
   }].slice(-60);
+  // 성문·성벽이 부서진 정도는 도시에 남는다 (수비 측이 급히 손봐서 70%만). 보수 명령과 시간이 지나면 회복
+  if (b.fort) {
+    let lost = 0, all = 0, gate = 0;
+    for (const k of Object.keys(b.fort.max)) {
+      const i = Number(k), max = b.fort.max[i], left = b.fort.hp[i] ?? 0;
+      all += max; lost += max - left;
+      if (i === b.keep.y * b.width + b.keep.x - 2) gate = 1 - left / max; // 성문 칸
+    }
+    if (all > 0) city.fortDamage = Math.min(0.8, Math.round(Math.max(gate * 0.6, lost / all) * 0.7 * 100) / 100);
+  }
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
   const isRulerId = (id: string) => isRuler(s, id);

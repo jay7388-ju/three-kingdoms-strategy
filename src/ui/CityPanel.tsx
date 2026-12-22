@@ -4,7 +4,8 @@ import { OfficerDialog } from './OfficerDialog';
 import { Portrait } from './Portrait';
 import { grantItem, itemsOf } from '../game/items';
 import type { City, Officer } from '../data/types';
-import { COMMANDS, NEEDS_TARGET, canCommand, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { COMMANDS, NEEDS_TARGET, canCommand, costOf, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { RULES } from '../game/rules';
 import { describeProfile, devCaps, terrainProfile } from '../data/terrain';
@@ -56,6 +57,13 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
       return pactTargets(state, me.id, cmd).map((f) => ({ id: f.id, label: `${f.name} · 성공 ${pct(pactChance(state, selected, f.id, cmd))}` }));
     if (cmd === 'sow')
       return sowTargets(state, selected).map((o) => ({ id: o.id, label: `${o.name} (${forceOf(state, o.forceId)?.name}, 충성 ${o.loyalty}) · 성공 ${pct(sowChance(selected, o))}` }));
+    if (cmd === 'forge')
+      return ENGINES.map((e) => ({ id: e, label: `${ENGINE_INFO[e].name} · 금 ${ENGINE_INFO[e].cost} (보유 ${enginesOf(city)[e]}) — ${ENGINE_INFO[e].desc}`, off: city.gold < ENGINE_INFO[e].cost }));
+    if (cmd === 'upgrade')
+      return ARMS.filter((a) => tiersOf(city)[a] < 3).map((a) => {
+        const t = tiersOf(city)[a];
+        return { id: a, label: `${TIER_NAMES[a][t - 1]} → ${TIER_NAMES[a][t]} · 금 ${TIER_COST[t]} (${TIER_PERK[a][t]})`, off: city.gold < TIER_COST[t] };
+      });
     if (cmd === 'rumor')
       return rumorTargets(state, selected).map((c) => ({ id: c.id, label: `${c.name} (${forceOf(state, c.forceId)?.name}) · 성공 ${pct(rumorChance(state, selected, c))}` }));
     return [];
@@ -63,6 +71,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   const prompt: Partial<Record<CommandId, string>> = {
     recruit: '누구를 등용할까요?', move: '어디로 옮길까요?', alliance: '어느 세력에 동맹을 청할까요?',
     truce: '어느 세력에 휴전을 청할까요?', sow: '누구를 이간할까요?', rumor: '어느 도시에 소문을 퍼뜨릴까요?',
+    forge: '무엇을 만들까요?', upgrade: '어느 병종을 강화할까요?',
   };
 
   return (
@@ -79,6 +88,13 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           <tr><th>농업</th><td><Bar v={city.agriculture} cap={caps.agriculture} /></td></tr>
           <tr><th>상업</th><td><Bar v={city.commerce} cap={caps.commerce} /></td></tr>
           <tr><th>방어</th><td><Bar v={city.defense} cap={caps.defense} /></td></tr>
+          <tr><th>성</th><td>
+            <b>{WALL_LEVELS[wallLevel(city) - 1].name}</b>{' '}
+            <small title="성문·성벽 한 칸의 내구도 (도시마다 견고함이 다르고, 방어가 높을수록 단단해요)">성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
+            {fortDamage(city) > 0 && <small className="warn-text"> 파손 {Math.round(fortDamage(city) * 100)}%</small>}
+          </td></tr>
+          {(mine || ARMS.some((a) => tiersOf(city)[a] > 1)) && <tr><th>병종</th><td><small>{ARMS.map((a) => TIER_NAMES[a][tiersOf(city)[a] - 1]).join(' · ')}</small></td></tr>}
+          {mine && ENGINES.some((e) => enginesOf(city)[e] > 0) && <tr><th>병기</th><td><small>{ENGINES.filter((e) => enginesOf(city)[e] > 0).map((e) => `${ENGINE_INFO[e].name} ${enginesOf(city)[e]}`).join(' · ')}</small></td></tr>}
         </tbody>
       </table>
 
@@ -127,11 +143,11 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
               if (!why && NEEDS_TARGET.includes(cmd.id) && targets(cmd.id).length === 0)
                 why = cmd.id === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없다' : cmd.id === 'move' ? '이웃한 아군 도시가 없다' : '대상이 없다';
               return (
-                <button key={cmd.id} disabled={!!why} title={why ?? `${cmd.desc} (${cmd.stat}${cmd.cost ? `, 금 ${cmd.cost}` : ''})`}
+                <button key={cmd.id} disabled={!!why} title={why ?? `${cmd.desc} (${cmd.stat}${costOf(city, cmd.id) ? `, 금 ${costOf(city, cmd.id)}` : ''})`}
                   className={pending === cmd.id ? 'on' : ''}
                   onClick={() => (NEEDS_TARGET.includes(cmd.id) ? setPending(pending === cmd.id ? null : cmd.id) : run(cmd.id))}>
                   {cmd.label}
-                  <small>{cmd.cost ? `금 ${cmd.cost}` : cmd.stat}</small>
+                  <small>{costOf(city, cmd.id) ? `금 ${costOf(city, cmd.id)}${cmd.id === 'forge' || cmd.id === 'upgrade' ? '~' : ''}` : cmd.stat}</small>
                 </button>
               );
             })}
@@ -139,7 +155,7 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
           {pending && (
             <div className="targets">
               <p>{prompt[pending]}</p>
-              {targets(pending).map((t) => <button key={t.id} onClick={() => run(pending, t.id)}>{t.label}</button>)}
+              {targets(pending).map((t) => <button key={t.id} disabled={'off' in t && !!t.off} onClick={() => run(pending, t.id)}>{t.label}</button>)}
             </div>
           )}
         </div>

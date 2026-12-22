@@ -3,7 +3,8 @@ import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
 import { UNIT_INFO } from '../battle/rules';
 import { forceOf, playerForce, type GameState } from '../game/state';
-import { MIN_UNIT_TROOPS, canExpedition, expeditionFood, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
+import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
+import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
 
 interface Props {
   state: GameState;
@@ -49,7 +50,8 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
           {targets.map((c) => <option key={c.id} value={c.id}>{c.name} ({forceOf(state, c.forceId)?.name ?? '공백지'})</option>)}
         </select>
       </label>
-      {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 방어 {tc.defense}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}</p>}
+      {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />
+        성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}</p>}
       <ul className="exp-list">
         {ready.map((o) => {
           const v = picked[o.id];
@@ -59,7 +61,9 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
               {v.on && (
                 <span className="row">
                   <select value={v.type} onChange={(e) => upd(o.id, { type: e.target.value as UnitType })}>
-                    {(Object.keys(UNIT_INFO) as UnitType[]).map((t) => <option key={t} value={t}>{UNIT_INFO[t].name}</option>)}
+                    {(Object.keys(UNIT_INFO) as UnitType[]).filter((t) => !isEngine(t) || enginesOf(city)[t] > 0 || v.type === t).map((t) => (
+                      <option key={t} value={t}>{isEngine(t) ? `${ENGINE_INFO[t].name} (${enginesOf(city)[t]}대)` : tierName(t, tiersOf(city)[t])}</option>
+                    ))}
                   </select>
                   <input type="number" step={500} min={MIN_UNIT_TROOPS} value={v.troops} onChange={(e) => upd(o.id, { troops: Math.max(0, Number(e.target.value) || 0) })} /> 명
                 </span>
@@ -69,7 +73,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
         })}
         {ready.length === 0 && <li className="none">이번 달에 출진할 수 있는 장수가 없어요</li>}
       </ul>
-      <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFood(total).toLocaleString()} 사용</p>
+      <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFoodFor(city, picks).toLocaleString()} 사용</p>
       {why && <p className="warn">{why}</p>}
       <div className="battle-actions">
         <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks))}>출진!</button>

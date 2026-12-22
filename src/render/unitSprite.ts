@@ -36,6 +36,7 @@ export interface SpriteInput {
   color: string; // 세력색
   officer: PortraitInput | null; // 장수가 없으면 수비대
   ruler: boolean;
+  tier?: number; // 병종 단계 1~3: 2단계는 은빛 장식, 3단계는 금빛 장식·붉은 술·마갑
 }
 
 const SKIN = ['#f2c49c', '#e8b48a', '#dba57c', '#c99068'];
@@ -47,6 +48,8 @@ function lookOf(u: SpriteInput): Look {
     hair: '#22160e', skin: SKIN[0], plume: null, trim: null, cape: null, band: shade(u.color, -0.3), hatc: '#26222a',
     shield: u.type === 'spear' ? shade(u.color, -0.45) : null, quiver: u.type === 'archer',
   };
+  if ((u.tier ?? 1) >= 2) L.trim = '#c9ccd4';
+  if ((u.tier ?? 1) >= 3) { L.trim = '#e2b23a'; L.plume = L.head === 'helm' ? '#d83a2a' : null; }
   if (!u.officer) return L;
   const t = portraitTraits(u.officer);
   L.hair = t.hair === '#1c1a1a' ? '#22160e' : t.hair;
@@ -63,6 +66,8 @@ function lookOf(u: SpriteInput): Look {
     else if (u.officer.war < 70) L.wpn = 'sword';
   }
   if (u.officer.war >= 80) L.shield = null; // 맹장은 방패 없이
+  if ((u.tier ?? 1) >= 2) L.trim = L.trim ?? '#c9ccd4';
+  if ((u.tier ?? 1) >= 3) { L.trim = '#e2b23a'; if (L.head === 'helm') L.plume = '#d83a2a'; if (u.type === 'spear' && L.wpn === 'spear') L.wpn = 'glaive'; }
   if (PAINTED.has(u.officer.id)) { // 여성 장수: 수염 없이 머리띠
     L.beard = null; L.head = 'band'; L.band = '#a83040'; L.hair = '#2a1a14'; L.plume = null; L.skin = SKIN[0];
     L.female = true;
@@ -74,7 +79,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 /** frame: 0 서 있기, 1 걷기, 2 공격 */
 export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement {
-  const key = `${u.type}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
+  const key = `${u.type}|${u.tier ?? 1}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const lk = lookOf(u);
@@ -165,7 +170,28 @@ export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement 
   };
 
   const robe = lk.wpn === 'fan';
-  if (u.type === 'cavalry') {
+  if (u.type === 'ram') {
+    // 충차: 지붕 덮은 수레에 매단 통나무. 공격 그림에서는 통나무가 앞으로 나간다
+    const wd = '#6a4020', wl = '#9a6634', roof = '#5a4a3a';
+    const push = atk ? 3 : f ? 1 : 0;
+    for (const wx of [3, 17]) { R(wx, 19, 5, 5, '#2c2018'); R(wx + 1, 20, 3, 3, wl); R(wx + 2, 21, 1, 1, '#2c2018'); }
+    R(1, 12, 23, 8, wd); R(1, 12, 23, 1, wl); R(1, 19, 23, 1, shade(wd, -0.3));
+    for (let x = 3; x < 23; x += 4) R(x, 13, 1, 6, shade(wd, -0.2));
+    R(-1, 8, 27, 4, roof); R(0, 6, 25, 2, roof); R(3, 4, 19, 2, shade(roof, 0.2)); R(-1, 11, 27, 1, shade(roof, -0.3));
+    R(5 + push, 15, 22, 3, '#8a5a2a'); R(5 + push, 15, 22, 1, '#b07a44'); R(26 + push, 14, 3, 5, steelD); R(27 + push, 15, 2, 3, steel);
+    R(8, 9, 3, 3, skin); R(14, 9, 3, 3, skin);
+    banner(0, -8);
+  } else if (u.type === 'catapult') {
+    // 발석차: 나무 틀에 긴 팔, 끝에 돌. 공격 그림에서는 팔이 일어서 돌을 던진다
+    const wd = '#6a4020', wl = '#9a6634';
+    for (const wx of [2, 16]) { R(wx, 19, 5, 5, '#2c2018'); R(wx + 1, 20, 3, 3, wl); }
+    R(0, 17, 24, 3, wd); R(0, 17, 24, 1, wl);
+    R(7, 8, 2, 10, wd); R(15, 8, 2, 10, wd); R(7, 8, 10, 2, wl); R(8, 12, 8, 1, '#c8b890');
+    if (atk) { R(11, -4, 2, 16, '#8a5a2a'); R(10, -7, 4, 3, '#4a3a2a'); R(16, -10, 3, 3, '#9a9a92'); }
+    else { for (let k = 0; k < 9; k++) R(4 + k * 2, 16 - k, 2, 2, '#8a5a2a'); R(1, 14, 4, 3, '#4a3a2a'); R(2, 12, 3, 2, '#9a9a92'); R(19, 5, 3, 4, '#3a3028'); }
+    R(18, 13, 3, 3, skin); R(18, 16, 3, 3, A);
+    banner(-2, -4);
+  } else if (u.type === 'cavalry') {
     const hc = '#8c5c34', hL = shade(hc, 0.3), hD = shade(hc, -0.35), mane = '#1e140c';
     const legs = f ? [[5, 20], [8, 19], [15, 20], [18, 19]] : [[5, 19], [8, 20], [15, 19], [18, 20]];
     for (const [x, y] of legs) { R(x, y, 2, 5 - (y - 19), hD); R(x, 23, 2, 1, '#140c06'); }
@@ -183,7 +209,8 @@ export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement 
   } else if (robe) { banner(2, 2); humanoid(true); } else { banner(2, 1); humanoid(false); }
 
   // 고운 무늬 (갑옷 미늘)
-  if (u.type !== 'cavalry' && !robe) { for (let yy = 26; yy < 37; yy += 3) for (let xx = 18 + (yy % 2); xx < 33; xx += 3) F(xx, yy, 2, 1, shade(A, -0.25)); F(17, 25, 1, 12, shade(A, 0.45)); }
+  if (u.type !== 'cavalry' && u.type !== 'ram' && u.type !== 'catapult' && !robe) { for (let yy = 26; yy < 37; yy += 3) for (let xx = 18 + (yy % 2); xx < 33; xx += 3) F(xx, yy, 2, 1, shade(A, -0.25)); F(17, 25, 1, 12, shade(A, 0.45)); }
+  if (u.type === 'cavalry' && (u.tier ?? 1) >= 3) for (let yy = 27; yy < 39; yy += 2) for (let xx = 9 + (yy % 4); xx < 40; xx += 4) F(xx, yy, 2, 1, '#c9ccd4'); // 호표기: 말 갑옷
   if (u.type === 'cavalry') { for (let yy = 12; yy < 23; yy += 3) for (let xx = 19 + (yy % 2); xx < 33; xx += 3) F(xx, yy, 2, 1, shade(A, -0.25)); F(10, 28, 18, 1, 'rgba(255,255,255,.18)'); }
   if (robe) { F(24, 26, 1, 20, shade(A, 0.4)); F(18, 36, 16, 1, shade(A, -0.3)); }
 
