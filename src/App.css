@@ -432,3 +432,28 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .map-wrap canvas { touch-action: none; }
 .save-slots { max-height: 56vh; overflow-y: auto; }
 .save-slots button { flex: none; }
+
+/* 10단계 2차: 성 안 화면 */
+html, body { overflow-x: clip; }
+.game { width: 100%; overflow: hidden; }
+.enter-castle { display: block; width: 100%; margin: 12px 0 6px; padding: 12px; font-size: 18px; font-family: inherit; color: #f5ecd7; background: linear-gradient(#8a2a26, #6a1e1a); border: 1px solid #2b2520; border-radius: 4px; cursor: pointer; letter-spacing: 2px; }
+.enter-castle small { color: #f5ecd7cc; margin-left: 6px; letter-spacing: 0; }
+.enter-castle:hover { background: linear-gradient(#a8322d, #7a221e); }
+.castle-wrap { background: #2b2520; align-items: center; justify-content: center; }
+.castle-svg { width: 100%; height: 100%; display: block; }
+.castle-svg .bld { cursor: pointer; }
+.castle-svg .bld:hover > g:first-child, .castle-svg .bld.on > g:first-child { filter: drop-shadow(0 0 6px #fff6c8) drop-shadow(0 0 2px #e0b24a); }
+.castle-svg .plate rect { fill: #f5ecd7ee; stroke: #2b2520; stroke-width: 1.2; }
+.castle-svg .bld.on .plate rect, .castle-svg .bld:hover .plate rect { fill: #fff8e6; stroke: #a8322d; stroke-width: 2; }
+.castle-svg .pn { font: 700 16px "Noto Serif KR", serif; fill: #2b2520; }
+.castle-svg .ps { font: 11px "Noto Serif KR", serif; fill: #5a5048; }
+.castle-exit { position: absolute; left: 12px; top: 12px; padding: 8px 14px; font-family: "Noto Serif KR", serif; font-size: 15px; background: #f5ecd7; color: #2b2520; border: 1px solid #2b2520; border-radius: 4px; cursor: pointer; box-shadow: 0 2px 6px #0005; }
+.castle-stats { line-height: 1.7; }
+.bld-box h3 small { font-weight: 400; }
+.bld-box .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.pick-officer { display: flex !important; align-items: center; gap: 8px; text-align: left; }
+.pick-officer small { margin-left: auto; }
+@media (max-width: 900px) {
+  .body.castle .map-wrap { height: auto; aspect-ratio: 1000 / 680; }
+  .castle-exit { padding: 5px 10px; font-size: 13px; left: 6px; top: 6px; }
+}

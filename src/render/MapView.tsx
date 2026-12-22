@@ -18,6 +18,7 @@ interface Props {
   state: GameState;
   selectedCityId: string | null;
   onSelectCity: (id: string | null) => void;
+  onEnterCity?: (id: string) => void; // 같은 도시를 두 번 누르면 (성 안으로)
 }
 
 /** 병력 표시: 12,345 → 1.2만 */
@@ -256,11 +257,12 @@ function drawWater(terrain: Container, real: boolean) {
 }
 
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
-export function MapView({ state, selectedCityId, onSelectCity }: Props) {
+export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics } | null>(null);
   const territoryKey = useRef('');
-  const propsRef = useRef({ state, selectedCityId, onSelectCity });
+  const propsRef = useRef({ state, selectedCityId, onSelectCity, onEnterCity });
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
   const draggedRef = useRef(false);
   // 지도 방식(실제 지형/수묵화)이 바뀌면 지도를 새로 만든다
   const [mapMode, setMapMode] = useState(getSettings().map);
@@ -447,7 +449,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   }, [mapMode]);
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
-  useEffect(() => { propsRef.current = { state, selectedCityId, onSelectCity }; draw(); });
+  useEffect(() => { propsRef.current = { state, selectedCityId, onSelectCity, onEnterCity }; draw(); });
 
   function draw() {
     const layers = layersRef.current;
@@ -515,7 +517,12 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       node.cursor = 'pointer';
       node.on('pointertap', (e) => {
         e.stopPropagation();
-        if (!draggedRef.current) propsRef.current.onSelectCity(c.id);
+        if (draggedRef.current) return;
+        const now = performance.now();
+        const twice = lastTap.current?.id === c.id && now - lastTap.current.t < 420;
+        lastTap.current = { id: c.id, t: now };
+        propsRef.current.onSelectCity(c.id);
+        if (twice) propsRef.current.onEnterCity?.(c.id);
       });
       const g = new Graphics();
       const kind = castleKind(c, capitals.has(c.id));

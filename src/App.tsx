@@ -3,6 +3,7 @@ import { SCENARIOS } from './data/scenarios';
 import type { CommandResult } from './game/commands';
 import { anySave, saveGame } from './game/save';
 import { SaveDialog } from './ui/SaveDialog';
+import { CastleScreen } from './ui/CastleScreen';
 import { TitleScreen } from './ui/TitleScreen';
 import { j } from './game/josa';
 import { createGame, playerForce, seasonOf, type GameState } from './game/state';
@@ -35,6 +36,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [relations, setRelations] = useState(false);
   const [saveMode, setSaveMode] = useState<null | 'save' | 'load'>(null);
+  const [castle, setCastle] = useState<string | null>(null); // 성 안 화면에 들어간 도시
   const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
@@ -46,6 +48,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const outcome = state.outcome;
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
   const city = state.cities.find((c) => c.id === selected) ?? null;
+  const castleCity = state.cities.find((c) => c.id === castle && c.forceId === player.id) ?? null; // 빼앗기면 저절로 지도로
 
   const idle = state.officers.filter((o) => {
     if (o.forceId !== player.id || state.acted.includes(o.id)) return false;
@@ -98,10 +101,12 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
           </div>
         </div>
       )}
-      {state.battle ? <BattleScreen state={state} setState={setState} /> : (
+      {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
+        <CastleScreen state={state} city={castleCity} onResult={onResult} onExit={() => setCastle(null)} />
+      ) : (
       <main className="body">
         <div className="map-wrap">
-          <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} />
+          <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} onEnterCity={(id) => { if (state.cities.find((c) => c.id === id)?.forceId === player.id) setCastle(id); }} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
           {(state.eventQueue ?? []).length > 0 ? <EventDialog state={state} setState={setState} />
             : !state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
@@ -109,7 +114,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         </div>
         <aside className="panel">
           {city ? (
-            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} />
+            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} onEnter={() => setCastle(city.id)} />
           ) : (
             <>
               <h2 className="with-btn">천하 정세 <button className="mini-btn" onClick={() => setRelations(true)} title="다른 세력끼리의 동맹·휴전·교전">세력 관계</button></h2>

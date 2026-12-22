@@ -9,7 +9,7 @@ type Step = { id: string; title: string; text: string; next?: string; done?: (s:
 const STEPS: Step[] = [
   { id: 'welcome', title: '천하를 향해', text: '도시를 늘려 다른 세력을 모두 꺾으면 천하통일이에요. 한 턴은 한 달이고, 장수 한 명은 한 달에 명령을 하나 할 수 있어요.', next: '시작하기' },
   { id: 'city', title: '우리 도시 고르기', text: '지도에서 우리 세력 깃발이 꽂힌 성을 눌러 보세요. 오른쪽에 도시 정보와 장수가 나와요. 지도는 끌어서 옮기고 휠로 확대해요.', done: (s, sel) => !!sel && s.cities.find((c) => c.id === sel)?.forceId === playerForce(s).id },
-  { id: 'command', title: '명령 내리기', text: '오른쪽 장수 줄을 누르면 명령 버튼이 나와요. 농업·상업으로 돈과 병량을, 징병·훈련으로 군대를 키워요. 명령을 하나 내려 보세요.', done: (s, _sel, st) => s.acted.some((id) => s.officers.find((o) => o.id === id)?.forceId === playerForce(s).id) && s.acted.length > st.acted.length },
+  { id: 'command', title: '명령 내리기', text: '도시 정보의 「성 안으로」를 누르거나 도시를 두 번 눌러 성 안에 들어가요. 논밭·시장·병영 같은 건물을 누르고 맡길 장수를 고르면 명령이 내려져요. 명령을 하나 내려 보세요.', done: (s, _sel, st) => s.acted.some((id) => s.officers.find((o) => o.id === id)?.forceId === playerForce(s).id) && s.acted.length > st.acted.length },
   { id: 'turn', title: '한 달 보내기', text: '명령을 다 내렸으면 위쪽의 붉은 「턴 종료」 도장을 눌러요. 다른 세력도 움직이고, 7월에는 병량을 거둬요.', done: (s, _sel, st) => s.month !== st.month || s.year !== st.year },
   { id: 'war', title: '출진과 외교', text: '병력이 모이면 도시 정보의 「출진」으로 이웃 도시를 쳐요. 혼자 다 상대하기 어려우면 외교 명령으로 동맹·휴전을 맺어요. 장수 이름을 누르면 능력치·특기·보물이 나와요.', next: '알겠어요' },
   { id: 'battle', battle: true, title: '전투', text: '아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적을 공격해요. 지력이 높으면 계략, 무력이 높으면 일기토도 돼요. 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요. 공격군은 본성을 차지하면 이겨요.', next: '싸우러 가기' },
@@ -62,6 +62,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         <p>다른 세력의 도시를 모두 빼앗으면 천하통일. 우리 도시가 하나도 남지 않으면 멸망이에요.</p>
         <h3>내정</h3>
         <ul>
+          <li>명령은 성 안에서: 도시의 「성 안으로」(또는 도시 두 번 누르기) → 건물 → 장수. 논밭=농업, 시장=상업, 병영=징병·훈련·강화, 공방=병기, 성벽=보수·개축, 관청=외교·계략·이동·포상, 주막=탐색·등용.</li>
           <li>농업 → 7월에 병량, 상업 → 매달 금. 땅마다 개발 상한이 달라요 (막대의 붉은 눈금).</li>
           <li>징병은 금과 인구로 병사를 모으고, 훈련은 전투력을 올려요. 성벽은 수비를 돕고요.</li>
           <li>탐색으로 숨은 인재와 보물을 찾고, 등용으로 재야 장수를 데려와요. 충성이 낮으면 포상해요.</li>
