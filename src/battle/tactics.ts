@@ -28,7 +28,7 @@ export function tacticTargets(b: BattleState, u: BattleUnit, id: TacticId): Batt
   return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= BATTLE.tacticRange);
 }
 
-export function useTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId, targetId: string): BattleState {
+export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId, targetId: string): BattleState {
   const b = structuredClone(b0);
   const u = b.units.find((v) => v.id === unitId)!;
   const t = b.units.find((v) => v.id === targetId)!;
@@ -137,14 +137,14 @@ export function aiSpecial(b: BattleState, r: Rng, u: BattleUnit): BattleState | 
   for (const id of availableTactics(u)) {
     if (id === 'rally') {
       const low = tacticTargets(b, u, id).find((t) => t.morale < 45);
-      if (low) return useTactic(b, r, u.id, id, low.id);
+      if (low) return castTactic(b, r, u.id, id, low.id);
       continue;
     }
     const cands = tacticTargets(b, u, id).filter((t) => tacticChance(u, id, t) >= 0.55);
     if (!cands.length) continue;
     const t = cands.reduce((x, y) => (y.troops > x.troops ? y : x));
     if (id === 'confuse' && t.confused > 0) continue;
-    if (nextRandom(r) < 0.6) return useTactic(b, r, u.id, id, t.id);
+    if (nextRandom(r) < 0.6) return castTactic(b, r, u.id, id, t.id);
   }
   return null;
 }

@@ -166,7 +166,6 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics } | null>(null);
   const territoryKey = useRef('');
   const propsRef = useRef({ state, selectedCityId, onSelectCity });
-  propsRef.current = { state, selectedCityId, onSelectCity };
   const draggedRef = useRef(false);
 
   useEffect(() => {
@@ -282,7 +281,8 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { draw(); });
+  // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
+  useEffect(() => { propsRef.current = { state, selectedCityId, onSelectCity }; draw(); });
 
   function draw() {
     const layers = layersRef.current;

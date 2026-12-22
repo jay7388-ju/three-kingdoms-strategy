@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CutIn } from './CutIn';
 import { alive, attackUnit, endBattleTurn, estimateDamage, moveUnit, reachable, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
-import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, useTactic } from '../battle/tactics';
+import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { DuelDialog } from './DuelDialog';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
 import { cityById, forceOf, playerForce, type GameState } from '../game/state';
@@ -82,7 +82,7 @@ export function BattleScreen({ state, setState }: Props) {
     const u = unitAt(b, x, y);
     if (sel && mode && u && highlight.special.has(`${x},${y}`)) {
       const m = mode;
-      apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : useTactic(bb, r, sel.id, m.id, u.id)));
+      apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : castTactic(bb, r, sel.id, m.id, u.id)));
       setMode(null);
       setSelId(null);
       return;

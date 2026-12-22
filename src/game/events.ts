@@ -99,9 +99,10 @@ export const EVENTS: HistEvent[] = [
     when: (s) => rulerOfForce(s, 'dongzhuo', 'dongzhuo') && officer(s, 'lubu')?.forceId === 'dongzhuo' && !officer(s, 'lubu')?.captiveOf,
     run: (s) => {
       const lubu = officer(s, 'lubu')!;
-      const next = killOfficer(s, 'dongzhuo');
+      // 여포를 먼저 떠나보내야 동탁의 뒤를 여포가 잇는 일이 없다
       lubu.forceId = null;
       lubu.loyalty = 0;
+      const next = killOfficer(s, 'dongzhuo');
       return { eventId: 'lianhuan', title: '연환계', text: `왕윤과 초선의 연환계에 넘어간 여포가 동탁을 찔렀다. 여포는 그대로 떠돌이가 되었다. ${next}` };
     },
   },

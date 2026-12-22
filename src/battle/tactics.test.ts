@@ -5,7 +5,7 @@ import { executePrisoner, persuadePrisoner, prisonersOf, releasePrisoner } from 
 import { cityById, createGame, endTurn, officerById } from '../game/state';
 import { resolveBattle, startExpedition } from '../game/war';
 import { createBattle, endBattleTurn } from './battle';
-import { acceptsDuel, availableTactics, duel, tacticChance, useTactic } from './tactics';
+import { acceptsDuel, availableTactics, duel, tacticChance, castTactic } from './tactics';
 import type { UnitType } from './types';
 
 const scenario = scenarioData as Scenario;
@@ -29,12 +29,12 @@ describe('계략', () => {
     let hits = 0;
     for (let seed = 1; seed < 20; seed++) {
       const b = field([unit('책사', 'archer', { intelligence: 95 })], [unit('적', 'spear', { intelligence: 30 })]);
-      const after = useTactic(b, { seed }, 'attack-0', 'fire', 'defend-0');
+      const after = castTactic(b, { seed }, 'attack-0', 'fire', 'defend-0');
       if (after.units[1].troops < 5000) hits++;
     }
     expect(hits).toBeGreaterThan(12);
     let b = field([unit('책사', 'archer', { intelligence: 99 })], [unit('적', 'spear', { intelligence: 10 })]);
-    b = useTactic(b, { seed: 2 }, 'attack-0', 'confuse', 'defend-0');
+    b = castTactic(b, { seed: 2 }, 'attack-0', 'confuse', 'defend-0');
     expect(b.units[1].confused).toBeGreaterThan(0);
     const r = { seed: 5 };
     b = endBattleTurn(b, r, 'attack');

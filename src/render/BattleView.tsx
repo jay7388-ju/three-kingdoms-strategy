@@ -188,7 +188,6 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string } | null>(null);
   const propsRef = useRef({ battle, colors, highlight, onTile });
-  propsRef.current = { battle, colors, highlight, onTile };
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -279,7 +278,8 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
     };
   }, []);
 
-  useEffect(() => { draw(); });
+  // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
+  useEffect(() => { propsRef.current = { battle, colors, highlight, onTile }; draw(); });
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
