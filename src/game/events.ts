@@ -6,6 +6,7 @@ import { HULAO_EVENT } from './hulao';
 import { GUANDU_BATTLE } from './guandu';
 import { chooseCliffs, runCliffs } from './redCliffs';
 import { chooseSworn, STORY_EVENTS, swornNotice } from './story';
+import type { SceneArtId } from './sceneArt';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 /** 화면에 띄울 사건 알림. options가 있으면 플레이어가 고른다. */
@@ -14,7 +15,7 @@ export interface EventNotice {
   title: string;
   text: string;
   options?: string[];
-  scene?: { bg: SceneId; who: string[] }; // 장면 그림과 등장하는 장수
+  scene?: { bg: SceneId; who: string[]; art?: SceneArtId }; // 장면 그림과 등장하는 장수. art는 한 장으로 그린 그림(있을 때만)
 }
 
 export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding' | 'river' | 'pass';

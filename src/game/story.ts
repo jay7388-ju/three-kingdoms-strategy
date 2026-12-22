@@ -111,7 +111,7 @@ export function wuchao(s: GameState, success: boolean): ChoiceResult {
   if (success) {
     for (const c of citiesOf(s, 'yuanshao')) c.food = cut(c.food, 0.6);
     for (const c of front(s, 'yuanshao')) { c.troops = cut(c.troops, 0.75); c.training = Math.max(0, c.training - 20); }
-    return { title: '불타는 오소', text: '조조의 기병이 밤길로 오소를 덮쳐 곡식을 모두 태웠다. 원소군의 병량이 크게 줄고, 접경의 군사들이 흩어진다 (병량 −40%, 접경 병력 −25%·훈련 −20).', scene: { bg: 'fire', who: ['caocao', 'yuanshao'] } };
+    return { title: '불타는 오소', text: '조조의 기병이 밤길로 오소를 덮쳐 곡식을 모두 태웠다. 원소군의 병량이 크게 줄고, 접경의 군사들이 흩어진다 (병량 −40%, 접경 병력 −25%·훈련 −20).', scene: { bg: 'fire', who: ['caocao', 'yuanshao'], art: 'wuchao' } };
   }
   for (const c of front(s, 'caocao')) c.troops = cut(c.troops, 0.85);
   return { title: '막힌 기습', text: '오소의 수비가 단단했다. 기습에 나선 조조군이 병사를 잃고 물러났다 (접경 병력 −15%).', scene: { bg: 'camp', who: ['yuanshao', 'caocao'] } };
@@ -212,7 +212,7 @@ export const STORY_EVENTS: HistEvent[] = [
     id: 'taoyuan', scenario: S189, year: 189, month: 2, until: 189,
     when: (s) => playerForce(s).id === 'liubei' && ['liubei', 'guanyu', 'zhangfei'].every((id) => officer(s, id)?.forceId === 'liubei'),
     run: () => ({
-      eventId: 'taoyuan', title: '도원의 맹세', scene: { bg: 'peach', who: ['liubei', 'guanyu', 'zhangfei'] },
+      eventId: 'taoyuan', title: '도원의 맹세', scene: { bg: 'peach', who: ['liubei', 'guanyu', 'zhangfei'], art: 'taoyuan' },
       text: '“한날한시에 태어나지는 못했어도, 한날한시에 죽기를 바란다.” 복숭아밭에서 의형제를 맺은 세 사람이 천하로 나선다. 의형제가 한 전장에 서면 공격이 10% 세지고, 이간이나 회유에도 잘 흔들리지 않는다.',
     }),
   },
@@ -261,7 +261,7 @@ export const STORY_EVENTS: HistEvent[] = [
     run: (s) => {
       visit(s, 3);
       return {
-        eventId: 'sango-3', title: '세 번째 방문', scene: { bg: 'cottage', who: ['liubei', 'zhugeliang'] },
+        eventId: 'sango-3', title: '세 번째 방문', scene: { bg: 'cottage-snow', who: ['liubei', 'zhugeliang'], art: 'sango-visit' },
         text: '드디어 와룡이 집에 있었다. 그런데 초당에서 낮잠을 자고 있다. 장비가 “집에 불이라도 놓아 깨우겠다”며 씩씩거린다.',
         options: ['깰 때까지 기다린다', '흔들어 깨운다'],
       };
@@ -269,8 +269,8 @@ export const STORY_EVENTS: HistEvent[] = [
     choose: (s, option) => {
       if (!joinLiuBei(s, option === 0 ? 100 : 75)) return GONE;
       return option === 0
-        ? { title: '삼고초려', scene: { bg: 'cottage', who: ['zhugeliang', 'liubei'] }, text: '해가 기울도록 섬돌 아래 서 있던 유비를 보고 제갈량이 옷깃을 여몄다. “장군의 뜻이 이러하시니 견마의 수고를 다하겠습니다.” 천하를 셋으로 나누는 계책과 함께 제갈량이 유비군에 들어왔다. (충성 100)' }
-        : { title: '깨어난 와룡', scene: { bg: 'cottage', who: ['zhugeliang', 'liubei'] }, text: '잠을 깬 제갈량이 언짢은 얼굴로 손님을 맞았다. 그래도 세 번이나 찾아온 정성에 마음을 열어 유비군에 들어왔다. (충성 75)' };
+        ? { title: '삼고초려', scene: { bg: 'cottage-snow', who: ['zhugeliang', 'liubei'] }, text: '해가 기울도록 눈 쌓인 섬돌 아래 서 있던 유비를 보고 제갈량이 옷깃을 여몄다. “장군의 뜻이 이러하시니 견마의 수고를 다하겠습니다.” 천하를 셋으로 나누는 계책과 함께 제갈량이 유비군에 들어왔다. (충성 100)' }
+        : { title: '깨어난 와룡', scene: { bg: 'cottage-snow', who: ['zhugeliang', 'liubei'] }, text: '잠을 깬 제갈량이 언짢은 얼굴로 손님을 맞았다. 그래도 세 번이나 찾아온 정성에 마음을 열어 유비군에 들어왔다. (충성 75)' };
     },
   },
   {
@@ -279,7 +279,7 @@ export const STORY_EVENTS: HistEvent[] = [
     when: (s) => playerForce(s).id !== 'liubei' && nearWolong(s) && cityById(s, officer(s, 'zhugeliang')!.cityId).forceId !== playerForce(s).id,
     run: (s) => {
       joinLiuBei(s, 100);
-      return { eventId: 'sango-ai', title: '삼고초려', scene: { bg: 'cottage', who: ['liubei', 'zhugeliang'] }, text: '유비가 융중의 초려를 세 번 찾아가 와룡 제갈량을 얻었다는 소식이 들려온다.' };
+      return { eventId: 'sango-ai', title: '삼고초려', scene: { bg: 'cottage-snow', who: ['liubei', 'zhugeliang'], art: 'sango-visit' }, text: '유비가 융중의 초려를 세 번 찾아가 와룡 제갈량을 얻었다는 소식이 들려온다.' };
     },
   },
   {
