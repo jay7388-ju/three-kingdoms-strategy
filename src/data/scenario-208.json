@@ -864,7 +864,10 @@
       "loyalty": 88,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [
+        "defender",
+        "ironwall"
+      ]
     },
     {
       "id": "xunyu",
@@ -1395,7 +1398,10 @@
       "loyalty": 88,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [
+        "siege",
+        "strategist"
+      ]
     },
     {
       "id": "luxun",
@@ -1793,7 +1799,8 @@
       "loyalty": 95,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "female": true
     },
     {
       "id": "daqiao",
@@ -1811,7 +1818,8 @@
       "loyalty": 85,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [],
+      "female": true
     },
     {
       "id": "xiaoqiao",
@@ -1827,6 +1835,286 @@
       "forceId": "sunquan",
       "cityId": "lujiang",
       "loyalty": 88,
+      "level": 1,
+      "exp": 0,
+      "skills": [],
+      "female": true
+    },
+    {
+      "id": "yuejin",
+      "name": "악진",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 78,
+        "war": 84,
+        "intelligence": 50,
+        "politics": 40,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "xiangyang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lidian",
+      "name": "이전",
+      "birthYear": 174,
+      "stats": {
+        "leadership": 76,
+        "war": 74,
+        "intelligence": 70,
+        "politics": 62,
+        "charisma": 68
+      },
+      "forceId": "caocao",
+      "cityId": "shouchun",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "manchong",
+      "name": "만총",
+      "birthYear": 171,
+      "stats": {
+        "leadership": 72,
+        "war": 62,
+        "intelligence": 78,
+        "politics": 80,
+        "charisma": 70
+      },
+      "forceId": "caocao",
+      "cityId": "xuchang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": [
+        "defender",
+        "ironwall"
+      ]
+    },
+    {
+      "id": "caochun",
+      "name": "조순",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 78,
+        "war": 78,
+        "intelligence": 50,
+        "politics": 45,
+        "charisma": 58
+      },
+      "forceId": "caocao",
+      "cityId": "jiangling",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "liuye",
+      "name": "유엽",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 50,
+        "war": 30,
+        "intelligence": 88,
+        "politics": 72,
+        "charisma": 60
+      },
+      "forceId": "caocao",
+      "cityId": "xuchang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "sunqian",
+      "name": "손건",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 32,
+        "war": 30,
+        "intelligence": 72,
+        "politics": 80,
+        "charisma": 82
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "guanping",
+      "name": "관평",
+      "birthYear": 178,
+      "stats": {
+        "leadership": 74,
+        "war": 80,
+        "intelligence": 60,
+        "politics": 50,
+        "charisma": 70
+      },
+      "forceId": "liubei",
+      "cityId": "jiangxia",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhoutai",
+      "name": "주태",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 78,
+        "war": 90,
+        "intelligence": 40,
+        "politics": 35,
+        "charisma": 60
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": [
+        "ironwall",
+        "defender"
+      ]
+    },
+    {
+      "id": "jiangqin",
+      "name": "장흠",
+      "birthYear": 168,
+      "stats": {
+        "leadership": 78,
+        "war": 80,
+        "intelligence": 60,
+        "politics": 50,
+        "charisma": 60
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "lingtong",
+      "name": "능통",
+      "birthYear": 189,
+      "stats": {
+        "leadership": 76,
+        "war": 86,
+        "intelligence": 50,
+        "politics": 40,
+        "charisma": 66
+      },
+      "forceId": "sunquan",
+      "cityId": "lujiang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xusheng",
+      "name": "서성",
+      "birthYear": 172,
+      "stats": {
+        "leadership": 82,
+        "war": 80,
+        "intelligence": 72,
+        "politics": 55,
+        "charisma": 62
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": [
+        "defender",
+        "siege"
+      ]
+    },
+    {
+      "id": "dingfeng",
+      "name": "정봉",
+      "birthYear": 185,
+      "stats": {
+        "leadership": 74,
+        "war": 80,
+        "intelligence": 55,
+        "politics": 40,
+        "charisma": 55
+      },
+      "forceId": "sunquan",
+      "cityId": "jianye",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "mengda",
+      "name": "맹달",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 74,
+        "war": 76,
+        "intelligence": 70,
+        "politics": 50,
+        "charisma": 52
+      },
+      "forceId": "liuzhang",
+      "cityId": "chengdu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "liyan",
+      "name": "이엄",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 82,
+        "war": 80,
+        "intelligence": 76,
+        "politics": 70,
+        "charisma": 60
+      },
+      "forceId": "liuzhang",
+      "cityId": "jiangzhou",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "madai",
+      "name": "마대",
+      "birthYear": 180,
+      "stats": {
+        "leadership": 76,
+        "war": 82,
+        "intelligence": 52,
+        "politics": 40,
+        "charisma": 62
+      },
+      "forceId": "mateng",
+      "cityId": "tianshui",
+      "loyalty": 85,
       "level": 1,
       "exp": 0,
       "skills": []

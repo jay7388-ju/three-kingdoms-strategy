@@ -68,7 +68,7 @@ function lookOf(u: SpriteInput): Look {
   if (u.officer.war >= 80) L.shield = null; // 맹장은 방패 없이
   if ((u.tier ?? 1) >= 2) L.trim = L.trim ?? '#c9ccd4';
   if ((u.tier ?? 1) >= 3) { L.trim = '#e2b23a'; if (L.head === 'helm') L.plume = '#d83a2a'; if (u.type === 'spear' && L.wpn === 'spear') L.wpn = 'glaive'; }
-  if (PAINTED.has(u.officer.id)) { // 여성 장수: 수염 없이 머리띠
+  if (PAINTED.has(u.officer.id) || u.officer.female) { // 여성 장수: 수염 없이 머리띠
     L.beard = null; L.head = 'band'; L.band = '#a83040'; L.hair = '#2a1a14'; L.plume = null; L.skin = SKIN[0];
     L.female = true;
   }
@@ -79,7 +79,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 /** frame: 0 서 있기, 1 걷기, 2 공격 */
 export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement {
-  const key = `${u.type}|${u.tier ?? 1}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
+  const key = `${u.type}|${u.tier ?? 1}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.female ? 'f' : ''}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const lk = lookOf(u);

@@ -11,6 +11,7 @@ export interface PortraitInput {
   politics: number;
   color: string; // 세력색 (재야는 회색)
   ruler: boolean;
+  female?: boolean; // 여성 장수: 수염 없이 긴 머리, 갸름한 얼굴
 }
 
 /** 따로 그린 초상화가 있는 장수 (public/portraits/<id>.svg) */
@@ -73,21 +74,23 @@ export function portraitTraits(p: PortraitInput) {
   if (p.age >= 30) beard = b < 0.15 ? 'mustache' : b < 0.45 ? 'goatee' : b < 0.8 ? 'full' : 'long';
   if (p.age >= 30 && fierce > 0.7 && b > 0.55) beard = 'full';
   if (p.age < 26 && v[3] < 0.6) beard = 'none';
-  const hair = p.age >= 68 ? '#d8d4cc' : p.age >= 56 ? '#8d8a86' : p.age >= 48 && v[4] < 0.5 ? '#3e3a38' : '#1c1a1a';
+  if (p.female) beard = 'none';
+  const hair = p.female ? (['#1c1a1a', '#2e1e16', '#3a2418', '#241a1e'][Math.floor(v[4] * 4)]) : p.age >= 68 ? '#d8d4cc' : p.age >= 56 ? '#8d8a86' : p.age >= 48 && v[4] < 0.5 ? '#3e3a38' : '#1c1a1a';
   return {
     r, fierce, wise, skin, armored, headwear, beard, hair,
-    faceW: 60 + v[5] * 8 + fierce * 6, // 광대 너비(반)
-    jawW: 36 + v[6] * 10 + fierce * 12, // 턱 너비(반)
-    chinW: 12 + v[7] * 10 + fierce * 6,
+    faceW: p.female ? 56 + v[5] * 4 : 60 + v[5] * 8 + fierce * 6, // 광대 너비(반)
+    jawW: p.female ? 30 + v[6] * 5 : 36 + v[6] * 10 + fierce * 12, // 턱 너비(반)
+    chinW: p.female ? 9 + v[7] * 4 : 12 + v[7] * 10 + fierce * 6,
     eyeNarrow: 0.75 + (1 - wise) * 0.2 + v[8] * 0.12,
     eyeTilt: (v[9] - 0.35) * 6 + fierce * 5, // 눈꼬리 올라감
-    browThick: 4 + fierce * 5 + v[10] * 2,
-    browAngle: fierce * 7 - wise * 2 + v[11] * 2,
+    browThick: p.female ? 2.6 + v[10] : 4 + fierce * 5 + v[10] * 2,
+    browAngle: p.female ? fierce * 3 - 1 + v[11] : fierce * 7 - wise * 2 + v[11] * 2,
     seed: Math.floor(v[0] * 90) + 1,
     helmetStyle: Math.floor(v[12] * 3), // 0 깃털 투구, 1 날개 투구, 2 뿔 투구
     noseStyle: Math.floor(v[13] * 3),
     eyeSize: 0.95 + v[14] * 0.2,
-    mouthW: 12 + v[15] * 6,
+    mouthW: p.female ? 9 + v[15] * 3 : 12 + v[15] * 6,
+    femaleStyle: Math.floor(v[12] * 3), // 0 올림머리+비녀, 1 높이 묶은 머리, 2 반묶음
   };
 }
 
@@ -175,7 +178,8 @@ export function portraitSvg(p: PortraitInput): string {
   const eye = `<g transform="rotate(${-t.eyeTilt} ${ex} ${ey}) translate(${ex} ${ey}) scale(${es}) translate(${-ex} ${-ey})">
 <path d="M${ex - 18} ${ey} C${ex - 10} ${ey - 10 * n} ${ex + 10} ${ey - 10 * n} ${ex + 17} ${ey - 1} C${ex + 8} ${ey + 6 * n} ${ex - 8} ${ey + 6 * n} ${ex - 18} ${ey} Z" fill="#f7f1e6"/>
 <circle cx="${ex + 1}" cy="${ey - 1}" r="${6.5 * Math.min(1, n + 0.1)}" fill="#3a2418"/><circle cx="${ex + 1}" cy="${ey - 1}" r="3" fill="#100a08"/><circle cx="${ex + 3}" cy="${ey - 3}" r="1.5" fill="#fff"/>
-<path d="M${ex - 19} ${ey + 1} C${ex - 10} ${ey - 11 * n} ${ex + 10} ${ey - 11 * n} ${ex + 18} ${ey - 1}" fill="none" stroke="${lineInk}" stroke-width="3" stroke-linecap="round"/>
+<path d="M${ex - 19} ${ey + 1} C${ex - 10} ${ey - 11 * n} ${ex + 10} ${ey - 11 * n} ${ex + 18} ${ey - 1}" fill="none" stroke="${lineInk}" stroke-width="${p.female ? 3.6 : 3}" stroke-linecap="round"/>
+${p.female ? `<path d="M${ex - 19} ${ey + 1} l-4 -3" stroke="${lineInk}" stroke-width="1.4" stroke-linecap="round"/>` : ''}
 ${p.age >= 50 ? `<path d="M${ex - 12} ${ey + 9} Q${ex} ${ey + 13} ${ex + 12} ${ey + 8}" fill="none" stroke="${skin.line}" stroke-width="1" opacity="0.5"/>` : ''}
 </g>`;
   const a = t.browAngle, bt = t.browThick;
@@ -191,7 +195,9 @@ ${p.age >= 50 ? `<path d="M${ex - 12} ${ey + 9} Q${ex} ${ey + 13} ${ex + 12} ${e
   const nose = `<path d="${noses[t.noseStyle]}" fill="none" stroke="${skin.line}" stroke-width="2" stroke-linecap="round"/>
 <ellipse cx="${cx - t.faceW * 0.62}" cy="290" rx="16" ry="22" fill="${skin.shade}" opacity="0.28" filter="url(#soft2)"/><ellipse cx="${cx + t.faceW * 0.62}" cy="290" rx="16" ry="22" fill="${skin.shade}" opacity="0.28" filter="url(#soft2)"/>`;
   const mouthCurve = t.fierce > 0.6 ? 4 : 1;
-  const mouth = `<path d="M${cx - t.mouthW} 306 Q200 ${306 + mouthCurve * (t.fierce > 0.6 ? -1 : 1)} ${cx + t.mouthW} 306" fill="none" stroke="#7a3c34" stroke-width="2.6" stroke-linecap="round"/>`;
+  const mouth = p.female
+    ? `<path d="M${cx - t.mouthW} 306 Q${cx - 3} 301 ${cx} 304 Q${cx + 3} 301 ${cx + t.mouthW} 306 Q${cx} 314 ${cx - t.mouthW} 306 Z" fill="#c0505a" stroke="#8a3038" stroke-width="1"/>`
+    : `<path d="M${cx - t.mouthW} 306 Q200 ${306 + mouthCurve * (t.fierce > 0.6 ? -1 : 1)} ${cx + t.mouthW} 306" fill="none" stroke="#7a3c34" stroke-width="2.6" stroke-linecap="round"/>`;
 
   // 수염
   const bc = t.hair;
@@ -253,10 +259,33 @@ ${p.age >= 50 ? `<path d="M${ex - 12} ${ey + 9} Q${ex} ${ey + 13} ${ex + 12} ${e
       head = hairFront + `<circle cx="${cx}" cy="150" r="20" fill="url(#hair)"/><path d="M${L - 6} 214 Q${cx} 192 ${R + 6} 214 L${R + 6} 224 Q${cx} 202 ${L - 6} 224 Z" fill="${mix(p.color, '#b0262a', 0.5)}"/><path d="M${R + 4} 218 Q${R + 24} 230 ${R + 18} 262" fill="none" stroke="${mix(p.color, '#b0262a', 0.5)}" stroke-width="6" stroke-linecap="round"/>`;
       break;
   }
-  const helmetBack = t.headwear === 'helmet' ? '' : back;
+  let helmetBack = t.headwear === 'helmet' ? '' : back;
+  let femBack = '';
+  if (p.female) {
+    // 긴 머리: 어깨 아래까지 내려오는 뒷머리 + 이마를 덮는 앞머리, 차림에 따라 비녀·머리띠·끈
+    const accent = mix(p.color, '#c0303a', 0.5);
+    // 뒷머리는 몸보다 먼저 그려 어깨 뒤로 흘러내리게 한다
+    femBack = `<path d="M${L - 12} 240 C${L - 22} 150 ${R + 22} 150 ${R + 12} 240 C${R + 22} 320 ${R + 34} 380 ${R + 26} 430 L${L - 26} 430 C${L - 34} 380 ${L - 22} 320 ${L - 12} 240 Z" fill="url(#hair)"/>`;
+    helmetBack = back;
+    const fringe = `<path d="M${L - 8} 252 C${L - 12} 150 ${R + 12} 150 ${R + 8} 252 C${R - 2} 214 ${cx + 34} 190 ${cx + 6} 186 C${cx - 6} 200 ${cx - 30} 212 ${L + 10} 236 Z" fill="url(#hair)"/>
+<path d="M${L - 4} 236 C${L - 8} 280 ${L - 2} 320 ${L + 6} 352 M${R + 4} 236 C${R + 8} 280 ${R + 2} 320 ${R - 6} 352" fill="none" stroke="${t.hair}" stroke-width="9" stroke-linecap="round"/>`;
+    if (t.armored) {
+      head = fringe + `<path d="M${L - 6} 206 Q${cx} 180 ${R + 6} 206 L${R + 6} 216 Q${cx} 190 ${L - 6} 216 Z" fill="${accent}"/><path d="M${R + 4} 210 Q${R + 30} 214 ${R + 34} 250 M${R + 4} 212 Q${R + 22} 236 ${R + 14} 268" fill="none" stroke="${accent}" stroke-width="5" stroke-linecap="round"/>
+<circle cx="${cx}" cy="160" r="18" fill="url(#hair)"/>`;
+      femBack += `<path d="M${cx + 6} 160 C${R + 30} 150 ${R + 52} 230 ${R + 44} 340" fill="none" stroke="${t.hair}" stroke-width="20" stroke-linecap="round"/>`;
+    } else if (t.femaleStyle === 0) {
+      head = `<ellipse cx="${cx}" cy="160" rx="38" ry="24" fill="url(#hair)"/>` + fringe + `<path d="M${cx - 56} 158 L${cx + 56} 146" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="${cx + 56}" cy="146" r="6" fill="${accent}" stroke="${lineInk}" stroke-width="1"/><path d="M${cx + 56} 152 l4 22 M${cx + 52} 152 l-2 18" stroke="url(#gold)" stroke-width="1.6"/>`;
+    } else if (t.femaleStyle === 1) {
+      head = `<circle cx="${cx}" cy="158" r="20" fill="url(#hair)"/>` + fringe + `<rect x="${cx - 13}" y="150" width="26" height="8" rx="3" fill="${accent}"/>`;
+      femBack += `<path d="M${cx + 8} 156 C${R + 36} 150 ${R + 56} 240 ${R + 46} 350" fill="none" stroke="${t.hair}" stroke-width="22" stroke-linecap="round"/>`;
+    } else {
+      head = fringe + `<path d="M${cx - 30} 160 Q${cx} 140 ${cx + 30} 160" fill="none" stroke="${accent}" stroke-width="6" stroke-linecap="round"/><circle cx="${cx - 30}" cy="160" r="5" fill="url(#gold)"/><circle cx="${cx + 30}" cy="160" r="5" fill="url(#gold)"/>`;
+    }
+  }
 
   // 인물을 조금 키워 얼굴이 화면 가운데에 오게 한다
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">${defs}${bg}<g transform="translate(200 270) scale(1.24) translate(-200 -262)">${body}${helmetBack}${ears}${face}${wrinkles}${eyes}${nose}${mouth}${beard}${head}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">${defs}${bg}<g transform="translate(200 270) scale(1.24) translate(-200 -262)">${femBack}${body}${helmetBack}${ears}${face}${wrinkles}${eyes}${nose}${mouth}${beard}${head}</g></svg>`;
 }
 
 const cache = new Map<string, string>();
@@ -266,7 +295,7 @@ export function portraitUrl(p: PortraitInput): string {
   if (PHOTOS.has(p.id)) return `${import.meta.env.BASE_URL}portraits/${p.id}.webp`;
   if (PAINTED.has(p.id)) return `${import.meta.env.BASE_URL}portraits/${p.id}.svg`;
   const ageStep = [22, 26, 30, 45, 48, 50, 55, 56, 68].filter((a) => p.age >= a).length; // 그림이 바뀌는 나이 구간
-  const key = `${p.id}|${ageStep}|${p.color}|${p.ruler}`;
+  const key = `${p.id}|${ageStep}|${p.color}|${p.ruler}|${p.female ? 'f' : ''}`;
   let url = cache.get(key);
   if (!url) {
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(portraitSvg(p))}`;

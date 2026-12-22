@@ -6,6 +6,8 @@ import { WALL_LEVELS, tierName } from '../game/siege';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { DuelDialog } from './DuelDialog';
+import { canUltimate, ultSelfUseful, ultTargets, castUltimate } from '../battle/ultimate';
+import { ULT_KIND } from '../game/officers';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
 import type { PortraitInput } from '../render/portrait';
@@ -35,7 +37,7 @@ export function BattleScreen({ state, setState }: Props) {
   const me = playerForce(state);
   const mySide: Side = b.attackerForceId === me.id ? 'attack' : 'defend';
   const [selId, setSelId] = useState<string | null>(null);
-  const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' }>(null);
+  const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' } | { kind: 'ult' }>(null);
   const sel = b.units.find((u) => u.id === selId && !u.routed) ?? null;
   const city = cityById(state, b.cityId);
   const atk = forceOf(state, b.attackerForceId);
@@ -49,6 +51,13 @@ export function BattleScreen({ state, setState }: Props) {
     const fresh = idx === -1 ? [] : b.log.slice(0, idx);
     lastLog.current = b.log[0];
     for (const line of [...fresh].reverse()) {
+      const um = line.match(/^【필살기】 (.+)의 (.+?)! (.+)$/);
+      if (um) {
+        const u = b.units.find((x) => x.name === um[1]);
+        setCut({ officerId: u?.officerId ?? null, title: um[2], sub: `${um[1]} · ${um[3]}`, side: u?.side === mySide ? 'left' : 'right' });
+        play('rout');
+        break;
+      }
       const m = line.match(/^(.+)의 (\S+) → (.+?): (.+)$/);
       const tac = m && Object.values(TACTICS).find((t) => t.name === m[2]);
       if (!m || !tac) continue;
@@ -70,7 +79,7 @@ export function BattleScreen({ state, setState }: Props) {
     const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null };
     if (sel && sel.side === mySide && !sel.done && !b.result) {
       if (mode) {
-        const list = mode.kind === 'duel' ? duelTargets(b, sel) : tacticTargets(b, sel, mode.id);
+        const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
         for (const t of list) h.special.add(`${t.x},${t.y}`);
         return h;
       }
@@ -86,7 +95,7 @@ export function BattleScreen({ state, setState }: Props) {
     const u = unitAt(b, x, y);
     if (sel && mode && u && highlight.special.has(`${x},${y}`)) {
       const m = mode;
-      apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : castTactic(bb, r, sel.id, m.id, u.id)));
+      apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : m.kind === 'ult' ? castUltimate(bb, r, sel.id, u.id) : castTactic(bb, r, sel.id, m.id, u.id)));
       setMode(null);
       setSelId(null);
       return;
@@ -138,7 +147,7 @@ export function BattleScreen({ state, setState }: Props) {
       if (!o) continue;
       const bonus = o.itemBonus ?? {};
       const base = (k: keyof typeof o.stats) => o.stats[k] - (bonus[k] ?? 0);
-      m[o.id] = { id: o.id, age: state.year - o.birthYear, leadership: base('leadership'), war: base('war'), intelligence: base('intelligence'), politics: base('politics'), color: '#888888', ruler: isRuler(state, o.id) };
+      m[o.id] = { id: o.id, age: state.year - o.birthYear, leadership: base('leadership'), war: base('war'), intelligence: base('intelligence'), politics: base('politics'), color: '#888888', ruler: isRuler(state, o.id), female: o.female };
     }
     return m;
   }, [b.units, state]);
@@ -182,13 +191,21 @@ export function BattleScreen({ state, setState }: Props) {
                 disabled={tacticTargets(b, sel, id).length === 0}
                 onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
             ))}
+            {sel.ult && !sel.ultUsed && (
+              <button className={`ult ${mode?.kind === 'ult' ? 'on' : ''}`} title={`필살기 (전투마다 한 번): ${ULT_KIND[sel.ult.kind].desc}`}
+                disabled={!canUltimate(b, sel) || (ULT_KIND[sel.ult.kind].target === 'enemy' ? ultTargets(b, sel).length === 0 : !ultSelfUseful(b, sel))}
+                onClick={() => {
+                  if (ULT_KIND[sel.ult!.kind].target === 'self') { apply((bb, r) => castUltimate(bb, r, sel.id)); setMode(null); return; }
+                  setMode(mode?.kind === 'ult' ? null : { kind: 'ult' });
+                }}>★ {sel.ult.name}</button>
+            )}
             {duelTargets(b, sel).length > 0 && (
               <button className={mode?.kind === 'duel' ? 'on' : ''} onClick={() => setMode(mode?.kind === 'duel' ? null : { kind: 'duel' })}>일기토</button>
             )}
           </div>
         )}
         {sel && sel.side === mySide && !sel.done && !b.result && (
-          <p className="hint">{mode ? (mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
+          <p className="hint">{mode ? (mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
         )}
         {!b.result && (
           <div className="battle-actions">
@@ -243,6 +260,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{UNIT_INFO[u.type].range}</p>
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
+      {(u.apt || u.ult) && <p className="skills-line">{u.apt && <>적성 <b className={`apt apt-${u.apt}`}>{u.apt}</b></>}{u.ult && <> · 필살기 <b>{u.ult.name}</b> <small>{u.ultUsed ? '(사용함)' : `— ${ULT_KIND[u.ult.kind].desc}`}</small></>}</p>}
       {(u.skills ?? []).length > 0 && <p className="skills-line">특기 {(u.skills ?? []).map((id) => SKILLS[id as SkillId]?.name).filter(Boolean).join(' · ')}</p>}
       {mine && enemies.map((t) => (
         <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {estimateDamage(b, u, t).toLocaleString()}</p>

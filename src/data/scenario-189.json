@@ -886,7 +886,10 @@
       "loyalty": 80,
       "level": 1,
       "exp": 0,
-      "skills": []
+      "skills": [
+        "defender",
+        "ironwall"
+      ]
     },
     {
       "id": "liubei",
@@ -1493,7 +1496,486 @@
       "loyalty": 60,
       "level": 1,
       "exp": 0,
+      "skills": [],
+      "female": true
+    },
+    {
+      "id": "caohong",
+      "name": "조홍",
+      "birthYear": 169,
+      "stats": {
+        "leadership": 72,
+        "war": 78,
+        "intelligence": 45,
+        "politics": 42,
+        "charisma": 60
+      },
+      "forceId": "caocao",
+      "cityId": "chenliu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
       "skills": []
+    },
+    {
+      "id": "yuejin",
+      "name": "악진",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 78,
+        "war": 84,
+        "intelligence": 50,
+        "politics": 40,
+        "charisma": 55
+      },
+      "forceId": "caocao",
+      "cityId": "chenliu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "dianwei",
+      "name": "전위",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 70,
+        "war": 95,
+        "intelligence": 30,
+        "politics": 20,
+        "charisma": 52
+      },
+      "forceId": "caocao",
+      "cityId": "chenliu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "guojia",
+      "name": "곽가",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 62,
+        "war": 30,
+        "intelligence": 97,
+        "politics": 82,
+        "charisma": 70
+      },
+      "forceId": null,
+      "cityId": "xuchang",
+      "loyalty": 0,
+      "level": 1,
+      "exp": 0,
+      "skills": [],
+      "hidden": true
+    },
+    {
+      "id": "chengyu",
+      "name": "정욱",
+      "birthYear": 141,
+      "stats": {
+        "leadership": 70,
+        "war": 48,
+        "intelligence": 90,
+        "politics": 80,
+        "charisma": 55
+      },
+      "forceId": null,
+      "cityId": "puyang",
+      "loyalty": 0,
+      "level": 1,
+      "exp": 0,
+      "skills": [],
+      "hidden": true
+    },
+    {
+      "id": "sunqian",
+      "name": "손건",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 32,
+        "war": 30,
+        "intelligence": 72,
+        "politics": 80,
+        "charisma": 82
+      },
+      "forceId": "liubei",
+      "cityId": "pingyuan",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "handang",
+      "name": "한당",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 75,
+        "war": 78,
+        "intelligence": 55,
+        "politics": 45,
+        "charisma": 60
+      },
+      "forceId": "sunjian",
+      "cityId": "changsha",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "xurong",
+      "name": "서영",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 80,
+        "war": 78,
+        "intelligence": 62,
+        "politics": 40,
+        "charisma": 45
+      },
+      "forceId": "dongzhuo",
+      "cityId": "luoyang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangji",
+      "name": "장제",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 72,
+        "war": 74,
+        "intelligence": 52,
+        "politics": 40,
+        "charisma": 48
+      },
+      "forceId": "dongzhuo",
+      "cityId": "changan",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangliao",
+      "name": "장료",
+      "birthYear": 169,
+      "stats": {
+        "leadership": 88,
+        "war": 90,
+        "intelligence": 76,
+        "politics": 56,
+        "charisma": 76
+      },
+      "forceId": "dongzhuo",
+      "cityId": "luoyang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "gaoshun",
+      "name": "고순",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 86,
+        "war": 88,
+        "intelligence": 62,
+        "politics": 40,
+        "charisma": 58
+      },
+      "forceId": "dongzhuo",
+      "cityId": "luoyang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "jushou",
+      "name": "저수",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 78,
+        "war": 40,
+        "intelligence": 94,
+        "politics": 86,
+        "charisma": 68
+      },
+      "forceId": "yuanshao",
+      "cityId": "nanpi",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "shenpei",
+      "name": "심배",
+      "birthYear": 150,
+      "stats": {
+        "leadership": 74,
+        "war": 52,
+        "intelligence": 82,
+        "politics": 80,
+        "charisma": 60
+      },
+      "forceId": "yuanshao",
+      "cityId": "ye",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhanghe",
+      "name": "장합",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 86,
+        "war": 87,
+        "intelligence": 68,
+        "politics": 55,
+        "charisma": 65
+      },
+      "forceId": "yuanshao",
+      "cityId": "ye",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "wenpin",
+      "name": "문빙",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 78,
+        "war": 78,
+        "intelligence": 62,
+        "politics": 58,
+        "charisma": 68
+      },
+      "forceId": "liubiao",
+      "cityId": "xiangyang",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "huangzhong",
+      "name": "황충",
+      "birthYear": 148,
+      "stats": {
+        "leadership": 88,
+        "war": 94,
+        "intelligence": 62,
+        "politics": 52,
+        "charisma": 72
+      },
+      "forceId": "liubiao",
+      "cityId": "jiangling",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "tiankai",
+      "name": "전해",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 70,
+        "war": 70,
+        "intelligence": 52,
+        "politics": 50,
+        "charisma": 58
+      },
+      "forceId": "gongsunzan",
+      "cityId": "beiping",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "mizhu",
+      "name": "미축",
+      "birthYear": 165,
+      "stats": {
+        "leadership": 30,
+        "war": 30,
+        "intelligence": 65,
+        "politics": 80,
+        "charisma": 85
+      },
+      "forceId": "taoqian",
+      "cityId": "xiapi",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "chendeng",
+      "name": "진등",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 74,
+        "war": 60,
+        "intelligence": 85,
+        "politics": 80,
+        "charisma": 72
+      },
+      "forceId": "taoqian",
+      "cityId": "xiapi",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": [
+        "siege",
+        "farming"
+      ]
+    },
+    {
+      "id": "zangba",
+      "name": "장패",
+      "birthYear": 162,
+      "stats": {
+        "leadership": 76,
+        "war": 80,
+        "intelligence": 52,
+        "politics": 48,
+        "charisma": 62
+      },
+      "forceId": "taoqian",
+      "cityId": "xiaopei",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "zhangren",
+      "name": "장임",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 86,
+        "war": 84,
+        "intelligence": 72,
+        "politics": 50,
+        "charisma": 68
+      },
+      "forceId": "liuyan",
+      "cityId": "jiangzhou",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "yanyan",
+      "name": "엄안",
+      "birthYear": 155,
+      "stats": {
+        "leadership": 78,
+        "war": 82,
+        "intelligence": 62,
+        "politics": 48,
+        "charisma": 70
+      },
+      "forceId": "liuyan",
+      "cityId": "chengdu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": [
+        "defender",
+        "ironwall"
+      ]
+    },
+    {
+      "id": "huangquan",
+      "name": "황권",
+      "birthYear": 170,
+      "stats": {
+        "leadership": 72,
+        "war": 55,
+        "intelligence": 82,
+        "politics": 80,
+        "charisma": 72
+      },
+      "forceId": "liuyan",
+      "cityId": "chengdu",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "hansui",
+      "name": "한수",
+      "birthYear": 142,
+      "stats": {
+        "leadership": 78,
+        "war": 72,
+        "intelligence": 72,
+        "politics": 62,
+        "charisma": 70
+      },
+      "forceId": "mateng",
+      "cityId": "wuwei",
+      "loyalty": 85,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "chengong",
+      "name": "진궁",
+      "birthYear": 156,
+      "stats": {
+        "leadership": 76,
+        "war": 52,
+        "intelligence": 88,
+        "politics": 76,
+        "charisma": 68
+      },
+      "forceId": null,
+      "cityId": "puyang",
+      "loyalty": 0,
+      "level": 1,
+      "exp": 0,
+      "skills": [],
+      "hidden": true
+    },
+    {
+      "id": "xushu",
+      "name": "서서",
+      "birthYear": 175,
+      "stats": {
+        "leadership": 74,
+        "war": 66,
+        "intelligence": 90,
+        "politics": 74,
+        "charisma": 78
+      },
+      "forceId": null,
+      "cityId": "jiangxia",
+      "loyalty": 0,
+      "level": 1,
+      "exp": 0,
+      "skills": [],
+      "hidden": true
     }
   ],
   "items": [

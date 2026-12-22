@@ -1,3 +1,4 @@
+import { officerGrade } from './officers';
 import type { Officer, Stats } from '../data/types';
 import { killOfficer } from './events';
 import { j } from './josa';
@@ -61,13 +62,18 @@ export function newYear(state: GameState): GameState {
   }
 
   // 젊은 인재 등장: 재야에 숨은 채로 나타나 탐색으로 찾을 수 있다
-  const ready = (s.reserve ?? []).filter((o) => s.year - o.birthYear >= LIFE.debutAge);
+  // 가상 장수는 정해 둔 해(debutYear)에 나타난다
+  const ready = (s.reserve ?? []).filter((o) => (o.debutYear ? s.year >= o.debutYear : s.year - o.birthYear >= LIFE.debutAge));
   if (ready.length) {
     s.reserve = (s.reserve ?? []).filter((o) => !ready.includes(o));
     for (const o of ready) {
-      s.officers.push({ ...o, forceId: null, loyalty: 0, hidden: true });
+      const { debutYear: _, ...rest } = o;
+      s.officers.push({ ...rest, forceId: null, loyalty: 0, hidden: true });
       const city = s.cities.find((c) => c.id === o.cityId);
-      news.push(`${city?.name ?? '어딘가'} 근처에 뛰어난 젊은이가 있다는 소문이 돈다`);
+      const name = city?.name ?? '어딘가';
+      if (o.fictional && officerGrade(o) === 'S') news.push(`${name}에 천하를 뒤흔들 기재가 숨어 있다는 소문이 돈다!`);
+      else if (o.fictional) news.push(`${name} 근처에 재주 있는 인재가 숨어 있다는 소문이 돈다`);
+      else news.push(`${name} 근처에 뛰어난 젊은이가 있다는 소문이 돈다`);
     }
   }
 

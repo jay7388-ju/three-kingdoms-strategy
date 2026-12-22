@@ -11,7 +11,7 @@ export function Portrait({ state, officer: o, width = 120, head }: { state: Game
   const src = portraitUrl({
     id: o.id, age: state.year - o.birthYear,
     leadership: base('leadership'), war: base('war'), intelligence: base('intelligence'), politics: base('politics'),
-    color: f?.color ?? '#8a8178', ruler: isRuler(state, o.id),
+    color: f?.color ?? '#8a8178', ruler: isRuler(state, o.id), female: o.female,
   });
   if (head) {
     // 얼굴 부분(원본의 가로 28%~72%, 세로 28%~64%)만 보이게 키워서 자른다

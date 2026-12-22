@@ -364,3 +364,20 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .rel-table td.war { color: #6b5b45; }
 .rel-table td.far { color: #2b252055; }
 .warn-text { color: #a8322d; font-weight: 700; }
+
+/* 9단계 2차: 장수 등급·적성·필살기 */
+.grade { display: inline-block; font-size: 13px; padding: 1px 7px; border-radius: 3px; vertical-align: middle; font-family: inherit; color: #fff; }
+.grade-S { background: linear-gradient(#e0b24a, #a8741c); box-shadow: 0 0 6px rgba(224, 178, 74, 0.7); }
+.grade-A { background: #a8322d; }
+.grade-B { background: #4a6a8a; }
+.grade-C { background: #8a8178; }
+.grade.gmini { font-size: 10px; padding: 0 4px; margin-left: 3px; line-height: 15px; text-decoration: none; }
+.apt-row { display: flex; gap: 6px; align-items: center; margin: 8px 0 2px; font-size: 13px; flex-wrap: wrap; }
+.apt { display: inline-block; padding: 0 6px; border-radius: 3px; border: 1px solid #b9ab8f; font-size: 12px; }
+.apt-S { background: #f1d48a; border-color: #a8741c; font-weight: 700; }
+.apt-A { background: #f2d6cf; border-color: #a8322d; }
+.apt-B { background: #e9e2d2; }
+.apt-C { background: #ddd8cf; color: #7a7268; }
+.ult-line { margin: 6px 0; font-size: 13px; color: #7a2420; }
+.battle-actions button.ult { background: linear-gradient(#e0b24a, #a8741c); color: #2a1a08; font-weight: 700; border-color: #7a5410; }
+.battle-actions button.ult.on { box-shadow: 0 0 0 2px #fff, 0 0 10px #e0b24a; }

@@ -28,6 +28,9 @@ export interface BattleUnit {
   duelWins?: number;
   moveBonus?: number; // 명마: 이동력 추가
   tier?: number; // 병종 단계 1~3
+  apt?: 'S' | 'A' | 'B' | 'C'; // 이 병종의 적성
+  ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
+  ultUsed?: boolean; // 이번 전투에서 필살기를 썼는가
 }
 
 export interface Capture {

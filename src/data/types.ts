@@ -32,6 +32,11 @@ export interface Officer {
   growth?: Partial<Record<keyof Stats, number>>; // 다음 레벨업 때 오를 능력치를 가리는 단련 점수
   feats?: { battles: number; wins: number; duels: number; captures: number }; // 전공
   itemBonus?: Partial<Stats>; // 가진 보물이 더해 준 능력치 (stats에 이미 들어 있다)
+  // 9단계 2차
+  female?: boolean; // 초상화·병사 그림을 여성으로
+  fictional?: boolean; // 가상 장수
+  debutYear?: number; // (예비 장수) 이 해에 나타난다
+  apt?: Partial<Record<'spear' | 'cavalry' | 'archer' | 'siege', 'S' | 'A' | 'B' | 'C'>>; // 정해 둔 병종 적성 (나머지는 능력치로)
 }
 
 export interface City {

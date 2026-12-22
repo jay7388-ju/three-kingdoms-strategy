@@ -1,3 +1,4 @@
+import { placeFictional } from './officers';
 import type { BattleState } from '../battle/types';
 import type { City, Force, Officer, Scenario } from '../data/types';
 import { nextRandom, randInt } from './random';
@@ -81,6 +82,10 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     pendingAttacks: [],
     log: [`${scenario.startYear}년 ${scenario.startMonth}월, ${scenario.title} 시작`],
   };
+  // 가상 장수: 새 게임마다 자리와 등장 시기를 정한다
+  const fic = placeFictional(scenario.startYear, g.cities, () => nextRandom(g));
+  g.officers.push(...fic.now.map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) })));
+  g.reserve = [...(g.reserve ?? []), ...fic.later.map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) }))];
   initItems(g);
   return g;
 }

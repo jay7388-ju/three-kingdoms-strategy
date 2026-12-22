@@ -1,3 +1,5 @@
+import { aiUltimate, canUltimate, ultTargets, castUltimate } from './ultimate';
+import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { nextRandom, randInt } from '../game/random';
 import { BATTLE, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
@@ -19,6 +21,8 @@ export interface UnitPlan {
   skills?: string[];
   moveBonus?: number;
   tier?: number; // 병종 단계 1~3
+  apt?: Grade; // 이 병종의 적성
+  ult?: Ultimate | null; // 필살기
 }
 
 /** 기본 지형 (도시 정보가 없을 때) */
@@ -163,6 +167,8 @@ export function createBattle(opts: {
       skills: p.skills ?? [],
       moveBonus: (p.moveBonus ?? 0) + (p.type === 'cavalry' && (p.tier ?? 1) >= 3 ? 1 : 0),
       tier: p.tier ?? 1,
+      ...(p.apt ? { apt: p.apt } : {}),
+      ...(p.ult ? { ult: p.ult, ultUsed: false } : {}),
       exp: 0,
       growth: {},
     };
@@ -255,7 +261,7 @@ export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y):
 /** 성문·성벽에 주는 예상 피해 (난수 없음) */
 export function estimateStructure(u: BattleUnit, kind: 'gate' | 'wall'): number {
   const h = STRUCT_HIT[u.type];
-  const siege = u.skills?.includes('siege') ? 1.3 : 1;
+  const siege = (u.skills?.includes('siege') ? 1.3 : 1) * aptMul(u);
   if (h.fixed) return Math.round(h[kind] * (0.6 + 0.4 * Math.min(1, u.troops / Math.max(1, u.maxTroops))) * siege);
   return Math.round(power(u) * 0.022 * h[kind] * siege);
 }
@@ -293,8 +299,11 @@ const TIER_ATK = [1, 1.12, 1.25];
 const TIER_DEF = [1, 1.08, 1.16];
 const tierOf = (u: BattleUnit) => Math.max(1, Math.min(3, u.tier ?? 1));
 
+/** 병종 적성 배수 (공격은 그대로, 방어는 절반만) */
+export const aptMul = (u: BattleUnit) => APT_MUL[u.apt ?? 'B'];
+
 function defenseMul(b: BattleState, u: BattleUnit): number {
-  let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def / TIER_DEF[tierOf(u) - 1];
+  let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def / TIER_DEF[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
   if (u.skills?.includes('ironwall')) m *= 0.9;
   const t = tileAt(b, u.x, u.y);
   if (u.side === 'defend' && (t === 'castle' || t === 'keep' || t === 'wall' || t === 'gate')) {
@@ -317,10 +326,10 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const skill = (a.type === 'cavalry' && a.skills?.includes('charge')) || (a.type === 'archer' && a.skills?.includes('archery')) ? 1.15 : 1;
   // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
   const rangedRate = a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
-  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill);
+  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a));
 }
 
-function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
+export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
   const dmg = Math.min(d.troops, Math.max(1, Math.floor(estimateDamage(b, a, d) * rate * (0.9 + nextRandom(r) * 0.2))));
   damage(b, r, d, dmg, 0);
   return dmg;
@@ -412,8 +421,17 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
   let b = b0;
   for (const u0 of b0.units.filter((u) => u.side === side && !u.routed)) {
     if (b.result) break;
-    const u = b.units.find((v) => v.id === u0.id)!;
+    let u = b.units.find((v) => v.id === u0.id)!;
     if (u.routed || u.done) continue;
+    // 필살기: 지금 자리에서 효과가 크면 먼저 쓴다 (돌파류는 쓰고 나서 계속 움직인다)
+    if (u.confused <= 0) {
+      const ub = aiUltimate(b, r, u);
+      if (ub) {
+        b = ub;
+        u = b.units.find((v) => v.id === u0.id)!;
+        if (u.routed || u.done || b.result) continue;
+      }
+    }
     const enemies = alive(b, side === 'attack' ? 'defend' : 'attack');
     if (!enemies.length) break;
     const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
@@ -450,6 +468,11 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     if (bestSpot && bestTarget && !(u.intelligence >= 80 && bestScore < 400)) {
       if (bestSpot[0] !== u.x || bestSpot[1] !== u.y) b = moveUnit(b, u.id, bestSpot[0], bestSpot[1]);
       if (b.result) break;
+      const mu = b.units.find((v) => v.id === u.id)!;
+      if (canUltimate(b, mu) && ['smash', 'volley', 'charge'].includes(mu.ult!.kind) && ultTargets(b, mu).some((t) => t.id === bestTarget!.id) && bestTarget.troops >= 800) {
+        b = castUltimate(b, r, u.id, bestTarget.id);
+        continue;
+      }
       b = attackUnit(b, r, u.id, bestTarget.id);
       continue;
     }

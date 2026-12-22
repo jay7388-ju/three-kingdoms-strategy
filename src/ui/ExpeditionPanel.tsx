@@ -1,3 +1,4 @@
+import { aptitudeOf, aptKeyOf, ultimateOf } from '../game/officers';
 import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
@@ -57,12 +58,12 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
           const v = picked[o.id];
           return (
             <li key={o.id} className={v.on ? 'on' : ''}>
-              <label><input type="checkbox" checked={v.on} onChange={(e) => upd(o.id, { on: e.target.checked })} /> <b>{o.name}</b> <small>통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence}</small></label>
+              <label><input type="checkbox" checked={v.on} onChange={(e) => upd(o.id, { on: e.target.checked })} /> <b>{o.name}</b>{ultimateOf(o.id) && <small className="ult-line"> ★{ultimateOf(o.id)!.name}</small>} <small>통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence}</small></label>
               {v.on && (
                 <span className="row">
                   <select value={v.type} onChange={(e) => upd(o.id, { type: e.target.value as UnitType })}>
                     {(Object.keys(UNIT_INFO) as UnitType[]).filter((t) => !isEngine(t) || enginesOf(city)[t] > 0 || v.type === t).map((t) => (
-                      <option key={t} value={t}>{isEngine(t) ? `${ENGINE_INFO[t].name} (${enginesOf(city)[t]}대)` : tierName(t, tiersOf(city)[t])}</option>
+                      <option key={t} value={t}>{isEngine(t) ? `${ENGINE_INFO[t].name} (${enginesOf(city)[t]}대)` : tierName(t, tiersOf(city)[t])} · 적성 {aptitudeOf(o)[aptKeyOf(t)]}</option>
                     ))}
                   </select>
                   <input type="number" step={500} min={MIN_UNIT_TROOPS} value={v.troops} onChange={(e) => upd(o.id, { troops: Math.max(0, Number(e.target.value) || 0) })} /> 명

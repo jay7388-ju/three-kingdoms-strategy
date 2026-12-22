@@ -1,3 +1,4 @@
+import { aptitudeOf, aptKeyOf, ultimateOf } from './officers';
 import { createBattle, type UnitPlan } from '../battle/battle';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
 import type { UnitType } from '../battle/types';
@@ -21,9 +22,13 @@ export interface ExpeditionPick {
 /** 장수 능력에 맞는 병종 추천 */
 export function suggestType(o: Officer): 'spear' | 'cavalry' | 'archer' {
   const { war, intelligence, leadership } = o.stats;
-  if (intelligence >= war + 10) return 'archer';
-  if (war >= 85 || war > leadership) return 'cavalry';
-  return 'spear';
+  const old = intelligence >= war + 10 ? 'archer' : war >= 85 || war > leadership ? 'cavalry' : 'spear';
+  // 적성이 가장 높은 병종 중에서 (같으면 능력치로 고르던 병종)
+  const a = aptitudeOf(o);
+  const rank = (k: 'spear' | 'cavalry' | 'archer') => 'SABC'.indexOf(a[k]);
+  const best = Math.min(rank('spear'), rank('cavalry'), rank('archer'));
+  if (rank(old) === best) return old;
+  return (['cavalry', 'spear', 'archer'] as const).find((k) => rank(k) === best)!;
 }
 
 export const MIN_UNIT_TROOPS = 1000;
@@ -66,6 +71,8 @@ const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
   skills: o.skills, moveBonus: hasHorse(s, o.id) ? ITEM_RULES.horseMove : 0,
   tier: isEngine(type) ? 1 : tiersOf(city)[type],
+  apt: aptitudeOf(o)[aptKeyOf(type)],
+  ult: ultimateOf(o.id),
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */

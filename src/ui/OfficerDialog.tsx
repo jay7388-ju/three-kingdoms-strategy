@@ -5,6 +5,7 @@ import { bonusText, itemsOf, ITEM_RULES, KIND_NAME } from '../game/items';
 import { ageOf, deathChance } from '../game/life';
 import { useState } from 'react';
 import { Portrait } from './Portrait';
+import { APT_NAME, ULT_KIND, aptitudeOf, officerGrade, ultimateOf, type AptKey } from '../game/officers';
 
 /** 장수 정보 창: 능력치, 레벨, 특기, 전공 */
 export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: GameState; officer: Officer; onClose: () => void; onGrant?: (itemId: string, toId: string) => void }) {
@@ -24,7 +25,7 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
         <div className="officer-head">
           <Portrait state={state} officer={o} width={112} />
           <div>
-            <h2>{o.name}{o.courtesy && <small> 자 {o.courtesy}</small>}</h2>
+            <h2>{o.name}{o.courtesy && <small> 자 {o.courtesy}</small>} <span className={`grade grade-${officerGrade(o)}`} title="장수 등급 (능력치 합계나 가장 뛰어난 능력치로 정해요)">{officerGrade(o)}급</span></h2>
             <p className="small">
               {f ? f.name : '재야'}{isRuler(state, o.id) ? ' · 군주' : ''} · {cityById(state, o.cityId).name} · {age}세
               {!isRuler(state, o.id) && o.forceId && ` · 충성 ${o.loyalty}`}
@@ -50,6 +51,12 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
             ))}
           </tbody>
         </table>
+
+        <div className="apt-row">
+          <b>병종 적성</b>
+          {(Object.keys(APT_NAME) as AptKey[]).map((k) => { const g = aptitudeOf(o)[k]; return <span key={k} className={`apt apt-${g}`}>{APT_NAME[k]} {g}</span>; })}
+        </div>
+        {ultimateOf(o.id) && <p className="ult-line"><b>필살기 ★ {ultimateOf(o.id)!.name}</b> <small>{ULT_KIND[ultimateOf(o.id)!.kind].desc} (전투마다 한 번)</small></p>}
 
         <h3>특기</h3>
         {o.skills.length === 0 && <p className="small">아직 없어요. 레벨 {GROWTH.skillLevels.join('·')}에 새로 익힐 수 있어요.</p>}

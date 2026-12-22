@@ -7,7 +7,7 @@ export const STAT_NAME: Record<StatKey, string> = { leadership: '통솔', war: '
 /** 특기. 효과는 10~30%로 작게: 있으면 좋지만 판을 깨지는 않는다 */
 export type SkillId =
   | 'charge' | 'ironwall' | 'archery' | 'strategist' | 'fireMaster' | 'inspire' | 'duelist' | 'insight'
-  | 'fame' | 'farming' | 'commerce' | 'builder' | 'drill' | 'virtue' | 'eloquence';
+  | 'fame' | 'farming' | 'commerce' | 'builder' | 'drill' | 'virtue' | 'eloquence' | 'siege' | 'defender';
 
 export const SKILLS: Record<SkillId, { name: string; desc: string; kind: 'battle' | 'domestic' }> = {
   charge: { name: '돌격', desc: '기병으로 공격할 때 피해 +15%', kind: 'battle' },
@@ -18,6 +18,8 @@ export const SKILLS: Record<SkillId, { name: string; desc: string; kind: 'battle
   inspire: { name: '고무', desc: '고무로 올리는 사기 +50%', kind: 'battle' },
   duelist: { name: '일기', desc: '일기토 명중 +8%', kind: 'battle' },
   insight: { name: '간파', desc: '이 부대를 노린 계략 성공률 −15%', kind: 'battle' },
+  siege: { name: '공성', desc: '성문·성벽에 주는 피해 +30%', kind: 'battle' },
+  defender: { name: '수성', desc: '성 안에서 받는 피해 −15%', kind: 'battle' },
   fame: { name: '명성', desc: '징병으로 모으는 병사 +25%', kind: 'domestic' },
   farming: { name: '농정', desc: '농업 개발 +30%', kind: 'domestic' },
   commerce: { name: '상재', desc: '상업 개발 +30%', kind: 'domestic' },
@@ -45,6 +47,8 @@ function fittingSkills(st: Stats): SkillId[] {
   const c: [SkillId, number][] = [
     ['charge', st.war + st.leadership / 2 - 120],
     ['ironwall', st.leadership - 80],
+    ['siege', st.leadership / 2 + st.intelligence / 2 - 82],
+    ['defender', st.leadership / 2 + st.politics / 2 - 80],
     ['archery', st.leadership / 2 + st.intelligence / 2 - 72],
     ['strategist', st.intelligence - 82],
     ['fireMaster', st.intelligence - 86],
