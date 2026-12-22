@@ -10,7 +10,7 @@ import { cityById, createGame, officerById, type GameState } from './state';
 import { isRecluse } from './story';
 import { resolveBattle, startExpedition } from './war';
 
-const [s189, s208] = SCENARIOS;
+const [s189, s207, s208] = SCENARIOS;
 const top = (s: GameState) => s.eventQueue![0];
 /** 그 사건이 맨 앞에 올 때까지 다른 알림을 넘긴다 */
 const upTo = (s: GameState, id: string) => { while (s.eventQueue?.length && top(s).eventId !== id) s = resolveNotice(s, top(s).options ? 1 : undefined); return s; };
@@ -79,6 +79,49 @@ describe('삼고초려', () => {
     cityById(s, 'xiangyang').forceId = 'caocao';
     expect(zhuge(runEvents(s)).forceId).toBeNull();
     expect(isRecluse(s, 'zhugeliang')).toBe(false);
+  });
+});
+
+describe('207년 시나리오', () => {
+  const start = (player = 'liubei') => runEvents(createGame(s207, 4, 'normal', player));
+  it('유비로 시작하면 첫 화면에 와룡의 소문이 나오고, 석 달째에 제갈량을 얻는다', () => {
+    let s = start();
+    expect(top(s).eventId).toBe('sango-rumor');
+    s = nextMonth(resolveNotice(resolveNotice(s, 0), 0));
+    s = nextMonth(resolveNotice(s, 0));
+    s = resolveNotice(s, 0);
+    expect(zhuge(s)).toMatchObject({ forceId: 'liubei', loyalty: 100 });
+    expect(s.month).toBe(3);
+  });
+  it('유비와 유표는 동맹으로 시작한다', () => {
+    expect(pactBetween(createGame(s207, 4), 'liubei', 'liubiao')).toMatchObject({ kind: 'alliance', until: 24 });
+  });
+  const at208 = (player = 'liubei') => runEvents({ ...clear(start(player)), year: 208, month: 8, monthsPlayed: 19 });
+  const sound = (s: GameState) => {
+    for (const o of s.officers) if (o.forceId && !o.captiveOf) expect(cityById(s, o.cityId).forceId, o.name).toBe(o.forceId);
+    for (const f of s.forces) if (s.cities.some((c) => c.forceId === f.id)) expect(officerById(s, f.rulerId).forceId, f.name).toBe(f.id);
+  };
+  it('유표의 부탁: 맡으면 양양을, 사양하면 충성을 얻고, 유기가 남은 땅을 잇는다', () => {
+    const ask = upTo(at208(), 'liubiao-death');
+    expect(top(ask).options).toHaveLength(2);
+    const yes = resolveNotice(ask, 0), no = resolveNotice(ask, 1);
+    expect([yes, no].map((s) => cityById(s, 'xiangyang').forceId)).toEqual(['liubei', 'caocao']);
+    for (const s of [yes, no]) {
+      expect(cityById(s, 'jiangling').forceId).toBe('caocao');
+      expect(s.forces.find((f) => f.id === 'liubiao')!.rulerId).toBe('liuqi');
+      expect(s.officers.some((o) => o.id === 'liubiao')).toBe(false);
+      sound(s);
+    }
+    expect(officerById(no, 'sunqian').loyalty).toBe(officerById(ask, 'sunqian').loyalty + 5);
+  });
+  it('유비가 아니면 저절로 갈라지고, 남은 도시가 없으면 유기는 유비에게 간다', () => {
+    expect(cityById(at208('sunquan'), 'xiangyang').forceId).toBe('caocao');
+    const s = clear(start('sunquan'));
+    for (const id of ['jiangxia', 'changsha']) cityById(s, id).forceId = 'sunquan';
+    for (const o of s.officers) if (o.forceId === 'liubiao') o.cityId = 'xiangyang';
+    const e = runEvents({ ...s, year: 208, month: 8, monthsPlayed: 19 });
+    expect(officerById(e, 'liuqi').forceId).toBe('liubei');
+    sound(e);
   });
 });
 

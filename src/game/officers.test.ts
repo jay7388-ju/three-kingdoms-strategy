@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import s189 from '../data/scenario-189.json';
+import s207 from '../data/scenario-207.json';
 import s208 from '../data/scenario-208.json';
 import type { Scenario } from '../data/types';
 import { createGame } from './state';
@@ -10,7 +11,7 @@ import { createBattle, estimateDamage } from '../battle/battle';
 import { castUltimate, ultTargets } from '../battle/ultimate';
 import type { UnitType } from '../battle/types';
 
-const scenarios = [s189, s208] as unknown as Scenario[];
+const scenarios = [s189, s207, s208] as unknown as Scenario[];
 
 describe('장수 등급·적성', () => {
   it('합계로도, 한 분야로도 등급이 정해진다', () => {
@@ -51,11 +52,11 @@ describe('장수 등급·적성', () => {
 });
 
 describe('장수 수와 배치', () => {
-  it.each(scenarios.map((s) => [s.startYear, s] as const))('%i년: 역사 장수와 가상 장수 합쳐 80~90명, id가 겹치지 않고 세력 장수는 자기 도시에 있다', (_, sc) => {
+  it.each(scenarios.map((s) => [s.startYear, s] as const))('%i년: 역사 장수와 가상 장수 합쳐 80~95명, id가 겹치지 않고 세력 장수는 자기 도시에 있다', (_, sc) => {
     const g = createGame(sc, 1);
     const all = [...g.officers, ...(g.reserve ?? []).filter((o) => o.fictional)]; // 시나리오의 젊은 인재(예비)는 빼고 센다
     expect(all.length).toBeGreaterThanOrEqual(80);
-    expect(all.length).toBeLessThanOrEqual(92);
+    expect(all.length).toBeLessThanOrEqual(95);
     expect(new Set(all.map((o) => o.id)).size).toBe(all.length);
     for (const o of g.officers) {
       const c = g.cities.find((x) => x.id === o.cityId);

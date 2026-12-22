@@ -20,7 +20,7 @@ export type ChoiceResult = Omit<EventNotice, 'eventId'> & { eventId?: string };
 
 export interface HistEvent {
   id: string;
-  scenario: string; // 시나리오 id
+  scenario: string | string[]; // 시나리오 id (여럿이면 그 모두에서)
   year: number;
   month: number; // 이 날짜 이후 조건이 맞는 첫 달에 한 번 일어난다
   until?: number; // 이 해가 지나면 더는 일어나지 않는다
@@ -138,15 +138,15 @@ export const EVENTS: HistEvent[] = [
 
   // ── 208년 적벽대전 ──
   {
-    id: 'sun-liu-alliance', scenario: '208-red-cliffs', year: 208, month: 9, until: 208,
+    id: 'sun-liu-alliance', scenario: ['207-three-visits', '208-red-cliffs'], year: 208, month: 9, until: 208,
     when: (s) => forceAlive(s, 'sunquan') && forceAlive(s, 'liubei') && owns(s, 'caocao', 'jiangling'),
     run: (s) => {
       addPact(s, 'sunquan', 'liubei', 'alliance');
-      return { eventId: 'sun-liu-alliance', title: '손유 동맹', text: '제갈량이 강동으로 건너가 손권을 설득했다. 손권과 유비가 조조에 맞서 2년 동맹을 맺는다.' };
+      return { eventId: 'sun-liu-alliance', title: '손유 동맹', text: `${officer(s, 'zhugeliang')?.forceId === 'liubei' ? '제갈량이' : '유비의 사신이'} 강동으로 건너가 손권을 설득했다. 손권과 유비가 조조에 맞서 2년 동맹을 맺는다.` };
     },
   },
   {
-    id: 'red-cliffs', scenario: '208-red-cliffs', year: 208, month: 11, until: 209,
+    id: 'red-cliffs', scenario: ['207-three-visits', '208-red-cliffs'], year: 208, month: 11, until: 209,
     when: (s) => owns(s, 'caocao', 'jiangling') && forceAlive(s, 'sunquan') && rulerOfForce(s, 'caocao', 'caocao'),
     run: (s) => {
       if (playerForce(s).id === 'caocao') {
@@ -165,7 +165,7 @@ export const EVENTS: HistEvent[] = [
     },
   },
   {
-    id: 'zhouyu-death', scenario: '208-red-cliffs', year: 210, month: 12, until: 212,
+    id: 'zhouyu-death', scenario: ['207-three-visits', '208-red-cliffs'], year: 210, month: 12, until: 212,
     when: (s) => alive(s, 'zhouyu'),
     run: (s) => {
       const o = officer(s, 'zhouyu')!;
@@ -175,7 +175,7 @@ export const EVENTS: HistEvent[] = [
     },
   },
   {
-    id: 'mateng-death', scenario: '208-red-cliffs', year: 211, month: 7, until: 213,
+    id: 'mateng-death', scenario: ['207-three-visits', '208-red-cliffs'], year: 211, month: 7, until: 213,
     when: (s) => rulerOfForce(s, 'mateng', 'mateng') && alive(s, 'machao'),
     run: (s) => {
       const next = killOfficer(s, 'mateng');
@@ -229,7 +229,7 @@ export function runEvents(state: GameState): GameState {
   const notices: EventNotice[] = [];
   const date = s.year * 12 + s.month;
   for (const e of EVENTS) {
-    if (e.scenario !== s.scenarioId || fired.has(e.id)) continue;
+    if (![e.scenario].flat().includes(s.scenarioId) || fired.has(e.id)) continue;
     if (date < e.year * 12 + e.month) continue;
     if (e.until !== undefined && s.year > e.until) { fired.add(e.id); continue; }
     if (!e.when(s)) continue;

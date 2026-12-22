@@ -7,7 +7,7 @@ import { createGame, isRuler, officerById, playerForce } from './state';
 import { executePrisoner } from './prisoners';
 import { startExpedition } from './war';
 
-const [s189, s208] = SCENARIOS;
+const [s189, , s208] = SCENARIOS;
 
 describe('보물', () => {
   it('처음부터 가진 보물의 능력치가 더해져 있다', () => {
