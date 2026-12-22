@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, type Ticker } from 'pixi.js';
+import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
+import { getSettings, play } from '../audio/sound';
+import { unitSprite } from './unitSprite';
+import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain } from '../battle/types';
 import { UNIT_INFO } from '../battle/rules';
 
@@ -17,13 +20,20 @@ export interface Highlight {
 interface Props {
   battle: BattleState;
   colors: { attack: number; defend: number };
+  /** 병사 그림에 쓸 장수 얼굴 정보 (부대 officerId → 초상화 입력) */
+  faces?: Record<string, PortraitInput & { ruler: boolean }>;
   highlight: Highlight;
   onTile: (x: number, y: number) => void;
 }
 
-const TERRAIN_COLOR: Record<Terrain, number> = {
+const INK_COLORS: Record<Terrain, number> = {
   plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0,
 };
+/** 병사 그림과 어울리는 들판 빛 (의용군 전기 느낌) */
+const FIELD_COLORS: Record<Terrain, number> = {
+  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86,
+};
+let TERRAIN_COLOR = INK_COLORS;
 
 function rng(seed: number) {
   return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -37,6 +47,7 @@ function shade(c: number, f: number) {
 
 /** 지형 칸을 수묵 담채풍으로 그린다 */
 function drawTerrain(b: BattleState): Container {
+  TERRAIN_COLOR = getSettings().units === 'sprite' ? FIELD_COLORS : INK_COLORS;
   const c = new Container();
   const g = new Graphics();
   const r = rng(11);
@@ -133,11 +144,49 @@ interface Token {
   lunge: { dx: number; dy: number; t: number } | null;
   fade: number; // 무너질 때 사라지는 정도
   phase: number;
+  soldier: Sprite | null; // 병사 그림 모드
+  frames: Texture[];
 }
 
 interface Snap { troops: number; x: number; y: number; done: boolean; routed: boolean; side: string }
 
 const WOOD = 0xd9b98a;
+const texOf = new WeakMap<HTMLCanvasElement, Texture>();
+const tex = (cv: HTMLCanvasElement) => { let t = texOf.get(cv); if (!t) { t = Texture.from(cv); t.source.scaleMode = 'nearest'; texOf.set(cv, t); } return t; };
+
+/** 병사 그림 모드: 도트 병사 + 이름 + 막대 */
+function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, face: (PortraitInput & { ruler: boolean }) | undefined) {
+  const { body } = t;
+  body.removeChildren().forEach((c) => c.destroy({ children: true }));
+  t.flag.clear();
+  const hex = '#' + col.toString(16).padStart(6, '0');
+  const input = { type: u.type, color: hex, officer: face ?? null, ruler: face?.ruler ?? false };
+  t.frames = [0, 1, 2].map((f) => tex(unitSprite(input, f as 0 | 1 | 2)));
+  const g = new Graphics();
+  if (selected) g.ellipse(0, 16, 24, 9).fill({ color: 0xfff3c4, alpha: 0.45 }).stroke({ width: 2.5, color: 0xfff3c4 });
+  g.ellipse(0, 17, 17, 6).fill({ color: 0x000000, alpha: 0.3 });
+  g.ellipse(0, 17, 17, 6).stroke({ width: 2, color: col, alpha: 0.9 });
+  body.addChild(g);
+  const sp = new Sprite(t.frames[0]);
+  sp.anchor.set(0.5, 0.86);
+  sp.scale.set(u.side === 'defend' ? -0.95 : 0.95, 0.95); // 수비군은 왼쪽을 본다
+  sp.position.set(0, 18);
+  if (u.done) sp.tint = 0x8a8a8a;
+  body.addChild(sp);
+  t.soldier = sp;
+  const bars = new Graphics();
+  const w = 36;
+  bars.rect(-w / 2, 22, w, 4).fill({ color: INK, alpha: 0.6 });
+  bars.rect(-w / 2, 22, (w * u.troops) / u.maxTroops, 4).fill(0x7cc15a);
+  bars.rect(-w / 2, 26, w, 3).fill({ color: INK, alpha: 0.6 });
+  bars.rect(-w / 2, 26, (w * u.morale) / 100, 3).fill(0xe6b33a);
+  if (u.confused > 0) for (let k = 0; k < 3; k++) bars.circle(-12 + k * 12, -34, 3.5).fill(0xf4d03f).stroke({ width: 1, color: INK });
+  body.addChild(bars);
+  const name = new Text({ text: u.name.slice(0, 4), style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 11, fill: 0xffffff, stroke: { color: 0x1a120c, width: 3 } }), resolution: 3 });
+  name.anchor.set(0.5, 0);
+  name.position.set(0, 29);
+  body.addChild(name);
+}
 const WOOD_DARK = 0xb08a58;
 
 function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
@@ -182,12 +231,12 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: 1, color: INK });
 }
 
-export function BattleView({ battle, colors, highlight, onTile }: Props) {
+export function BattleView({ battle, colors, faces, highlight, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; units: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string } | null>(null);
-  const propsRef = useRef({ battle, colors, highlight, onTile });
+  const propsRef = useRef({ battle, colors, faces, highlight, onTile });
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -248,6 +297,13 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
             ox += Math.sin(t.shake * 2.2) * 4 * Math.min(1, t.shake / 10);
           }
           t.body.position.set(ox, oy);
+          if (t.soldier && t.frames.length === 3) {
+            // 걷는 중이면 걸음 그림, 돌진 중이면 공격 그림, 아니면 가끔 숨쉬듯 들썩
+            const walking = Math.abs(t.tx - t.node.x) + Math.abs(t.ty - t.node.y) > 1.5;
+            const f = t.lunge ? 2 : walking ? (Math.floor(t.phase * 3) % 2 ? 1 : 0) : 0;
+            t.soldier.texture = t.frames[f];
+            t.soldier.y = 18 + (walking ? 0 : Math.sin(t.phase * 1.5) * 0.6);
+          }
           t.phase += dt * 0.08;
           t.flag.skew.y = Math.sin(t.phase) * 0.06;
           t.node.zIndex = t.node.y;
@@ -279,7 +335,7 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
   }, []);
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
-  useEffect(() => { propsRef.current = { battle, colors, highlight, onTile }; draw(); });
+  useEffect(() => { propsRef.current = { battle, colors, faces, highlight, onTile }; draw(); });
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
@@ -320,7 +376,8 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
   function draw() {
     const L = layersRef.current;
     if (!L) return;
-    const { battle: b, colors, highlight } = propsRef.current;
+    const { battle: b, colors, highlight, faces } = propsRef.current;
+    let movedAny = false;
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
       const [x, y] = key.split(',').map(Number);
@@ -349,14 +406,18 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
         node.addChild(flag, body);
         node.position.set(px, py);
         L.units.addChild(node);
-        t = { node, body, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6 };
+        t = { node, body, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6, soldier: null, frames: [] };
         tokens.set(u.id, t);
       }
+      if (t.tx !== px || t.ty !== py) movedAny = true;
       t.tx = px; t.ty = py;
-      drawToken(t, u, u.side === 'attack' ? colors.attack : colors.defend, u.id === highlight.selected);
+      const col = u.side === 'attack' ? colors.attack : colors.defend;
+      if (getSettings().units === 'sprite') drawSoldier(t, u, col, u.id === highlight.selected, u.officerId ? faces?.[u.officerId] : undefined);
+      else { t.soldier = null; drawToken(t, u, col, u.id === highlight.selected); }
     }
 
     // 지난 그림과 비교해 맞은 부대·친 부대를 찾아 연출한다
+    let hits = 0, arrows = 0;
     if (prev) {
       for (const u of b.units) {
         const p = prev.snap.get(u.id);
@@ -379,11 +440,19 @@ export function BattleView({ battle, colors, highlight, onTile }: Props) {
           const score = d - (pa && !pa.done && a.done ? 10 : 0);
           if (!best || score < best.score) best = { t: ta, score, archer: a.type === 'archer' && d > 1 };
         }
+        hits++;
         if (best) {
-          if (best.archer) arrow(best.t, t);
+          if (best.archer) { arrow(best.t, t); arrows++; }
           else best.t.lunge = { dx: (t.tx - best.t.tx) * 0.35, dy: (t.ty - best.t.ty) * 0.35, t: 0 };
         }
       }
+    }
+    if (prev) {
+      if (arrows) play('arrow');
+      if (fireHit) play('fire');
+      if (hits) setTimeout(() => play('hit'), arrows ? 250 : 80);
+      else if (movedAny) play('move');
+      if (b.units.some((u) => u.routed && !prev.snap.get(u.id)?.routed)) setTimeout(() => play('rout'), 300);
     }
     prevRef.current = {
       snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, done: u.done, routed: u.routed, side: u.side }])),

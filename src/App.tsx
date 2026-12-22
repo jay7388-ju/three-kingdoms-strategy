@@ -14,12 +14,15 @@ import { OfferDialog } from './ui/OfferDialog';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
 import { InkWipe } from './ui/InkWipe';
+import { play, setMood } from './audio/sound';
+import { SettingsButton } from './ui/SettingsDialog';
 import './App.css';
 
 
 export default function App() {
   // 자동 테스트(?debug)는 제목 화면을 건너뛰고 바로 시작한다
   const [game, setGame] = useState<GameState | null>(() => (location.search.includes('debug') ? createGame(SCENARIOS[0]) : null));
+  useEffect(() => { if (!game) setMood('title'); }, [game]);
   if (!game) return <TitleScreen scenarios={SCENARIOS} onStart={setGame} />;
   return <Game initial={game} onQuit={() => setGame(null)} />;
 }
@@ -33,6 +36,9 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     if (location.search.includes('debug')) Object.assign(window, { __state: state, __setState: setState });
   }, [state]);
   const player = playerForce(state);
+  useEffect(() => { setMood(state.battle ? 'battle' : 'map'); }, [state.battle]);
+  const outcome = state.outcome;
+  useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
   const city = state.cities.find((c) => c.id === selected) ?? null;
 
   const idle = state.officers.filter((o) => {
@@ -67,13 +73,14 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         <span className="idle">명령 대기 장수 {idle}명</span>
         <span className="spacer" />
+        <SettingsButton />
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         <button className="ghost" onClick={() => { saveGame(state); setToast({ text: '저장했어요', ok: true }); }}>저장</button>
         <button className="ghost" disabled={!savedAt()} onClick={() => {
           const s = loadGame();
           if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
         }}>불러오기</button>
-        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); }}>턴 종료</button>
+        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); }}>턴 종료</button>
       </header>
       {state.outcome && (
         <div className="duel">

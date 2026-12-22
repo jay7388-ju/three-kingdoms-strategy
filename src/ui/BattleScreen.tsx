@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CutIn } from './CutIn';
+import { play } from '../audio/sound';
 import { alive, attackUnit, endBattleTurn, estimateDamage, moveUnit, reachable, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { DuelDialog } from './DuelDialog';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
-import { cityById, forceOf, playerForce, type GameState } from '../game/state';
+import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
+import type { PortraitInput } from '../render/portrait';
 import { resolveBattle } from '../game/war';
 import { autoBattleKeepPlayer } from '../game/autoplay';
 import { BattleView, type Highlight } from '../render/BattleView';
@@ -119,6 +121,22 @@ export function BattleScreen({ state, setState }: Props) {
     setState({ ...state, battle: nb });
   };
 
+  // 병사 그림이 초상화와 같은 차림을 하도록 장수 얼굴 정보를 넘긴다
+  const faces = useMemo(() => {
+    const m: Record<string, PortraitInput & { ruler: boolean }> = {};
+    for (const u of b.units) {
+      const o = u.officerId ? state.officers.find((x) => x.id === u.officerId) : null;
+      if (!o) continue;
+      const bonus = o.itemBonus ?? {};
+      const base = (k: keyof typeof o.stats) => o.stats[k] - (bonus[k] ?? 0);
+      m[o.id] = { id: o.id, age: state.year - o.birthYear, leadership: base('leadership'), war: base('war'), intelligence: base('intelligence'), politics: base('politics'), color: '#888888', ruler: isRuler(state, o.id) };
+    }
+    return m;
+  }, [b.units, state]);
+
+  const result = b.result;
+  useEffect(() => { if (result) play(((result === 'attackerWin') === (mySide === 'attack')) ? 'victory' : 'defeat'); }, [result, mySide]);
+
   const idle = alive(b, mySide).filter((u) => !u.done).length;
   const won = b.result && ((b.result === 'attackerWin') === (mySide === 'attack'));
 
@@ -126,7 +144,7 @@ export function BattleScreen({ state, setState }: Props) {
     <main className="body">
       <div className="map-wrap">
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
-          colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} />
+          colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
         {b.result && !b.lastDuel && (

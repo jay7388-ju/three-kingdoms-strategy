@@ -186,3 +186,45 @@ export const SEASON_TINT: Record<string, { color: number; alpha: number }> = {
   가을: { color: 0xf2d9b4, alpha: 0.45 },
   겨울: { color: 0xdfe6ee, alpha: 0.55 },
 };
+
+/** 계절 날씨 알갱이: 봄 꽃잎, 여름 비, 가을 낙엽, 겨울 눈. 화면에 붙어 흘러간다 */
+export interface Weather {
+  layer: import('pixi.js').Container;
+  season: string;
+  parts: { g: Graphics; vx: number; vy: number; spin: number; sway: number }[];
+}
+
+const WEATHER_LOOK: Record<string, { n: number; draw: (g: Graphics, r: () => number) => void; vx: [number, number]; vy: [number, number] }> = {
+  봄: { n: 45, vx: [0.3, 0.8], vy: [0.35, 0.8], draw: (g, r) => { g.ellipse(0, 0, 4 + r() * 2, 2.4).fill({ color: r() < 0.5 ? 0xf2b8c6 : 0xf7d4dc, alpha: 0.85 }); } },
+  여름: { n: 70, vx: [-0.6, -0.3], vy: [7, 10], draw: (g) => { g.moveTo(0, 0).lineTo(-1.5, 14).stroke({ width: 1, color: 0x6c8790, alpha: 0.35 }); } },
+  가을: { n: 35, vx: [0.4, 1.1], vy: [0.5, 1.1], draw: (g, r) => { const c = [0xc8642c, 0xd99a3c, 0x9c4a26][Math.floor(r() * 3)]; g.moveTo(0, -5).quadraticCurveTo(4, 0, 0, 5).quadraticCurveTo(-4, 0, 0, -5).fill({ color: c, alpha: 0.85 }); } },
+  겨울: { n: 90, vx: [-0.3, 0.3], vy: [0.4, 1.0], draw: (g, r) => { g.circle(0, 0, 1.2 + r() * 2).fill({ color: 0xffffff, alpha: 0.9 }); } },
+};
+
+export function makeWeather(layer: import('pixi.js').Container, season: string, w: number, h: number): Weather {
+  layer.removeChildren().forEach((c) => c.destroy());
+  const look = WEATHER_LOOK[season] ?? WEATHER_LOOK['봄'];
+  let seed = season.charCodeAt(0);
+  const r = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const parts: Weather['parts'] = [];
+  for (let i = 0; i < look.n; i++) {
+    const g = new Graphics();
+    look.draw(g, r);
+    g.position.set(r() * w, r() * h);
+    g.rotation = r() * Math.PI;
+    layer.addChild(g);
+    parts.push({ g, vx: look.vx[0] + r() * (look.vx[1] - look.vx[0]), vy: look.vy[0] + r() * (look.vy[1] - look.vy[0]), spin: (r() - 0.5) * 0.06, sway: r() * 6 });
+  }
+  return { layer, season, parts };
+}
+
+export function stepWeather(wx: Weather, dt: number, w: number, h: number, time: number) {
+  for (const p of wx.parts) {
+    p.g.x += (p.vx + Math.sin(time * 0.02 + p.sway) * 0.3) * dt;
+    p.g.y += p.vy * dt;
+    p.g.rotation += p.spin * dt;
+    if (p.g.y > h + 20) { p.g.y = -20; p.g.x = Math.random() * w; }
+    if (p.g.x > w + 20) p.g.x = -20;
+    if (p.g.x < -20) p.g.x = w + 20;
+  }
+}

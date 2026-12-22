@@ -1,3 +1,4 @@
+import { SettingsButton } from './SettingsDialog';
 import { InkWipe } from './InkWipe';
 import { useState } from 'react';
 import type { Scenario } from '../data/types';
@@ -34,6 +35,7 @@ export function TitleScreen({ scenarios, onStart }: Props) {
   return (
     <div className="title-screen">
       <InkWipe />
+      <div className="title-corner"><SettingsButton className="ghost-title" /></div>
       <div className="title-box">
         <h1>삼국지 전략</h1>
         <p className="sub">수묵으로 그린 천하를 다투는 턴제 전략</p>

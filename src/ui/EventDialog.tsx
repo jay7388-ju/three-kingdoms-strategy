@@ -1,9 +1,13 @@
 import { resolveNotice } from '../game/events';
 import type { GameState } from '../game/state';
+import { useEffect } from 'react';
+import { play } from '../audio/sound';
 
 /** 역사 사건 알림. 선택지가 있으면 고르게 한다. */
 export function EventDialog({ state, setState }: { state: GameState; setState: (s: GameState) => void }) {
   const n = (state.eventQueue ?? [])[0];
+  const title = n?.title;
+  useEffect(() => { if (title) play('event'); }, [title]);
   if (!n) return null;
   return (
     <div className="duel">

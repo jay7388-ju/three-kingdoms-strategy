@@ -296,3 +296,20 @@
 .duel-vs .fighter:last-child { animation: cut-in-right .5s cubic-bezier(.2,.9,.3,1.1) both; }
 .duel-vs .vs { font-family: var(--title-font); font-weight: 400 !important; font-size: 44px !important; animation: cut-stamp .4s .35s cubic-bezier(.3,1.6,.5,1) both; }
 @media (prefers-reduced-motion: reduce) { .cutin, .cutin-band, .cutin-portrait, .cutin-text, .duel-vs .fighter, .duel-vs .vs { animation: none !important; } }
+
+/* ===== 7단계 4차: 설정·화면 효과 ===== */
+.settings-box { width: 440px; max-width: 92%; }
+.set-row { display: grid; grid-template-columns: 80px 1fr 110px; align-items: center; gap: 10px; margin: 12px 0; }
+.set-row > span { font-weight: 600; }
+.set-row small { opacity: .7; font-size: 12px; }
+.set-row input[type=range] { accent-color: var(--seal); }
+.set-pick { display: flex; gap: 6px; }
+.set-pick button { flex: 1; padding: 5px 8px; font-family: inherit; background: #fffaf0; border: 1px solid #2b252055; border-radius: 4px; cursor: pointer; }
+.set-pick button.on { border: 2px solid var(--seal); background: #fff3e6; font-weight: 700; }
+.settings-box > .end-turn { display: block; margin: 14px auto 0; padding: 8px 26px; }
+.title-corner { position: fixed; top: 16px; right: 20px; z-index: 3; }
+.ghost-title { padding: 6px 14px; font-family: inherit; background: #f5ecd7cc; border: 1px solid #2b252066; border-radius: 4px; cursor: pointer; }
+/* 화면 효과 낮음: 전환·컷인 움직임을 줄인다 */
+:root[data-fx=low] .ink-wipe { display: none; }
+:root[data-fx=low] .cutin, :root[data-fx=low] .cutin * { animation-duration: .01s !important; animation-delay: 0s !important; }
+:root[data-fx=low] .duel { backdrop-filter: none; }

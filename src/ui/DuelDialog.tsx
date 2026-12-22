@@ -3,11 +3,13 @@ import type { DuelRecord } from '../battle/types';
 import { j } from '../game/josa';
 import type { GameState } from '../game/state';
 import { Portrait } from './Portrait';
+import { play } from '../audio/sound';
 
 /** 일기토 진행을 한 합씩 보여 준다 */
 export function DuelDialog({ state, duel, onClose }: { state: GameState; duel: DuelRecord; onClose: () => void }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
+    if (shown > 0 && shown <= duel.rounds.length) play('clash');
     if (shown >= duel.rounds.length) return;
     const t = setTimeout(() => setShown((n) => n + 1), 550);
     return () => clearTimeout(t);

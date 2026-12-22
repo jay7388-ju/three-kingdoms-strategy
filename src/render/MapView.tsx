@@ -3,7 +3,8 @@ import {
   Application, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
 import { isRuler, seasonOf, type GameState } from '../game/state';
-import { SEASON_TINT, castleKind, castleSize, drawCastle, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases } from './mapArt';
+import { getSettings, onSettings } from '../audio/sound';
+import { SEASON_TINT, castleKind, castleSize, drawCastle, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -172,6 +173,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
     const host = hostRef.current!;
     let destroyed = false;
     const app = new Application();
+    let offSettings = () => {};
     (async () => {
       await app.init({ resizeTo: host, background: 0x7d8c86, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
       if (destroyed) { app.destroy(true); return; }
@@ -215,7 +217,23 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         fogMask.texture = Texture.from(edgeMaskCanvas(app.screen.width, app.screen.height));
         old.destroy(true);
       };
-      app.ticker.add((t) => { fog.tilePosition.x += 0.12 * t.deltaTime; fog.tilePosition.y += 0.04 * t.deltaTime; });
+      // 계절 날씨 (화면 효과 '낮음'이면 안개와 함께 끈다)
+      const weatherLayer = new Container();
+      weatherLayer.eventMode = 'none';
+      app.stage.addChild(weatherLayer);
+      let weather: Weather | null = null;
+      let time = 0;
+      const applyFx = () => { const on = getSettings().fx === 'high'; fog.visible = on; weatherLayer.visible = on; };
+      applyFx();
+      offSettings = onSettings(applyFx);
+      app.ticker.add((t) => {
+        if (!fog.visible) return;
+        time += t.deltaTime;
+        fog.tilePosition.x += 0.12 * t.deltaTime; fog.tilePosition.y += 0.04 * t.deltaTime;
+        const season = seasonOf(propsRef.current.state.month);
+        if (!weather || weather.season !== season) weather = makeWeather(weatherLayer, season, app.screen.width, app.screen.height);
+        stepWeather(weather, t.deltaTime, app.screen.width, app.screen.height, time);
+      });
 
       // 가장 작게 줄여도 종이가 화면을 가득 채운다 (가장자리 빈 곳이 보이지 않게)
       const minZoom = () => Math.max(MIN_ZOOM, app.screen.width / WORLD_W, app.screen.height / WORLD_H);
@@ -275,6 +293,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
     })();
     return () => {
       destroyed = true;
+      offSettings();
       layersRef.current = null;
       if (app.renderer) app.destroy(true, { children: true });
     };
