@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { SCENARIOS } from './data/scenarios';
 import type { CommandResult } from './game/commands';
-import { loadGame, saveGame, savedAt } from './game/save';
+import { anySave, saveGame } from './game/save';
+import { SaveDialog } from './ui/SaveDialog';
 import { TitleScreen } from './ui/TitleScreen';
 import { j } from './game/josa';
 import { createGame, playerForce, seasonOf, type GameState } from './game/state';
@@ -33,6 +34,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [state, setState] = useState<GameState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
   const [relations, setRelations] = useState(false);
+  const [saveMode, setSaveMode] = useState<null | 'save' | 'load'>(null);
   const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
@@ -47,7 +49,8 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
 
   const idle = state.officers.filter((o) => {
     if (o.forceId !== player.id || state.acted.includes(o.id)) return false;
-    return state.cities.find((c) => c.id === o.cityId)!.forceId === player.id;
+    const c = state.cities.find((x) => x.id === o.cityId)!;
+    return c.forceId === player.id && !c.delegated; // 맡긴 도시의 장수는 세지 않는다
   }).length;
 
   const onResult = (r: CommandResult) => {
@@ -82,11 +85,8 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <button className="ghost" onClick={() => setHelp(true)}>도움말</button>
         <SettingsButton />
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
-        <button className="ghost" onClick={() => { saveGame(state); setToast({ text: '저장했어요', ok: true }); }}>저장</button>
-        <button className="ghost" disabled={!savedAt()} onClick={() => {
-          const s = loadGame();
-          if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
-        }}>불러오기</button>
+        <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>
+        <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>
         <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>
       </header>
       {state.outcome && (
@@ -145,6 +145,11 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
           <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : /점령|멸망|공격해 왔다|떠났다|달아났다/.test(l) ? 'news' : ''}>{l}</li>)}</ul>
         </aside>
       </main>
+      )}
+      {saveMode && (
+        <SaveDialog mode={saveMode} state={state} onClose={() => setSaveMode(null)}
+          onSaved={(text, ok) => setToast({ text, ok })}
+          onLoad={(s) => { setState(s); setSelected(null); setSaveMode(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }} />
       )}
     </div>
   );

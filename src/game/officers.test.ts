@@ -133,3 +133,24 @@ describe('적성·필살기 전투', () => {
     expect(r.units[1].done).toBe(true);
   });
 });
+
+describe('도시 위임', () => {
+  it('맡긴 도시는 턴 종료 때 남은 장수에게 AI가 명령을 내리고, 빼앗기면 풀린다', async () => {
+    const { runDelegated } = await import('./ai');
+    const g0 = createGame(scenarios[0], 3, 'normal', 'caocao');
+    const g = structuredClone(g0);
+    const c = g.cities.find((x) => x.id === 'chenliu')!;
+    c.delegated = true; c.gold = 5000;
+    const ours = g.officers.filter((o) => o.cityId === 'chenliu' && o.forceId === 'caocao');
+    g.acted = [ours[1].id]; // 직접 명령한 장수는 그대로
+    const s = runDelegated(g);
+    const acted = ours.filter((o) => s.acted.includes(o.id));
+    expect(acted.length).toBeGreaterThanOrEqual(ours.length - 1); // 군주는 빠질 수 있다
+    expect(s.log[0]).toContain('맡긴 도시');
+    // 다른 도시는 건드리지 않는다
+    expect(s.officers.filter((o) => o.forceId === 'caocao' && o.cityId !== 'chenliu' && s.acted.includes(o.id))).toHaveLength(0);
+    const lost = structuredClone(s); lost.cities.find((x) => x.id === 'chenliu')!.forceId = 'dongzhuo';
+    const { endTurn } = await import('./state');
+    expect(endTurn(lost).cities.find((x) => x.id === 'chenliu')!.delegated).toBeUndefined();
+  });
+});

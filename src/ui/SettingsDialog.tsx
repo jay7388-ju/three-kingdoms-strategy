@@ -37,6 +37,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <small>{s.map === 'real' ? '실측 고도로 그린 산·평야' : '붓으로 그린 옛 지도'}</small>
         </div>
         <div className="set-row">
+          <span>전투 속도</span>
+          <div className="set-pick">
+            <button className={s.speed !== 2 ? 'on' : ''} onClick={() => setSettings({ speed: 1 })}>보통</button>
+            <button className={s.speed === 2 ? 'on' : ''} onClick={() => setSettings({ speed: 2 })}>빠르게</button>
+          </div>
+          <small>부대 이동·공격 연출 속도</small>
+        </div>
+        <div className="set-row">
           <span>전투 부대</span>
           <div className="set-pick">
             <button className={s.units === 'sprite' ? 'on' : ''} onClick={() => setSettings({ units: 'sprite' })}>병사 그림</button>

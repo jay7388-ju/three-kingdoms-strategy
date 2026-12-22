@@ -14,6 +14,7 @@ export interface Highlight {
   move: Set<string>; // "x,y"
   attack: Set<string>; // 공격할 수 있는 적 위치
   special: Set<string>; // 계략·일기토 대상 위치
+  threat?: Set<string>; // 적이 이번 차례에 닿을 수 있는 칸 (이동 + 공격 사거리)
   selected: string | null; // 선택한 부대 id
 }
 
@@ -355,7 +356,7 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
-        const dt = tk.deltaTime;
+        const dt = tk.deltaTime * (getSettings().speed === 2 ? 2.2 : 1); // 빠르게: 연출을 두 배 남짓 빨리
         for (const [id, t] of tokens) {
           const k = 1 - Math.pow(0.82, dt);
           t.node.x += (t.tx - t.node.x) * k;
@@ -459,6 +460,10 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
       const [x, y] = key.split(',').map(Number);
       L.over.rect(x * T + 2, y * T + 2, T - 4, T - 4).fill({ color, alpha: a }).stroke({ width: w, color, alpha: 0.75 });
     };
+    if (highlight.threat) for (const key of highlight.threat) {
+      const [x, y] = key.split(',').map(Number);
+      L.over.rect(x * T + 1, y * T + 1, T - 2, T - 2).fill({ color: 0xe0612a, alpha: 0.3 }).stroke({ width: 1, color: 0xb8401a, alpha: 0.5 });
+    }
     for (const key of highlight.move) box(key, 0x2e86c1, 0.2, 1.5);
     for (const key of highlight.attack) box(key, 0xa8322d, 0.25, 2.5);
     for (const key of highlight.special) box(key, 0x7d3c98, 0.25, 2.5);

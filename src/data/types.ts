@@ -59,6 +59,7 @@ export interface City {
   fortDamage?: number; // 성문·성벽이 부서진 정도 0~0.8 (보수·시간이 지나면 회복)
   tiers?: Partial<Record<'spear' | 'cavalry' | 'archer', number>>; // 병종 단계 1~3
   engines?: Partial<Record<'ram' | 'catapult', number>>; // 공성 병기 보유 수
+  delegated?: boolean; // 플레이어가 AI에게 맡긴 도시 (내정·징병·방어를 매달 AI가 한다)
 }
 
 export interface Force {

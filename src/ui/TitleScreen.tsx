@@ -3,7 +3,8 @@ import { InkWipe } from './InkWipe';
 import { useState } from 'react';
 import type { Scenario } from '../data/types';
 import { DIFFICULTY, type Difficulty } from '../game/rules';
-import { loadGame, saveInfo, type SaveSlot } from '../game/save';
+import { loadGame, MANUAL_SLOTS, saveInfo, type SaveSlot } from '../game/save';
+import { SaveDialog } from './SaveDialog';
 import { createGame, type GameState } from '../game/state';
 import { runEvents } from '../game/events';
 
@@ -29,8 +30,9 @@ export function TitleScreen({ scenarios, onStart }: Props) {
   const officerCount = (fid: string) => scenario.officers.filter((o) => o.forceId === fid).length;
   const slots: { slot: SaveSlot; label: string }[] = [
     { slot: 'auto', label: '자동 저장' },
-    { slot: 'manual', label: '직접 저장' },
+    ...MANUAL_SLOTS.map((n) => ({ slot: n, label: `${n}번 칸` })),
   ];
+  const [fileLoad, setFileLoad] = useState(false);
 
   return (
     <div className="title-screen">
@@ -69,16 +71,18 @@ export function TitleScreen({ scenarios, onStart }: Props) {
 
         <h3>이어하기</h3>
         <div className="continue">
-          {slots.map(({ slot, label }) => {
+          {slots.filter(({ slot }) => slot === 'auto' || saveInfo(slot)).map(({ slot, label }) => {
             const info = saveInfo(slot);
             return (
               <button key={slot} disabled={!info} onClick={() => { const s = loadGame(slot); if (s) onStart(s); }}>
                 <b>{label}</b>
-                <small>{info ? `${info.year}년 ${info.month}월 · ${when(info.savedAt)} 저장` : '없음'}</small>
+                <small>{info ? `${info.force ? info.force + ' · ' : ''}${info.year}년 ${info.month}월 · ${when(info.savedAt)} 저장` : '없음'}</small>
               </button>
             );
           })}
+          <button onClick={() => setFileLoad(true)}><b>파일에서</b><small>내보낸 저장 파일 불러오기</small></button>
         </div>
+        {fileLoad && <SaveDialog mode="load" onLoad={onStart} onClose={() => setFileLoad(false)} />}
       </div>
     </div>
   );

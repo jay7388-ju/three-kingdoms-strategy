@@ -376,8 +376,38 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         drag = { x: e.global.x, y: e.global.y, cx: camera.x, cy: camera.y };
         draggedRef.current = false;
       });
+      // 두 손가락으로 벌리고 오므려 확대·축소 (휴대폰·태블릿)
+      const touches = new Map<number, { x: number; y: number }>();
+      let pinch: { d: number; scale: number } | null = null;
+      const local = (ev: PointerEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+      app.canvas.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType !== 'touch') return;
+        touches.set(ev.pointerId, local(ev));
+        if (touches.size === 2) {
+          const [a, b] = [...touches.values()];
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), scale: camera.scale.x };
+          drag = null;
+          draggedRef.current = true; // 두 손가락 동작은 도시 고르기로 치지 않는다
+        }
+      });
+      app.canvas.addEventListener('pointermove', (ev) => {
+        if (!touches.has(ev.pointerId)) return;
+        touches.set(ev.pointerId, local(ev));
+        if (!pinch || touches.size < 2) return;
+        const [a, b] = [...touches.values()];
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const old = camera.scale.x;
+        const next = Math.min(MAX_ZOOM, Math.max(minZoom(), pinch.scale * (Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pinch.d))));
+        const wx = (mx - camera.x) / old, wy = (my - camera.y) / old;
+        camera.scale.set(next);
+        camera.position.set(mx - wx * next, my - wy * next);
+        clamp();
+      });
+      const lift = (ev: PointerEvent) => { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; };
+      app.canvas.addEventListener('pointerup', lift);
+      app.canvas.addEventListener('pointercancel', lift);
       app.stage.on('globalpointermove', (e: FederatedPointerEvent) => {
-        if (!drag) return;
+        if (!drag || pinch) return;
         const dx = e.global.x - drag.x, dy = e.global.y - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 5) draggedRef.current = true;
         if (draggedRef.current) {
@@ -501,7 +531,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       t.position.set(spot.x, spot.y);
       node.addChild(t);
       if (c.forceId) {
-        const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
+        const n = new Text({ text: troopLabel(c.troops) + (c.delegated ? " · 위임" : ""), style: small, resolution: 3 });
         n.anchor.set(spot.ax, 0);
         n.position.set(spot.x, spot.y + 19);
         node.addChild(n);

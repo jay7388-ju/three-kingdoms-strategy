@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CutIn } from './CutIn';
+import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
 import { alive, attackStructure, attackUnit, endBattleTurn, estimateDamage, estimateStructure, moveUnit, reachable, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName } from '../game/siege';
@@ -39,6 +40,13 @@ export function BattleScreen({ state, setState }: Props) {
   const [selId, setSelId] = useState<string | null>(null);
   const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' } | { kind: 'ult' }>(null);
   const sel = b.units.find((u) => u.id === selId && !u.routed) ?? null;
+  // 이동 되돌리기: 방금 이동한 부대가 아직 행동하지 않았으면 이동 전으로 돌린다 (이동은 난수를 쓰지 않는다)
+  const [undo, setUndo] = useState<null | { battle: BattleState; unitId: string }>(null);
+  const undoUnit = undo ? b.units.find((u) => u.id === undo.unitId) : undefined;
+  const canUndo = !!undo && !!undoUnit && undoUnit.moved && !undoUnit.done && !b.result && b.day === undo.battle.day;
+  // 적 범위 보기: 적 부대를 고르면 그 부대, 버튼을 켜면 모든 적이 이번 차례에 닿을 수 있는 칸
+  const [showThreat, setShowThreat] = useState(false);
+  const [fast, setFast] = useState(getSettings().speed === 2);
   const city = cityById(state, b.cityId);
   const atk = forceOf(state, b.attackerForceId);
   const def = forceOf(state, b.defenderForceId);
@@ -75,8 +83,28 @@ export function BattleScreen({ state, setState }: Props) {
     setState({ ...state, battle: nb, seed: r.seed });
   };
 
+  const threat = useMemo(() => {
+    const enemies = b.units.filter((u) => !u.routed && u.side !== mySide);
+    const list = sel && sel.side !== mySide ? [sel] : showThreat ? enemies : [];
+    if (!list.length || b.result) return undefined;
+    const set = new Set<string>();
+    for (const u of list) {
+      const info = UNIT_INFO[u.type];
+      const spots = u.confused > 0 ? new Map([[`${u.x},${u.y}`, 0]]) : reachable({ ...b, units: b.units.map((v) => (v.id === u.id ? { ...v, moved: false, done: false } : v)) }, { ...u, moved: false, done: false });
+      for (const key of spots.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        for (let dy = -info.range; dy <= info.range; dy++) for (let dx = -info.range; dx <= info.range; dx++) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          const tx = x + dx, ty = y + dy;
+          if ((d === 0 || (d >= info.minRange && d <= info.range)) && tx >= 0 && ty >= 0 && tx < b.width && ty < b.height) set.add(`${tx},${ty}`);
+        }
+      }
+    }
+    return set;
+  }, [b, sel, mySide, showThreat]);
+
   const highlight: Highlight = useMemo(() => {
-    const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null };
+    const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null, threat };
     if (sel && sel.side === mySide && !sel.done && !b.result) {
       if (mode) {
         const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
@@ -88,13 +116,14 @@ export function BattleScreen({ state, setState }: Props) {
       for (const t of structuresFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
     }
     return h;
-  }, [b, sel, mySide, mode]);
+  }, [b, sel, mySide, mode, threat]);
 
   const onTile = (x: number, y: number) => {
     if (b.result) return;
     const u = unitAt(b, x, y);
     if (sel && mode && u && highlight.special.has(`${x},${y}`)) {
       const m = mode;
+      setUndo(null);
       apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : m.kind === 'ult' ? castUltimate(bb, r, sel.id, u.id) : castTactic(bb, r, sel.id, m.id, u.id)));
       setMode(null);
       setSelId(null);
@@ -104,17 +133,20 @@ export function BattleScreen({ state, setState }: Props) {
     if (sel && sel.side === mySide && !sel.done) {
       if (u && u.side !== mySide && highlight.attack.has(`${x},${y}`) && targetsFrom(b, sel).some((t) => t.id === u.id)) {
         apply((bb, r) => attackUnit(bb, r, sel.id, u.id));
+        setUndo(null);
         setSelId(null);
         return;
       }
       // 성문·성벽 치기
       if (highlight.attack.has(`${x},${y}`) && structuresFrom(b, sel).some((t) => t.x === x && t.y === y)) {
         apply((bb, r) => attackStructure(bb, r, sel.id, x, y));
+        setUndo(null);
         play('hit');
         setSelId(null);
         return;
       }
       if (!u && highlight.move.has(`${x},${y}`)) {
+        setUndo({ battle: b, unitId: sel.id });
         apply((bb) => moveUnit(bb, sel.id, x, y));
         return;
       }
@@ -129,6 +161,7 @@ export function BattleScreen({ state, setState }: Props) {
       for (const u of alive(nb, mySide)) if (!u.done) nb = waitUnit(nb, u.id);
       return endBattleTurn(nb, r, mySide);
     });
+    setUndo(null);
     setSelId(null);
   };
 
@@ -185,7 +218,10 @@ export function BattleScreen({ state, setState }: Props) {
         {sel && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
         {sel && sel.side === mySide && !sel.done && !b.result && (
           <div className="battle-actions">
-            <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setSelId(null); setMode(null); }}>대기</button>
+            <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setUndo(null); setSelId(null); setMode(null); }}>대기</button>
+            {canUndo && undo!.unitId === sel.id && (
+              <button title="방금 한 이동을 되돌려요" onClick={() => { setState({ ...state, battle: undo!.battle }); setUndo(null); setMode(null); }}>↶ 이동 취소</button>
+            )}
             {availableTactics(sel).map((id) => (
               <button key={id} className={mode?.kind === 'tactic' && mode.id === id ? 'on' : ''} title={TACTICS[id].desc}
                 disabled={tacticTargets(b, sel, id).length === 0}
@@ -195,7 +231,7 @@ export function BattleScreen({ state, setState }: Props) {
               <button className={`ult ${mode?.kind === 'ult' ? 'on' : ''}`} title={`필살기 (전투마다 한 번): ${ULT_KIND[sel.ult.kind].desc}`}
                 disabled={!canUltimate(b, sel) || (ULT_KIND[sel.ult.kind].target === 'enemy' ? ultTargets(b, sel).length === 0 : !ultSelfUseful(b, sel))}
                 onClick={() => {
-                  if (ULT_KIND[sel.ult!.kind].target === 'self') { apply((bb, r) => castUltimate(bb, r, sel.id)); setMode(null); return; }
+                  if (ULT_KIND[sel.ult!.kind].target === 'self') { apply((bb, r) => castUltimate(bb, r, sel.id)); setUndo(null); setMode(null); return; }
                   setMode(mode?.kind === 'ult' ? null : { kind: 'ult' });
                 }}>★ {sel.ult.name}</button>
             )}
@@ -211,6 +247,8 @@ export function BattleScreen({ state, setState }: Props) {
           <div className="battle-actions">
             <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
             <button onClick={() => setState(autoBattleKeepPlayer(state))} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
+            <button className={showThreat ? 'on' : ''} onClick={() => setShowThreat(!showThreat)} title="적 부대가 이번 차례에 이동해 칠 수 있는 칸을 주황색으로 보여 줘요 (적 부대를 누르면 그 부대만)">적 범위</button>
+            <button className={fast ? 'on' : ''} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
             <button className="ghost-dark" onClick={retreat}>퇴각</button>
           </div>
         )}

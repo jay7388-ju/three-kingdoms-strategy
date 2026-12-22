@@ -176,6 +176,33 @@ export function runAiForces(state: GameState): GameState {
   return s;
 }
 
+/**
+ * 플레이어가 맡긴(위임) 도시: 아직 명령하지 않은 장수에게 AI가 내정 명령을 내린다.
+ * 출진·이동·외교는 하지 않는다. 충성이 낮은 장수는 금이 있으면 포상한다.
+ */
+export function runDelegated(state: GameState): GameState {
+  let s = state;
+  const me = s.forces.find((f) => f.isPlayer);
+  if (!me) return s;
+  const cities = s.cities.filter((c) => c.delegated && c.forceId === me.id);
+  if (!cities.length) return s;
+  s = structuredClone(s);
+  let done = 0;
+  for (const c0 of cities) {
+    const here = () => s.officers.filter((o) => o.cityId === c0.id && o.forceId === me.id && !o.captiveOf && !s.acted.includes(o.id));
+    for (const o of here()) {
+      if (isRuler(s, o.id)) continue;
+      if (o.loyalty < 70 && cityById(s, c0.id).gold > 600 && canCommand(s, o.id, 'reward', o.id) === null) { s = runCommand(s, o.id, 'reward', o.id).state; done++; }
+    }
+    for (const o of here()) {
+      const pick = chooseCommand(s, o, cityById(s, c0.id));
+      if (pick) { s = runCommand(s, o.id, pick.cmd, pick.target).state; done++; }
+    }
+  }
+  if (done) s.log = [`맡긴 도시 ${cities.length}곳에서 명령 ${done}개를 내렸다`, ...s.log].slice(0, 80);
+  return s;
+}
+
 /** 대기 중인 AI 공격이 있으면 첫 번째를 방어 전투로 시작한다 (조건이 바뀌었으면 건너뛴다) */
 export function startNextPending(state: GameState): GameState {
   let s = state;

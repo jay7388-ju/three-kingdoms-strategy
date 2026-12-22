@@ -78,7 +78,19 @@ export function CityPanel({ state, city, onResult, onBattle }: Props) {
   return (
     <>
       <h2>{city.name}</h2>
-      <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}</p>
+      <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}
+        {mine && (
+          <label className="delegate" title="맡기면 턴 종료 때 아직 명령하지 않은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.">
+            <input type="checkbox" checked={!!city.delegated} onChange={(e) => {
+              const s = structuredClone(state);
+              const c = s.cities.find((x) => x.id === city.id)!;
+              if (e.target.checked) c.delegated = true; else delete c.delegated;
+              onResult({ state: s, ok: true, message: e.target.checked ? `${city.name}을(를) AI에게 맡겼어요. 턴 종료 때 남은 장수에게 명령을 내려요` : `${city.name} 위임을 풀었어요` });
+            }} /> AI에게 맡기기
+          </label>
+        )}
+      </p>
+      {mine && city.delegated && <p className="small delegate-note">맡긴 도시예요. 직접 명령한 장수는 그대로 두고, 남은 장수만 AI가 명령해요.</p>}
       <table>
         <tbody>
           <tr><th>금</th><td>{city.gold.toLocaleString()} {city.forceId && <small>(매달 +{goldIncome(city)})</small>}</td></tr>
