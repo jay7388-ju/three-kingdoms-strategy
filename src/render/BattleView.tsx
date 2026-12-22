@@ -28,11 +28,11 @@ interface Props {
 }
 
 const INK_COLORS: Record<Terrain, number> = {
-  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4, water: 0xa9c0c2, ship: 0xa9c0c2,
+  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4, water: 0xa9c0c2, ship: 0xa9c0c2, cliff: 0xb8ab92,
 };
 /** 병사 그림과 어울리는 들판 빛 (의용군 전기 느낌) */
 const FIELD_COLORS: Record<Terrain, number> = {
-  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98, water: 0x4f84a4, ship: 0x4f84a4,
+  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98, water: 0x4f84a4, ship: 0x4f84a4, cliff: 0x857862,
 };
 let TERRAIN_COLOR = INK_COLORS;
 
@@ -77,7 +77,7 @@ function drawTerrain(b: BattleState): Container {
       } else if (t === 'hill') {
         g.moveTo(px + 4, py + T - 12).quadraticCurveTo(px + T / 2, py + 8, px + T - 4, py + T - 12).fill({ color: 0x9b7d4f, alpha: 0.18 });
         g.moveTo(px + 6, py + T - 12).quadraticCurveTo(px + T / 2, py + 10, px + T - 6, py + T - 12).stroke({ width: 2, color: 0x6b5233, alpha: 0.55 });
-      } else if (t === 'mountain') {
+      } else if (t === 'mountain' || t === 'cliff') {
         // 두 봉우리, 왼쪽은 먹을 진하게 (빛은 오른쪽 위)
         const peak = (bx: number, w: number, h: number, a: number) => {
           g.moveTo(bx - w, py + T - 6).lineTo(bx, py + T - 6 - h).lineTo(bx + w, py + T - 6).closePath().fill({ color: INK, alpha: a });
@@ -190,8 +190,25 @@ const WALL_LOOK = [
   { face: 0x9a958a, top: 0xb8b2a4, line: 0x5c574e, gate: 0x6a4020, band: 0x3a3a3e }, // 석성: 돌 + 쇠 띠 문
   { face: 0x7e7a74, top: 0x9c978e, line: 0x3e3a36, gate: 0x4a4a50, band: 0xc9a24a }, // 견고한 성: 두꺼운 돌 + 철문
 ];
+/** 군량 창고: 곡식 가마와 창고. 타면 불길 */
+function drawDepot(g: Graphics, b: BattleState) {
+  const d = b.depot;
+  if (!d || (!d.known && !d.burnt)) return;
+  const x = d.x * T, y = d.y * T;
+  g.rect(x + 8, y + 20, 24, 20).fill(d.burnt ? 0x2e1d14 : 0xb08a58).stroke({ width: 1.4, color: INK });
+  g.poly([x + 4, y + 22, x + 20, y + 8, x + 36, y + 22]).fill(d.burnt ? 0x3a2616 : 0x8a6f49).stroke({ width: 1.4, color: INK });
+  for (const [cx, cy] of [[38, 40], [44, 34], [32, 43]]) g.ellipse(x + cx, y + cy, 6, 5).fill(d.burnt ? 0x3a2616 : 0xe2c27a).stroke({ width: 1, color: INK });
+  if (!d.burnt) return;
+  const r = rng(b.day + 5);
+  for (let k = 0; k < 8; k++) {
+    const fx = x + 8 + r() * 34, h = 16 + r() * 22, fy = y + 42 - r() * 8;
+    g.moveTo(fx - 5, fy).quadraticCurveTo(fx - 6, fy - h * 0.5, fx - 3, fy - h).quadraticCurveTo(fx + 7, fy - h * 0.4, fx + 5, fy).closePath().fill({ color: [0xe2572a, 0xf2a63b, 0xf7cf6a][k % 3], alpha: 0.85 });
+  }
+}
+
 function drawFort(g: Graphics, b: BattleState) {
   g.clear();
+  drawDepot(g, b);
   drawShips(g, b);
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
@@ -541,7 +558,7 @@ export function BattleView({ battle, colors, faces, highlight, onTile }: Props) 
     const tokens = tokensRef.current;
     const prev = prevRef.current;
     const newLines = prev ? b.log.slice(0, Math.max(0, b.log.indexOf(prev.log0) === -1 ? b.log.length - prev.logLen : b.log.indexOf(prev.log0))) : [];
-    const fireHit = newLines.some((l) => (l.includes('화계') && l.includes('피해')) || l.includes('화공!') || l.startsWith('불타는 배'));
+    const fireHit = newLines.some((l) => (l.includes('화계') && l.includes('피해')) || l.includes('화공!') || l.startsWith('불타는 배') || l.includes('오소의 군량'));
 
     for (const u of b.units) {
       let t = tokens.get(u.id);

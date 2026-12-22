@@ -64,7 +64,7 @@ const LORD: Record<Rival, string> = { caocao: '조조', yuanshao: '원소' };
 const AID = { gold: 1000, food: 5000, troops: 3000 };
 const PRIZE = { gold: 3000, food: 10000 };
 
-const front = (s: GameState, f: Rival): City[] => citiesOf(s, f).filter((c) => c.neighbors.some((n) => cityById(s, n).forceId === other(f)));
+export const front = (s: GameState, f: Rival): City[] => citiesOf(s, f).filter((c) => c.neighbors.some((n) => cityById(s, n).forceId === other(f)));
 
 function dropPact(s: GameState, a: string, b: string) {
   const p = pactBetween(s, a, b);
@@ -105,7 +105,7 @@ function aid(s: GameState, side: Rival): ChoiceResult {
 }
 
 /** 오소 기습의 결과 */
-function wuchao(s: GameState, success: boolean): ChoiceResult {
+export function wuchao(s: GameState, success: boolean): ChoiceResult {
   if (success) {
     for (const c of citiesOf(s, 'yuanshao')) c.food = cut(c.food, 0.6);
     for (const c of front(s, 'yuanshao')) { c.troops = cut(c.troops, 0.75); c.training = Math.max(0, c.training - 20); }
@@ -116,7 +116,7 @@ function wuchao(s: GameState, success: boolean): ChoiceResult {
 }
 const raidChance = (s: GameState) => 0.6 + (['guojia', 'xunyu', 'jiaxu'].some((id) => officer(s, id)?.forceId === 'caocao') ? 0.15 : 0);
 
-const captured = (s: GameState, by: Rival) => s.greatWar!.cities[other(by)].filter((id) => cityById(s, id).forceId === by).length;
+const captured = (s: GameState, by: Rival) => (s.greatWar!.battle === by ? WAR_RULES.battleLead : 0) + s.greatWar!.cities[other(by)].filter((id) => cityById(s, id).forceId === by).length;
 
 function endWar(s: GameState): EventNotice {
   const w = s.greatWar!;
@@ -271,7 +271,7 @@ export const STORY_EVENTS: HistEvent[] = [
   },
   {
     id: 'guandu-wuchao', scenario: S189, year: 193, month: 1,
-    when: (s) => !!s.greatWar && s.monthsPlayed >= s.greatWar.start + WAR_RULES.wuchaoAfter && forceAlive(s, 'caocao') && forceAlive(s, 'yuanshao'),
+    when: (s) => !!s.greatWar && !s.greatWar.fought && s.monthsPlayed >= s.greatWar.start + WAR_RULES.wuchaoAfter && forceAlive(s, 'caocao') && forceAlive(s, 'yuanshao'),
     run: (s) => {
       const me = playerForce(s).id;
       const base = { eventId: 'guandu-wuchao', title: '오소의 곡식', scene: { bg: 'camp' as const, who: ['caocao', 'yuanshao'] } };

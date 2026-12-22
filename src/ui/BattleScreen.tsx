@@ -4,6 +4,7 @@ import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
 import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, reachable, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName } from '../game/siege';
+import { HULAO_GATE, duelHelpers } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
@@ -224,7 +225,8 @@ export function BattleScreen({ state, setState }: Props) {
       <aside className="panel">
         <h2>{b.setpiece?.title ?? `${city.name} 공방전`}</h2>
         <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
-        {b.river ? <RiverLine b={b} mine={mySide} /> : <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
+        {b.depot && <DepotLine b={b} mine={mySide} />}
+        {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
         {b.fort && <FortLine b={b} />}
         <div className="sides">
           <SideList title={b.setpiece?.attackerName ?? atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
@@ -272,12 +274,23 @@ export function BattleScreen({ state, setState }: Props) {
             <button className="ghost-dark" onClick={retreat}>퇴각</button>
           </div>
         )}
-        {b.river ? <p className="hint">강에서는 배를 타요. 물에 서툰 부대는 느리고 공격도 15% 약해요. 북군은 본영을 빼앗으면 이기고, 남군은 동남풍이 분 뒤 화공으로 배를 {Math.round((b.river.goal / b.river.ships) * 100)}% 태우거나 {b.maxDays}일을 버티면 이겨요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.</p>
+        {b.setpiece ? <p className="hint">{b.setpiece.help}</p>
           : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
         <h3>전투 기록</h3>
         <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
       </aside>
     </main>
+  );
+}
+
+/** 결전: 적의 군량 창고 */
+function DepotLine({ b, mine }: { b: BattleState; mine: Side }) {
+  const d = b.depot!;
+  return (
+    <div className="river-line">
+      <p><b className={d.burnt ? 'warn-text' : ''}>{d.burnt ? '오소가 불탔다' : d.known ? '오소의 위치가 드러났다' : '팽팽한 대치'}</b></p>
+      <p className="small">{d.burnt ? '군량을 잃은 원소군의 사기가 날마다 떨어진다' : d.known ? (mine === 'defend' ? '왼쪽 아래 군량 창고에 부대를 들여보내면 불태운다' : '왼쪽 아래 군량 창고를 지켜라') : mine === 'defend' ? '적의 군량이 어디 있는지 아직 모른다. 버티면 길이 열린다' : '군량이 뒤에 쌓여 있다. 수비를 비우지 말 것'}</p>
+    </div>
   );
 }
 
@@ -297,7 +310,8 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
 
 function FortLine({ b }: { b: BattleState }) {
   const ids = Object.keys(b.fort!.max).map(Number);
-  const gateId = b.keep.y * b.width + b.keep.x - 2;
+  // 부서진 문은 칸이 바뀌므로, 결전에서는 전장이 정한 자리를 쓴다
+  const gateId = b.setpiece ? HULAO_GATE : b.keep.y * b.width + b.keep.x - 2;
   const gate = b.fort!.hp[gateId];
   const walls = ids.filter((i) => i !== gateId);
   const broken = walls.filter((i) => b.fort!.hp[i] === undefined).length;
@@ -347,7 +361,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
         <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>
       )))}
       {mine && duelTargets(b, u).map((t) => (
-        <p key={'d' + t.id} className="est tac">일기토 → {t.name} (무력 {t.war}){acceptsDuel(u, t) ? '' : ' · 피할 것 같아요'}</p>
+        <p key={'d' + t.id} className="est tac">일기토 → {t.name} (무력 {t.war}){duelHelpers(b, u, t).length ? ` · ${duelHelpers(b, u, t).map((h) => h.name).join(', ')}도 함께` : ''}{acceptsDuel(u, t) ? '' : ' · 피할 것 같아요'}</p>
       ))}
     </div>
   );

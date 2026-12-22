@@ -2,7 +2,8 @@ import { aiUltimate, canUltimate, ultTargets, castUltimate } from './ultimate';
 import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { BOND_RULES } from '../game/bonds';
 import { nextRandom, randInt } from '../game/random';
-import { BATTLE, RIVER, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
+import { aiRaid, depotDay, reachDepot } from './field';
+import { BATTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { aiFire, onFire, riverDay } from './river';
@@ -342,7 +343,8 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
   const rangedRate = a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
-  return Math.floor(power(a) * water * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
+  return Math.floor(power(a) * water * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -361,6 +363,10 @@ export function damage(b: BattleState, r: Rng, d: BattleUnit, troops: number, mo
 export function rout(b: BattleState, r: Rng, d: BattleUnit, captureBonus = 0) {
   d.routed = true;
   b.log.unshift(`${d.name} 부대가 무너졌다!`);
+  if (d.officerId && b.setpiece?.champion === d.officerId) {
+    for (const u of alive(b, d.side)) u.morale = Math.max(1, u.morale - SETPIECE.championFall);
+    b.log.unshift(`${j(d.name, '이가')} 무너지자 온 진영이 술렁인다 (사기 −${SETPIECE.championFall})`);
+  }
   if (d.officerId && nextRandom(r) < BATTLE.captureChance + captureBonus) {
     b.captured.push({ officerId: d.officerId, bySide: d.side === 'attack' ? 'defend' : 'attack' });
     b.log.unshift(`${j(d.name, '을를')} 사로잡았다!`);
@@ -380,6 +386,7 @@ export function moveUnit(b0: BattleState, unitId: string, x: number, y: number):
     b.log.unshift(`${u.name} 부대가 ${b.setpiece ? '본영' : '본성'}을 점령했다!`);
     b.result = 'attackerWin';
   }
+  reachDepot(b, u);
   return b;
 }
 
@@ -451,7 +458,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     const enemies = alive(b, side === 'attack' ? 'defend' : 'attack');
     if (!enemies.length) break;
     const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
-    const spots = onKeep ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
+    const spots = onKeep || u.hold ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
     if (onFire(b, u.x, u.y) && spots.size > 1) spots.delete(`${u.x},${u.y}`); // 불타는 배에서 내린다
     const engine = u.type === 'ram' || u.type === 'catapult';
     const blocked = side === 'attack' && keepBlocked(b);
@@ -460,6 +467,11 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     if (b.river && side === 'defend' && u.confused <= 0) {
       const fb = aiFire(b, r, u, spots);
       if (fb) { b = fb; continue; }
+    }
+
+    if (side === 'defend' && u.confused <= 0) {
+      const rb = aiRaid(b, r, u, spots);
+      if (rb) { b = rb; continue; }
     }
 
     // 0) 병기는 성이 막혀 있으면 먼저 성문·성벽을 친다
@@ -477,7 +489,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     for (const key of spots.keys()) {
       const [x, y] = key.split(',').map(Number);
       // 수비군은 성 밖으로 멀리 나가지 않는다
-      if (side === 'defend' && dist({ x, y }, b.keep) > 4) continue;
+      if (side === 'defend' && dist({ x, y }, b.keep) > (u.roam ?? 4)) continue;
       for (const t of targetsFrom(b, u, x, y)) {
         const moved = { ...u, x, y };
         const dealt = estimateDamage(b, moved, t);
@@ -533,7 +545,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     let bestD = field[u.y * b.width + u.x];
     for (const key of spots.keys()) {
       const [x, y] = key.split(',').map(Number);
-      if (side === 'defend' && dist({ x, y }, b.keep) > 3) continue;
+      if (side === 'defend' && dist({ x, y }, b.keep) > (u.roam ?? 3)) continue;
       const d = field[y * b.width + x];
       if (d < bestD) { bestD = d; best = [x, y]; }
     }
@@ -626,6 +638,7 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): Battle
     }
   }
   if (b.river) riverDay(b, r);
+  if (b.depot) depotDay(b, r);
   if (b.result) return b;
   if (b.day > b.maxDays) {
     b.result = 'defenderWin';

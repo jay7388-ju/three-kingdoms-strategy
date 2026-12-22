@@ -5,6 +5,9 @@ import { BATTLE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import type { RiverPlan } from '../battle/river';
 import type { Officer } from '../data/types';
+import { suggestType } from './war';
+import { afterGuandu } from './guandu';
+import { afterHulao } from './hulao';
 import { afterCliffs } from './redCliffs';
 import { cityById, nearestOwnCity, type GameState } from './state';
 import { holdPrisoners, keepCaptured, plan, releaseTo, reportWar, rewardOfficers } from './war';
@@ -14,6 +17,7 @@ export interface Muster {
   cities: string[]; // 병사와 장수를 보내는 도시
   slots: number;
   first?: string[]; // 있으면 꼭 나서는 장수
+  land?: boolean; // 땅 위의 싸움: 기병도 나선다
 }
 
 const MAX_UNIT = 12000;
@@ -29,6 +33,7 @@ export function muster(s: GameState, m: Muster, rate = 0.75, minTroops = 1000): 
     const lead = picks.filter((x) => x.cityId === c.id).reduce((a, x) => a + x.stats.leadership, 0);
     const troops = Math.min(MAX_UNIT, Math.floor((c.troops * rate * o.stats.leadership) / lead / 100) * 100); // 한 부대가 너무 커지지 않게
     if (troops < minTroops) return [];
+    if (m.land) return [{ ...plan(s, o, suggestType(o), troops, c.training, c), forceId: m.forceId, homeCityId: c.id }];
     const p = plan(s, o, 'spear', troops, c.training, c);
     const archer = plan(s, o, 'archer', troops, c.training, c);
     const rank = (x: typeof p) => 'SABC'.indexOf(x.apt ?? 'B');
@@ -79,7 +84,7 @@ export function settleSetpiece(s: GameState) {
   const hold = b.units.find((u) => u.side === winSide && u.forceId === winForceId && u.homeCityId)?.homeCityId ?? b.fromCityId;
   holdPrisoners(s, prisoners, winForceId, hold, news);
   s.battle = null;
-  afterCliffs(s, b);
+  ({ cliffs: afterCliffs, guandu: afterGuandu, hulao: afterHulao })[b.setpiece!.id](s, b);
   s.log = [...news, ...s.log].slice(0, 80);
 }
 

@@ -1,4 +1,4 @@
-export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship';
+export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship' | 'cliff';
 export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
 
@@ -37,6 +37,8 @@ export interface BattleUnit {
   homeCityId?: string; // 병사를 보낸 도시. 끝나면 피해를 여기서 뺀다
   naval?: boolean; // 물에 익숙한 부대
   atkMul?: number; // 준비에서 얻은 공격 배수
+  hold?: boolean; // AI일 때 자리를 지킨다 (붙은 적만 친다)
+  roam?: number; // AI 수비군이 본영에서 이만큼까지 나간다
 }
 
 export interface Capture {
@@ -54,7 +56,9 @@ export interface DuelRecord {
 
 /** 결전: 성을 치는 싸움이 아니라 이야기로 벌어지는 큰 싸움 */
 export interface Setpiece {
-  id: 'cliffs';
+  id: 'cliffs' | 'guandu' | 'hulao';
+  help: string; // 이기는 법
+  champion?: string; // 이 장수가 무너지면 그편의 사기가 꺾인다. 의형제가 에워싸면 함께 일기토를 건다
   title: string; // 화면 제목 (예: 적벽대전)
   attackerName: string; // 연합군이면 세력 이름을 합쳐서
   defenderName: string;
@@ -69,6 +73,15 @@ export interface RiverState {
   fire: Record<number, number>; // 불타는 배 칸 → 남은 날
   ships: number; // 처음 배 칸 수
   goal: number; // 이만큼 타면 북군이 물러난다
+}
+
+/** 적진 뒤의 군량 창고 (오소). 수비군이 들어가면 불탄다 */
+export interface DepotState {
+  x: number;
+  y: number;
+  tipDay: number; // 이날 자리가 알려진다
+  known: boolean;
+  burnt: boolean;
 }
 
 export interface BattleState {
@@ -90,6 +103,7 @@ export interface BattleState {
   result: null | 'attackerWin' | 'defenderWin';
   setpiece?: Setpiece;
   river?: RiverState;
+  depot?: DepotState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
   fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
 }

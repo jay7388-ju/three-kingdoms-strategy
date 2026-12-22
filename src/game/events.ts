@@ -2,6 +2,8 @@ import { addPact, borders, forceAlive } from './diplomacy';
 import { j } from './josa';
 import { dropItems } from './items';
 import { nextRandom } from './random';
+import { HULAO_EVENT } from './hulao';
+import { GUANDU_BATTLE } from './guandu';
 import { chooseCliffs, runCliffs } from './redCliffs';
 import { chooseSworn, STORY_EVENTS, swornNotice } from './story';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
@@ -27,7 +29,7 @@ export interface HistEvent {
   until?: number; // 이 해가 지나면 더는 일어나지 않는다
   when: (s: GameState) => boolean;
   run: (s: GameState) => EventNotice | null; // 상태를 바꾸고 알림을 돌려준다 (플레이어와 상관없으면 null도 된다)
-  choose?: (s: GameState, option: number) => ChoiceResult; // 선택지가 있는 사건: 고른 결과
+  choose?: (s: GameState, option: number) => ChoiceResult | null; // 선택지가 있는 사건: 고른 결과
 }
 
 const alive = (s: GameState, id: string) => s.officers.some((o) => o.id === id);
@@ -77,6 +79,7 @@ export const EVENTS: HistEvent[] = [
       return { eventId: 'coalition', title: '반동탁연합', text: `낙양을 쥔 동탁의 폭정에 맞서 제후들이 손을 잡았다. ${members.map((f) => forceOf(s, f)!.name).join(', ')}이 1년 동안 동맹을 맺는다.` };
     },
   },
+  HULAO_EVENT,
   {
     id: 'move-capital', scenario: '189-anti-dongzhuo', year: 190, month: 3, until: 191,
     when: (s) => owns(s, 'dongzhuo', 'luoyang') && owns(s, 'dongzhuo', 'changan') && rulerOfForce(s, 'dongzhuo', 'dongzhuo'),
@@ -164,6 +167,7 @@ export const EVENTS: HistEvent[] = [
       return { eventId: 'mateng-death', title: '마등의 죽음', text: `마등이 허도에서 죽임을 당했다. 서량의 군사들이 복수를 다짐한다. ${next}` };
     },
   },
+  GUANDU_BATTLE, // 오소 기습(이야기)보다 먼저
   ...STORY_EVENTS,
 ];
 

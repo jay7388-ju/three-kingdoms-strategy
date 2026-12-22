@@ -301,7 +301,7 @@ export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const front = southCities(s, c, lead)[0];
   return createRiverBattle({
     attackerForceId: c.north, defenderForceId: lead, fromCityId: c.base, cityId: front,
-    setpiece: { id: 'cliffs', title: title(c), attackerName: nameOf(s, c.north), defenderName: c.south.length > 1 ? `${c.south.map((f) => bare(s, f)).join('·')} 연합군` : nameOf(s, lead) },
+    setpiece: { id: 'cliffs', title: title(c), help: '강에서는 배를 타요. 물에 서툰 부대는 느리고 공격도 15% 약해요. 북군은 본영을 빼앗으면 이기고, 남군은 동남풍이 분 뒤 화공으로 배를 65% 태우거나 18일을 버티면 이겨요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.', attackerName: nameOf(s, c.north), defenderName: c.south.length > 1 ? `${c.south.map((f) => bare(s, f)).join('·')} 연합군` : nameOf(s, lead) },
     river: { windDay: c.windDay, linked: c.linked, defector: c.defector ? brave?.id ?? null : null },
     north: north.map((p) => ({ ...p, naval: naval(p), moraleBonus: c.morale + (c.linked ? 0 : CLIFFS.seasick) })),
     south: south.map((p) => ({ ...p, naval: naval(p), ...(c.arrows && p.type === 'archer' ? { atkMul: CLIFFS.arrowMul } : {}) })),
