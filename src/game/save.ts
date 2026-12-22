@@ -61,6 +61,12 @@ export function saveInfo(slot: SaveSlot = '1'): SaveInfo | null {
 }
 
 export const savedAt = (slot: SaveSlot = '1') => saveInfo(slot)?.savedAt ?? null;
+/** 가장 최근에 저장한 칸 (제목 화면의 이어하기) */
+export function latestSave(): { slot: SaveSlot; info: SaveInfo } | null {
+  return (['auto', ...MANUAL_SLOTS] as SaveSlot[])
+    .flatMap((slot) => { const info = saveInfo(slot); return info ? [{ slot, info }] : []; })
+    .sort((a, b) => Date.parse(b.info.savedAt) - Date.parse(a.info.savedAt))[0] ?? null;
+}
 /** 불러올 저장이 하나라도 있는가 */
 export const anySave = () => (['auto', ...MANUAL_SLOTS] as SaveSlot[]).some((s) => saveInfo(s));
 

@@ -1,110 +1,65 @@
-import { SettingsButton } from './SettingsDialog';
-import { InkWipe } from './InkWipe';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { HOME_BACKDROP, STORY_CARDS } from '../data/titleCards';
 import type { Scenario } from '../data/types';
-import { DIFFICULTY, type Difficulty } from '../game/rules';
-import { loadGame, MANUAL_SLOTS, saveInfo, type SaveSlot } from '../game/save';
+import { loadGame, latestSave } from '../game/save';
+import type { GameState } from '../game/state';
+import { InkWipe } from './InkWipe';
+import { NewGame } from './NewGame';
 import { SaveDialog } from './SaveDialog';
-import { createGame, type GameState } from '../game/state';
-import { bestSolo } from './SoloResult';
-import { createSolo, SOLO_FORCES } from '../game/redCliffs';
-import { runEvents } from '../game/events';
+import { SettingsDialog } from './SettingsDialog';
+import { TitleBackdrop } from './TitleBackdrop';
 
 interface Props {
   scenarios: Scenario[];
   onStart: (s: GameState) => void;
 }
 
-const when = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
-/** 제목 화면: 새 게임(난이도 선택) 또는 이어하기 */
+/** 제목 화면: 첫 화면(이어하기·새 게임·적벽 결전·불러오기·설정)과 새 게임 고르기 */
 export function TitleScreen({ scenarios, onStart }: Props) {
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-  const [scenarioId, setScenarioId] = useState(scenarios[0].id);
-  const scenario = scenarios.find((x) => x.id === scenarioId)!;
-  const playable = scenario.forces.filter((f) => (scenario.playable ?? []).includes(f.id) || f.isPlayer);
-  const [forceId, setForceId] = useState(playable[0].id);
-  const force = playable.find((f) => f.id === forceId) ?? playable[0];
-  const cityCount = (fid: string) => scenario.cities.filter((c) => c.forceId === fid).length;
-  const officerCount = (fid: string) => scenario.officers.filter((o) => o.forceId === fid).length;
-  const slots: { slot: SaveSlot; label: string }[] = [
-    { slot: 'auto', label: '자동 저장' },
-    ...MANUAL_SLOTS.map((n) => ({ slot: n, label: `${n}번 칸` })),
-  ];
-  const cliffs = scenarios.find((x) => x.id === '208-red-cliffs');
-  const [fileLoad, setFileLoad] = useState(false);
+  const [page, setPage] = useState<'home' | 'new'>('home');
+  const [card, setCard] = useState(STORY_CARDS[0]);
+  const [dialog, setDialog] = useState<null | 'load' | 'settings'>(null);
+  const [ready, setReady] = useState(false); // 첫 화면이 뜬 뒤에 나머지 배경을 미리 받는다
+  useEffect(() => { const t = setTimeout(() => setReady(true), 1200); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (dialog) setDialog(null);
+      else setPage('home');
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [dialog]);
+
+  const last = latestSave();
+  const openNew = (id: string) => { setCard(STORY_CARDS.find((c) => c.id === id)!); setPage('new'); };
+  const resume = () => { const s = last && loadGame(last.slot); if (s) onStart(s); };
 
   return (
-    <div className="title-screen">
+    <div className={`title-screen ${page}`}>
+      <TitleBackdrop now={page === 'home' ? HOME_BACKDROP : card.backdrop} preload={ready || page === 'new'} />
       <InkWipe />
-      <div className="title-corner"><SettingsButton className="ghost-title" /></div>
-      <div className="title-box">
-        <h1>삼국지 전략</h1>
-        <p className="sub">수묵으로 그린 천하를 다투는 턴제 전략</p>
-
-        <h3>새 게임</h3>
-        <div className="scenarios">
-          {scenarios.map((sc) => (
-            <button key={sc.id} className={sc.id === scenarioId ? 'on' : ''}
-              onClick={() => { setScenarioId(sc.id); setForceId((sc.playable ?? [])[0] ?? sc.forces.find((f) => f.isPlayer)!.id); }}>
-              <b>{sc.title}</b>
-              <small>{sc.startYear}년 {sc.startMonth}월 시작 · {sc.forces.length}개 세력</small>
-            </button>
-          ))}
-        </div>
-        <div className="forces-pick">
-          {playable.map((f) => (
-            <button key={f.id} className={f.id === force.id ? 'on' : ''} onClick={() => setForceId(f.id)}>
-              <i style={{ background: f.color }} />{f.name} <small>도시 {cityCount(f.id)} · 장수 {officerCount(f.id)}</small>
-            </button>
-          ))}
-        </div>
-        <div className="difficulty">
-          {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-            <button key={d} className={d === difficulty ? 'on' : ''} onClick={() => setDifficulty(d)}>
-              <b>{DIFFICULTY[d].name}</b>
-              <small>{DIFFICULTY[d].desc}</small>
-            </button>
-          ))}
-        </div>
-        <button className="end-turn big" onClick={() => onStart(runEvents(createGame(scenario, undefined, difficulty, force.id)))}>{force.name}으로 시작</button>
-
-        {cliffs && (
-          <>
-            <h3>적벽대전만 하기</h3>
-            <p className="small">준비 세 번과 결전 한 판만 짧게 즐기고 점수를 받아요. 난이도는 위에서 고른 대로예요.</p>
-            <div className="forces-pick">
-              {SOLO_FORCES.map((id) => {
-                const f = cliffs.forces.find((x) => x.id === id)!;
-                const best = bestSolo(id);
-                return (
-                  <button key={id} onClick={() => onStart(createSolo(cliffs, id, difficulty))}>
-                    <i style={{ background: f.color }} />{f.name} <small>{id === 'caocao' ? '강을 건넌다' : '불을 놓는다'}{best ? ` · 최고 ${best}점` : ''}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        <h3>이어하기</h3>
-        <div className="continue">
-          {slots.filter(({ slot }) => slot === 'auto' || saveInfo(slot)).map(({ slot, label }) => {
-            const info = saveInfo(slot);
-            return (
-              <button key={slot} disabled={!info} onClick={() => { const s = loadGame(slot); if (s) onStart(s); }}>
-                <b>{label}</b>
-                <small>{info ? `${info.force ? info.force + ' · ' : ''}${info.year}년 ${info.month}월 · ${when(info.savedAt)} 저장` : '없음'}</small>
+      {page === 'home' ? (
+        <main className="th">
+          <h1>삼국지 전략</h1>
+          <p className="th-sub">난세의 한복판에서 천하를 다툰다</p>
+          <nav className="th-menu">
+            {last && (
+              <button className="main" onClick={resume}>
+                <b>이어하기</b><small>{last.info.force ? `${last.info.force} · ` : ''}{last.info.year}년 {last.info.month}월</small>
               </button>
-            );
-          })}
-          <button onClick={() => setFileLoad(true)}><b>파일에서</b><small>내보낸 저장 파일 불러오기</small></button>
-        </div>
-        {fileLoad && <SaveDialog mode="load" onLoad={onStart} onClose={() => setFileLoad(false)} />}
-      </div>
+            )}
+            <button className={last ? '' : 'main'} onClick={() => openNew('189')}><b>새 게임</b></button>
+            <button onClick={() => openNew('solo')}><b>적벽 결전</b><small>짧게 한 판</small></button>
+            <button onClick={() => setDialog('load')}><b>불러오기</b></button>
+            <button onClick={() => setDialog('settings')}><b>설정</b></button>
+          </nav>
+        </main>
+      ) : (
+        <NewGame scenarios={scenarios} card={card} onCard={setCard} onStart={onStart} onBack={() => setPage('home')} />
+      )}
+      {dialog === 'load' && <SaveDialog mode="load" onLoad={onStart} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
