@@ -6,6 +6,7 @@ import { RULES, type Difficulty } from './rules';
 import { j } from './josa';
 import { expirePacts } from './diplomacy';
 import { initialSkills } from './growth';
+import { BOND_RULES, hasPartnerIn } from './bonds';
 import { initItems } from './items';
 
 export interface GameState {
@@ -32,6 +33,12 @@ export interface GameState {
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
   log: string[];
+  // 11단계: 이야기와 인연
+  sango?: { step: 'visiting' | 'over'; visits: number; next: number }; // 삼고초려 (유비로 할 때)
+  greatWar?: import('./greatWar').GreatWar; // 벌어지고 있는 관도대전
+  bonds?: import('./bonds').Bond[]; // 게임 중에 맺은 인연 (처음부터 있는 인연은 bonds.ts)
+  comrades?: Record<string, number>; // 함께 이긴 횟수 (장수 id 둘 → 횟수)
+  swornNext?: number; // 의형제 청이 다시 나올 수 있는 monthsPlayed
 }
 
 /** 한 번의 공성전 결과 (누가 어디서 어디로, 병력과 피해) */
@@ -161,7 +168,8 @@ export function endTurn(state: GameState): GameState {
   // 충성도가 낮은 장수는 떠날 수 있다
   for (const o of s.officers) {
     if (!o.forceId || o.captiveOf || isRuler(s, o.id) || o.loyalty >= RULES.leaveLoyalty) continue;
-    if (nextRandom(s) < (RULES.leaveLoyalty - o.loyalty) / 100) {
+    // 인연 있는 장수가 곁에 있으면 쉽게 떠나지 않는다
+    if (nextRandom(s) < ((RULES.leaveLoyalty - o.loyalty) / 100) * (hasPartnerIn(s, o.id, o.forceId) ? BOND_RULES.leave : 1)) {
       const f = forceOf(s, o.forceId)!;
       if (f.isPlayer) news.push(`${j(o.name, '이가')} 불만을 품고 떠났다`);
       o.forceId = null;

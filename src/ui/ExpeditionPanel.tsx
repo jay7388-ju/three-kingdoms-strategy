@@ -1,4 +1,5 @@
 import { aptitudeOf, aptKeyOf, ultimateOf } from '../game/officers';
+import { BOND_RULES, partnerIds } from '../game/bonds';
 import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
@@ -30,6 +31,8 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const why = target ? canExpedition(state, city.id, target, picks) : '공격할 이웃 도시가 없다';
   const tc = state.cities.find((c) => c.id === target);
   const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId) : [];
+
+  const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
 
   const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) =>
     setPicked((p) => {
@@ -75,6 +78,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
         {ready.length === 0 && <li className="none">이번 달에 출진할 수 있는 장수가 없어요</li>}
       </ul>
       <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFoodFor(city, picks).toLocaleString()} 사용</p>
+      {bonded.length > 0 && <p className="small bond-line">인연: {bonded.map((o) => o.name).join(', ')} — 함께 싸우면 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
       {why && <p className="warn">{why}</p>}
       <div className="battle-actions">
         <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks))}>출진!</button>

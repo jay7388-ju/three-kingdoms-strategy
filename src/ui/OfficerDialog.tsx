@@ -3,6 +3,7 @@ import { GROWTH, SKILLS, STAT_NAME, expProgress, type SkillId, type StatKey } fr
 import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
 import { bonusText, itemsOf, ITEM_RULES, KIND_NAME } from '../game/items';
 import { ageOf, deathChance } from '../game/life';
+import { BOND_RULES, bondsOf } from '../game/bonds';
 import { useState } from 'react';
 import { Portrait } from './Portrait';
 import { APT_NAME, ULT_KIND, aptitudeOf, officerGrade, ultimateOf, type AptKey } from '../game/officers';
@@ -14,6 +15,8 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
   const mine = o.forceId === playerForce(state).id && !o.captiveOf;
   const receivers = state.officers.filter((x) => x.forceId === o.forceId && x.id !== o.id && !x.captiveOf && itemsOf(state, x.id).length < ITEM_RULES.maxPerOfficer);
   const f = forceOf(state, o.forceId);
+  // 아직 나오지 않았거나 세상을 떠난 사람, 숨어 있는 사람은 보여 주지 않는다
+  const bonds = bondsOf(state, o.id).filter((bd) => bd.members.some((id) => id !== o.id && state.officers.some((x) => x.id === id && !x.hidden)));
   const age = ageOf(state, o);
   const risk = deathChance(age + 1);
   const feats = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
@@ -66,6 +69,21 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
             return sk ? <li key={id}><b>{sk.name}</b> <span className={`tag ${sk.kind === 'battle' ? '' : 'gray'}`}>{sk.kind === 'battle' ? '전투' : '내정'}</span> {sk.desc}</li> : null;
           })}
         </ul>
+
+        {bonds.length > 0 && (
+          <>
+            <h3>인연</h3>
+            <ul className="skills">
+              {bonds.map((bd) => (
+                <li key={bd.name + bd.members.join()}>
+                  <b>{bd.name}</b> {bd.members.filter((id) => id !== o.id).map((id) => state.officers.find((x) => x.id === id)).filter((x) => !!x && !x.hidden)
+                    .map((x) => `${x!.name} (${x!.forceId ? forceOf(state, x!.forceId)?.name : '재야'})`).join(', ')}
+                </li>
+              ))}
+            </ul>
+            <p className="small">같은 편으로 한 전장에 서면 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%. 같은 세력에 있으면 이간·회유에 잘 넘어가지 않아요.</p>
+          </>
+        )}
 
         <h3>보물 <small>{items.length} / {ITEM_RULES.maxPerOfficer}</small></h3>
         {items.length === 0 && <p className="small">없어요. 탐색으로 도시에 숨은 보물을 찾을 수 있어요.</p>}

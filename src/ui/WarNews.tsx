@@ -1,4 +1,4 @@
-import { DIPLO, pactBetween } from '../game/diplomacy';
+import { pactBetween, pactName } from '../game/diplomacy';
 import { cityById, forceOf, type GameState, type WarReport } from '../game/state';
 
 /** 최근 전투: 지난달(AI 차례)과 이번 달에 있었던 싸움 */
@@ -68,7 +68,7 @@ export function RelationsDialog({ state, onClose }: { state: GameState; onClose:
                 {alive.map((b) => {
                   if (a.id === b.id) return <td key={b.id} className="self" />;
                   const p = pactBetween(state, a.id, b.id);
-                  if (p) return <td key={b.id} className={p.kind} title={`${p.until - state.monthsPlayed}개월 남음`}>{DIPLO[p.kind].name}</td>;
+                  if (p) return <td key={b.id} className={p.kind} title={`${p.until - state.monthsPlayed}개월 남음`}>{p.marriage ? '혼인' : pactName(p)}</td>;
                   const hot = fought.has(`${a.id}|${b.id}`);
                   const near = touching(a.id, b.id);
                   return <td key={b.id} className={hot ? 'hot' : near ? 'war' : 'far'} title={hot ? '최근 석 달 안에 싸웠어요' : near ? '땅이 맞닿아 있어요' : '땅이 떨어져 있어요'}>{hot ? '⚔ 교전' : near ? '교전' : '·'}</td>;

@@ -2,6 +2,7 @@ import { addPact, borders, forceAlive } from './diplomacy';
 import { j } from './josa';
 import { dropItems } from './items';
 import { nextRandom } from './random';
+import { chooseSworn, STORY_EVENTS, swornNotice } from './story';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 /** 화면에 띄울 사건 알림. options가 있으면 플레이어가 고른다. */
@@ -10,9 +11,14 @@ export interface EventNotice {
   title: string;
   text: string;
   options?: string[];
+  scene?: { bg: SceneId; who: string[] }; // 장면 그림과 등장하는 장수
 }
 
-interface HistEvent {
+export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding';
+/** 고른 결과. options와 eventId를 주면 그 사건의 선택이 이어진다 */
+export type ChoiceResult = Omit<EventNotice, 'eventId'> & { eventId?: string };
+
+export interface HistEvent {
   id: string;
   scenario: string; // 시나리오 id
   year: number;
@@ -20,7 +26,7 @@ interface HistEvent {
   until?: number; // 이 해가 지나면 더는 일어나지 않는다
   when: (s: GameState) => boolean;
   run: (s: GameState) => EventNotice | null; // 상태를 바꾸고 알림을 돌려준다 (플레이어와 상관없으면 null도 된다)
-  choose?: (s: GameState, option: number) => { title: string; text: string }; // 선택지가 있는 사건: 고른 결과
+  choose?: (s: GameState, option: number) => ChoiceResult; // 선택지가 있는 사건: 고른 결과
 }
 
 const alive = (s: GameState, id: string) => s.officers.some((o) => o.id === id);
@@ -66,7 +72,7 @@ export const EVENTS: HistEvent[] = [
     run: (s) => {
       const members = COALITION.filter((f) => forceAlive(s, f));
       for (let i = 0; i < members.length; i++) for (let k = i + 1; k < members.length; k++) addPact(s, members[i], members[k], 'alliance');
-      for (const p of s.pacts ?? []) if (members.includes(p.a) && members.includes(p.b)) p.until = s.monthsPlayed + 12;
+      for (const p of s.pacts ?? []) if (!p.marriage && members.includes(p.a) && members.includes(p.b)) p.until = s.monthsPlayed + 12;
       return { eventId: 'coalition', title: '반동탁연합', text: `낙양을 쥔 동탁의 폭정에 맞서 제후들이 손을 잡았다. ${members.map((f) => forceOf(s, f)!.name).join(', ')}이 1년 동안 동맹을 맺는다.` };
     },
   },
@@ -176,6 +182,7 @@ export const EVENTS: HistEvent[] = [
       return { eventId: 'mateng-death', title: '마등의 죽음', text: `마등이 허도에서 죽임을 당했다. 서량의 군사들이 복수를 다짐한다. ${next}` };
     },
   },
+  ...STORY_EVENTS,
 ];
 
 function fireAtRedCliffs(s: GameState): EventNotice {
@@ -230,6 +237,9 @@ export function runEvents(state: GameState): GameState {
     const n = e.run(s);
     if (n) notices.push(n);
   }
+  // 의형제 청은 다른 이야기가 없는 달에만
+  const sworn = notices.length || s.eventQueue?.length ? null : swornNotice(s);
+  if (sworn) notices.push(sworn);
   const news = randomEvents(s);
   s.firedEvents = [...fired];
   s.eventQueue = [...(s.eventQueue ?? []), ...notices];
@@ -244,9 +254,8 @@ export function resolveNotice(state: GameState, option?: number): GameState {
   if (!n) return state;
   s.eventQueue = rest;
   if (n.options && option !== undefined) {
-    const e = EVENTS.find((x) => x.id === n.eventId);
-    const r = e?.choose?.(s, option);
-    if (r) s.eventQueue = [{ eventId: n.eventId + '-result', title: r.title, text: r.text }, ...s.eventQueue];
+    const r = n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
+    if (r) s.eventQueue = [{ ...r, eventId: r.eventId ?? n.eventId + '-result' }, ...s.eventQueue];
     s.log = [`【${r?.title ?? n.title}】 ${r?.text ?? n.options[option]}`, ...s.log].slice(0, 80);
   }
   return s;

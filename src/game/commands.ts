@@ -5,11 +5,13 @@ import { cityById, isRuler, officerById, rulerOf, type GameState } from './state
 import { j } from './josa';
 import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 import { devCaps } from '../data/terrain';
+import { BOND_RULES, hasPartnerIn } from './bonds';
+import { isRecluse } from './story';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade';
 
 export interface CommandInfo {
   id: CommandId;
@@ -33,12 +35,13 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'move', label: '이동', stat: '-', cost: 0, desc: '이웃한 아군 도시로 옮긴다' },
   { id: 'alliance', label: '동맹', stat: '정치·매력', cost: DIPLO.alliance.cost, desc: `${DIPLO.alliance.months}개월 동안 서로 공격하지 않는다. 맺기 어렵다` },
   { id: 'truce', label: '휴전', stat: '정치·매력', cost: DIPLO.truce.cost, desc: `${DIPLO.truce.months}개월 동안 서로 공격하지 않는다` },
+  { id: 'marriage', label: '혼인', stat: '정치·매력', cost: DIPLO.marriage.cost, desc: `동맹이나 휴전 중인 세력과 집안을 맺는다. ${DIPLO.marriage.months / 12}년 동안 이어지는 혼인 동맹이 된다` },
   { id: 'sow', label: '이간', stat: '지력', cost: DIPLO.sowCost, desc: '이웃한 적 도시 장수의 충성을 떨어뜨린다' },
   { id: 'rumor', label: '유언비어', stat: '지력', cost: DIPLO.rumorCost, desc: '이웃한 적 도시의 훈련도와 금을 깎는다' },
 ];
 
 /** 대상을 골라야 하는 명령 */
-export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'sow', 'rumor', 'forge', 'upgrade'];
+export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'marriage', 'sow', 'rumor', 'forge', 'upgrade'];
 
 /** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
 export function costOf(c: City, cmd: CommandId, target?: string): number {
@@ -135,7 +138,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       return finish(s, o, `${c.name}: ${o.name}의 훈련으로 훈련도 ${before} → ${c.training}`, { leadership: 1 });
     }
     case 'search': {
-      const hidden = s.officers.filter((x) => x.cityId === c.id && x.hidden);
+      const hidden = s.officers.filter((x) => x.cityId === c.id && x.hidden && !isRecluse(s, x.id));
       const pFind = 0.25 + (o.stats.intelligence + o.stats.charisma) / 400;
       if (hidden.length && nextRandom(s) < pFind) {
         const found = hidden[randInt(s, 0, hidden.length - 1)];
@@ -161,7 +164,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       const t = targetId ? s.officers.find((x) => x.id === targetId) : undefined;
       if (!t || t.forceId || t.hidden || t.captiveOf || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
       const ruler = rulerOf(s, o.forceId!);
-      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300 + (hasSkill(o, 'virtue') ? 0.1 : 0)));
+      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300 + (hasSkill(o, 'virtue') ? 0.1 : 0) + (hasPartnerIn(s, t.id, o.forceId) ? BOND_RULES.persuadeTo : 0)));
       if (nextRandom(s) < p) {
         t.forceId = o.forceId;
         t.loyalty = 70 + randInt(s, 0, 15);
@@ -177,6 +180,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
     }
     case 'alliance':
     case 'truce':
+    case 'marriage':
     case 'sow':
     case 'rumor': {
       if (!targetId) return { state, ok: false, message: '대상을 골라야 한다' };

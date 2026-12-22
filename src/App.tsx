@@ -14,7 +14,7 @@ import { BattleScreen } from './ui/BattleScreen';
 import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
 import { EventDialog } from './ui/EventDialog';
-import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
+import { breakPact, pactBetween, pactName } from './game/diplomacy';
 import { RelationsDialog, WarNews } from './ui/WarNews';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
@@ -132,7 +132,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                         if (!p) return r.force.isPlayer ? '' : <span className="rel war">교전</span>;
                         return (
                           <span className={`rel ${p.kind}`} title={`${p.until - state.monthsPlayed}개월 남음`}>
-                            {DIPLO[p.kind].name} {p.until - state.monthsPlayed}개월
+                            {pactName(p)} {p.until - state.monthsPlayed}개월
                             <button className="mini" title="약속을 깨면 아군 장수 충성이 떨어져요" onClick={() => { const s = breakPact(state, r.force.id); setState(s); setToast({ text: s.log[0], ok: false }); }}>파기</button>
                           </span>
                         );

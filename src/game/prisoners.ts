@@ -2,6 +2,7 @@ import { nextRandom, randInt } from './random';
 import { officerById, playerForce, rulerOf, type GameState } from './state';
 import { releaseTo } from './war';
 import { j } from './josa';
+import { BOND_RULES, hasPartnerIn } from './bonds';
 import { hasSkill } from './growth';
 import { equip, ITEM_RULES, itemsOf } from './items';
 
@@ -11,7 +12,8 @@ export const prisonersOf = (s: GameState, forceId: string) => s.officers.filter(
 export function persuadeChance(s: GameState, officerId: string): number {
   const o = officerById(s, officerId);
   const ruler = rulerOf(s, playerForce(s).id);
-  return Math.max(0.05, Math.min(0.9, 0.25 + (ruler.stats.charisma - 70) / 100 + (100 - o.loyalty) / 200 + (hasSkill(ruler, 'virtue') ? 0.1 : 0)));
+  return Math.max(0.05, Math.min(0.9, 0.25 + (ruler.stats.charisma - 70) / 100 + (100 - o.loyalty) / 200 + (hasSkill(ruler, 'virtue') ? 0.1 : 0)
+    + (hasPartnerIn(s, o.id, playerForce(s).id) ? BOND_RULES.persuadeTo : 0) + (hasPartnerIn(s, o.id, o.forceId) ? BOND_RULES.persuadeAway : 0)));
 }
 
 function log(s: GameState, msg: string) {
