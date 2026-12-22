@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CutIn } from './CutIn';
 import { alive, attackUnit, endBattleTurn, estimateDamage, moveUnit, reachable, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, useTactic } from '../battle/tactics';
@@ -36,6 +37,24 @@ export function BattleScreen({ state, setState }: Props) {
   const city = cityById(state, b.cityId);
   const atk = forceOf(state, b.attackerForceId);
   const def = forceOf(state, b.defenderForceId);
+
+  // 새 전투 기록에 계략이 있으면 컷인을 띄운다 (적의 계략도 보여 준다)
+  const [cut, setCut] = useState<null | { officerId: string | null; title: string; sub: string; side: 'left' | 'right' }>(null);
+  const lastLog = useRef(b.log[0]);
+  useEffect(() => {
+    const idx = b.log.indexOf(lastLog.current);
+    const fresh = idx === -1 ? [] : b.log.slice(0, idx);
+    lastLog.current = b.log[0];
+    for (const line of [...fresh].reverse()) {
+      const m = line.match(/^(.+)의 (\S+) → (.+?): (.+)$/);
+      const tac = m && Object.values(TACTICS).find((t) => t.name === m[2]);
+      if (!m || !tac) continue;
+      const u = b.units.find((x) => x.name === m[1]);
+      setCut({ officerId: u?.officerId ?? null, title: tac.name, sub: `${m[1]} → ${m[3]} · ${m[4]}`, side: u?.side === mySide ? 'left' : 'right' });
+      break;
+    }
+  }, [b.log, b.units, mySide]);
+  const closeCut = useMemo(() => () => setCut(null), []);
 
   /** 난수를 쓰는 전투 함수를 부르고, 바뀐 씨앗을 게임 상태에 돌려 놓는다 */
   const apply = (fn: (b: BattleState, r: { seed: number }) => BattleState) => {
@@ -108,6 +127,7 @@ export function BattleScreen({ state, setState }: Props) {
       <div className="map-wrap">
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
           colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} />
+        {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
         {b.result && !b.lastDuel && (
           <div className="result">

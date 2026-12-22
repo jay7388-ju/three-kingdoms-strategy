@@ -270,3 +270,29 @@
 }
 @keyframes ink-open { 0% { --ink-r: 0%; opacity: 1; } 75% { opacity: 1; } 100% { --ink-r: 85%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ink-wipe, .duel-box, .duel { animation: none; display: none; } .duel-box, .duel { display: flex; } .duel-box { display: block; } }
+
+/* ===== 7단계 3차: 전투 연출 ===== */
+.cutin { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; pointer-events: auto; cursor: pointer; animation: cut-life 1.5s ease forwards; }
+.cutin-band { position: relative; width: 100%; height: 240px; display: flex; align-items: center; gap: 26px; padding: 0 8%;
+  background: linear-gradient(90deg, transparent, #14110ee8 12%, #14110ef2 50%, #14110ee8 88%, transparent);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><filter id='f'><feTurbulence baseFrequency='0.08 0.6' numOctaves='2' seed='4'/><feDisplacementMap in='SourceGraphic' scale='5'/></filter><rect x='2' y='1.2' width='96' height='17.6' filter='url(%23f)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><filter id='f'><feTurbulence baseFrequency='0.08 0.6' numOctaves='2' seed='4'/><feDisplacementMap in='SourceGraphic' scale='5'/></filter><rect x='2' y='1.2' width='96' height='17.6' filter='url(%23f)'/></svg>");
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  animation: cut-band .35s cubic-bezier(.2,.9,.3,1) both; }
+.cutin.right .cutin-band { flex-direction: row-reverse; text-align: right; }
+.cutin-portrait { animation: cut-in-left .45s .08s cubic-bezier(.2,.9,.3,1.1) both; }
+.cutin.right .cutin-portrait { animation-name: cut-in-right; }
+.cutin-text { display: flex; flex-direction: column; gap: 6px; color: #f6e7c4; font-family: var(--title-font); animation: cut-stamp .4s .25s cubic-bezier(.3,1.6,.5,1) both; }
+.cutin-text b { font-size: 64px; font-weight: 400; letter-spacing: .2em; color: #f1d48a; text-shadow: 0 0 18px #a8322d, 0 3px 0 #000; }
+.cutin-text small { font-family: "Noto Serif KR", serif; font-size: 16px; opacity: .85; }
+@keyframes cut-life { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cut-band { from { transform: scaleX(0); } }
+@keyframes cut-in-left { from { transform: translateX(-60vw); opacity: 0; } }
+@keyframes cut-in-right { from { transform: translateX(60vw); opacity: 0; } }
+@keyframes cut-stamp { from { transform: scale(2.2); opacity: 0; } }
+
+/* 일기토: 두 장수가 양쪽에서 들어온다 */
+.duel-vs .fighter:first-child { animation: cut-in-left .5s cubic-bezier(.2,.9,.3,1.1) both; }
+.duel-vs .fighter:last-child { animation: cut-in-right .5s cubic-bezier(.2,.9,.3,1.1) both; }
+.duel-vs .vs { font-family: var(--title-font); font-weight: 400 !important; font-size: 44px !important; animation: cut-stamp .4s .35s cubic-bezier(.3,1.6,.5,1) both; }
+@media (prefers-reduced-motion: reduce) { .cutin, .cutin-band, .cutin-portrait, .cutin-text, .duel-vs .fighter, .duel-vs .vs { animation: none !important; } }
