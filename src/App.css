@@ -330,3 +330,36 @@
 .help-box h3 { margin: 14px 0 4px; font-family: var(--title-font); font-weight: 400; color: var(--seal); }
 .help-box p, .help-box li { font-size: 14px; line-height: 1.6; margin: 2px 0; }
 .help-box ul { padding-left: 20px; margin: 0; }
+
+/* 8단계: 전황 소식 · 세력 관계표 */
+h2.with-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mini-btn { font-size: 13px; line-height: 1.4; padding: 3px 10px; background: #f1e6cf; border: 1px solid #2b252088; border-radius: 3px; cursor: pointer; color: #2b2520; }
+.mini-btn:hover { background: #fff6dc; }
+.war-news { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.war-news li { border: 1px solid #2b252033; border-left: 4px solid #8c7d64; background: #fbf4e3aa; padding: 4px 7px; border-radius: 2px; font-size: 13px; }
+.war-news li.won { border-left-color: #a8322d; }
+.war-news li.held { border-left-color: #3d5a63; }
+.war-head { display: flex; gap: 6px; align-items: baseline; }
+.war-head .war-when { color: #7a6a52; font-size: 12px; }
+.war-head .war-result { margin-left: auto; font-weight: 700; font-size: 12px; padding: 0 6px; border-radius: 2px; color: #fff8ea; }
+.war-result.won { background: #a8322d; }
+.war-result.held { background: #3d5a63; }
+.war-body { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin-top: 2px; }
+.war-side { display: inline-flex; align-items: center; gap: 4px; }
+.war-side i { display: inline-block; width: 9px; height: 9px; border: 1px solid #2b2520; }
+.war-side small { color: #6b5b45; }
+.war-num { text-align: right; font-variant-numeric: tabular-nums; }
+.war-num em { font-style: normal; color: #a8322d; font-size: 12px; }
+.rel-box { width: auto; max-width: 96%; }
+.rel-table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.rel-table th, .rel-table td { border: 1px solid #2b252033; padding: 4px 6px; text-align: center; white-space: nowrap; }
+.rel-table thead th { font-weight: 600; font-size: 12px; }
+.rel-table tbody th { text-align: left; font-weight: 600; }
+.rel-table tr.me th { color: var(--seal); }
+.rel-table i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 1px solid #2b2520; vertical-align: -1px; }
+.rel-table td.self { background: #2b252014; }
+.rel-table td.alliance { background: #1e6b3a22; color: #1e6b3a; font-weight: 700; }
+.rel-table td.truce { background: #c79a2a26; color: #7a5a12; font-weight: 700; }
+.rel-table td.hot { background: #a8322d22; color: #a8322d; font-weight: 700; }
+.rel-table td.war { color: #6b5b45; }
+.rel-table td.far { color: #2b252055; }

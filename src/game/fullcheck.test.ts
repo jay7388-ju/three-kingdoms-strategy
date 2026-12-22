@@ -29,6 +29,13 @@ function check(s: GameState, tag: string) {
   const cityIds = new Set(s.cities.map((c) => c.id));
   const forceIds = new Set(s.forces.map((f) => f.id));
   const officerIds = new Set<string>();
+  for (const w of s.wars ?? []) {
+    expect(cityIds.has(w.fromCityId) && cityIds.has(w.cityId), `${at} 전황 도시`).toBe(true);
+    expect(forceIds.has(w.attackerForceId), `${at} 전황 공격 세력`).toBe(true);
+    expect(w.attackerLoss >= 0 && w.attackerLoss <= w.attackerTroops && w.defenderLoss >= 0 && w.defenderLoss <= w.defenderTroops, `${at} 전황 피해`).toBe(true);
+    expect(w.turn <= s.monthsPlayed, `${at} 전황 시점`).toBe(true);
+  }
+  expect((s.wars ?? []).length <= 60, `${at} 전황 개수`).toBe(true);
   for (const o of s.officers) {
     expect(officerIds.has(o.id), `${at} 장수 중복 ${o.id}`).toBe(false);
     officerIds.add(o.id);

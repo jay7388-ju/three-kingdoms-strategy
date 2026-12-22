@@ -67,6 +67,79 @@ function landPolygon(): number[] {
   return pts;
 }
 
+/** 이름표 후보 자리 (도시 중심 기준). ax는 글자 가로 기준점 */
+const LABEL_SPOTS = [
+  { x: 0, y: 14, ax: 0.5 },   // 아래
+  { x: 18, y: -16, ax: 0 },   // 오른쪽
+  { x: -18, y: -16, ax: 1 },  // 왼쪽
+  { x: 0, y: -62, ax: 0.5 },  // 위
+];
+let spotCache: { key: string; spots: Map<string, (typeof LABEL_SPOTS)[number]> } | null = null;
+/** 큰 도시부터 차례로, 성 그림·먼저 놓인 이름표와 겹치지 않는 첫 자리를 고른다 (도시 위치는 바뀌지 않으니 한 번만) */
+function labelSpots(cities: GameState['cities']) {
+  const key = cities.map((c) => c.id).join(',');
+  if (spotCache?.key === key) return spotCache.spots;
+  type Box = [number, number, number, number];
+  const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const taken: Box[] = cities.map((c) => [c.x - 15, c.y - 20, c.x + 15, c.y + 12]);
+  const boxOf = (c: GameState['cities'][number], sp: (typeof LABEL_SPOTS)[number]): Box => {
+    const w = Math.max(c.name.length * 17, 46) + 8, h = 40; // 병력 숫자(“2.0만”)와 글자 테두리까지
+    const x0 = c.x + sp.x - w * sp.ax;
+    return [x0, c.y + sp.y, x0 + w, c.y + sp.y + h];
+  };
+  const spots = new Map<string, (typeof LABEL_SPOTS)[number]>();
+  for (const c of [...cities].sort((a, b) => b.population - a.population)) {
+    const sp = LABEL_SPOTS.find((s) => !taken.some((b) => hit(b, boxOf(c, s)))) ?? LABEL_SPOTS[0];
+    spots.set(c.id, sp);
+    taken.push(boxOf(c, sp));
+  }
+  spotCache = { key, spots };
+  return spots;
+}
+
+/** 최근 전투를 지도에 그린다: 출발 도시에서 휘어 들어가는 화살표 + 목표 성 앞의 교전 표시 */
+function drawWars(g: Graphics, state: GameState) {
+  g.clear();
+  const byId = new Map(state.cities.map((c) => [c.id, c]));
+  for (const w of (state.wars ?? []).filter((x) => x.turn >= state.monthsPlayed - 1)) {
+    const a = byId.get(w.fromCityId), b = byId.get(w.cityId);
+    if (!a || !b) continue;
+    const col = parseInt((state.forces.find((f) => f.id === w.attackerForceId)?.color ?? '#7a6a52').slice(1), 16);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const sx = a.x + ux * 20, sy = a.y + uy * 20;           // 출발 성에서 조금 떨어져서
+    const stop = w.captured ? len - 30 : Math.min(len * 0.62, len - 34); // 격퇴되면 성에 닿지 못한다
+    const ex = a.x + ux * stop, ey = a.y + uy * stop;
+    const cx = (sx + ex) / 2 - uy * len * 0.16, cy = (sy + ey) / 2 + ux * len * 0.16; // 살짝 휜 길
+    for (const [wid, color, alpha] of [[9, INK, 0.35], [5.5, col, 0.95]] as const) {
+      g.moveTo(sx, sy).quadraticCurveTo(cx, cy, ex, ey).stroke({ width: wid, color, alpha, cap: 'round' });
+    }
+    // 화살촉: 곡선 끝의 방향으로
+    const tx = ex - cx, ty = ey - cy, tl = Math.hypot(tx, ty) || 1;
+    const hx = tx / tl, hy = ty / tl;
+    const tip: [number, number] = [ex + hx * 10, ey + hy * 10];
+    const l: [number, number] = [ex - hx * 6 - hy * 9, ey - hy * 6 + hx * 9];
+    const r: [number, number] = [ex - hx * 6 + hy * 9, ey - hy * 6 - hx * 9];
+    g.poly([...tip, ...l, ...r]).fill({ color: col }).stroke({ width: 2, color: INK, alpha: 0.6 });
+    if (w.captured) {
+      // 함락: 성 둘레에 붉은 불길 테
+      g.circle(b.x, b.y - 4, 24).stroke({ width: 3, color: 0xc0392b, alpha: 0.85 });
+      for (let i = 0; i < 8; i++) {
+        const t = (i / 8) * Math.PI * 2;
+        g.moveTo(b.x + Math.cos(t) * 24, b.y - 4 + Math.sin(t) * 24).lineTo(b.x + Math.cos(t) * 31, b.y - 4 + Math.sin(t) * 31)
+          .stroke({ width: 2.5, color: 0xe67e22, alpha: 0.9, cap: 'round' });
+      }
+    } else {
+      // 격퇴: 화살 끝에 막힌 가로줄(방패)
+      g.moveTo(tip[0] - hy * 11, tip[1] + hx * 11).lineTo(tip[0] + hy * 11, tip[1] - hx * 11).stroke({ width: 4, color: INK, alpha: 0.75, cap: 'round' });
+    }
+    // 교전 표시: 엇갈린 두 칼
+    const mx = w.captured ? b.x + 22 : tip[0] + hx * 4, my = w.captured ? b.y - 30 : tip[1] + hy * 4;
+    g.circle(mx, my, 10).fill({ color: 0xfff6dc, alpha: 0.92 }).stroke({ width: 1.5, color: INK, alpha: 0.8 });
+    g.moveTo(mx - 6, my - 6).lineTo(mx + 6, my + 6).moveTo(mx + 6, my - 6).lineTo(mx - 6, my + 6).stroke({ width: 2.2, color: 0xa8322d, cap: 'round' });
+  }
+}
+
 /** 실제 지형 지도: 고도 데이터로 구운 그림 위에 종이결을 엷게 얹고 강·호수만 그린다 */
 function buildRealTerrain(relief: Texture): Container {
   const terrain = new Container();
@@ -74,7 +147,7 @@ function buildRealTerrain(relief: Texture): Container {
   base.setSize(WORLD_W, WORLD_H);
   const paper = new Sprite(paperTexture());
   paper.blendMode = 'multiply';
-  paper.alpha = 0.35;
+  paper.alpha = 0.18;
   terrain.addChild(base, paper);
   drawWater(terrain, true);
   return terrain;
@@ -150,7 +223,8 @@ function drawWater(terrain: Container, real: boolean) {
     terrain.addChild(new Graphics().poly(pts, false).stroke({ width: real ? 1.3 : 1.6, color: water, alpha: real ? 0.6 : 0.5, cap: 'round', join: 'round' }));
   }
   // 호수: 물빛 번짐 + 먹선
-  const lakeLabel = new TextStyle({ fontFamily: FONT, fontSize: 12, fill: 0x3d5a63, fontStyle: 'italic' });
+  const halo = real ? { stroke: { color: 0xf3ecd8, width: 3, join: 'round' as const } } : {};
+  const lakeLabel = new TextStyle({ fontFamily: FONT, fontSize: 12, fill: 0x2f5566, fontStyle: 'italic', ...halo });
   for (const l of LAKES) {
     const [cx, cy] = project(l.lon, l.lat);
     const rx = l.rx * 55, ry = l.ry * 55;
@@ -161,11 +235,12 @@ function drawWater(terrain: Container, real: boolean) {
     label.anchor.set(0.5, 0);
     label.position.set(cx, cy + ry + 2);
     label.alpha = 0.75;
-    terrain.addChild(wash, body, label);
+    // 실제 지형에는 호수 윤곽이 이미 그려져 있어 이름만 얹는다
+    terrain.addChild(...(real ? [label] : [wash, body, label]));
   }
 
   // 강
-  const riverLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: 0x3d5a63, fontStyle: 'italic' });
+  const riverLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: 0x2f5566, fontStyle: 'italic', ...halo });
   for (const river of RIVERS) {
     const pts = river.points.map(([lo, la]) => project(lo, la)).flat();
     const wash = new Graphics().poly(pts, false).stroke({ width: river.width * 3, color: 0x4f6f78, alpha: 0.2, cap: 'round', join: 'round' });
@@ -183,7 +258,7 @@ function drawWater(terrain: Container, real: boolean) {
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
 export function MapView({ state, selectedCityId, onSelectCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics } | null>(null);
+  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics } | null>(null);
   const territoryKey = useRef('');
   const propsRef = useRef({ state, selectedCityId, onSelectCity });
   const draggedRef = useRef(false);
@@ -207,16 +282,21 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       let relief: Texture | null = null, landTex: Texture | null = null;
       if (mapMode === 'real') {
         try {
-          [relief, landTex] = await Promise.all([Assets.load<Texture>(`${import.meta.env.BASE_URL}map/terrain.jpg`), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
+          [relief, landTex] = await Promise.all([Assets.load<Texture>({ src: `${import.meta.env.BASE_URL}map/terrain.jpg`, data: { autoGenerateMipmaps: true } }), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
         } catch { relief = null; landTex = null; }
         if (destroyed) return;
       }
-      const terrainLayer = relief ? buildRealTerrain(relief) : buildTerrain();
-      // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
-      const baked = RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 });
-      app.renderer.render({ container: terrainLayer, target: baked });
-      terrainLayer.destroy({ children: true }); // 구운 그림 밖(종이 바깥)으로 삐져나간 해안선·섬은 저절로 잘린다
-      camera.addChild(new Sprite(baked));
+      if (relief) {
+        // 실제 지형은 그림 자체가 2배 해상도라 굽지 않고 그대로 쓴다 (굽으면 흐려진다)
+        camera.addChild(buildRealTerrain(relief));
+      } else {
+        const terrainLayer = buildTerrain();
+        // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
+        const baked = RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 });
+        app.renderer.render({ container: terrainLayer, target: baked });
+        terrainLayer.destroy({ children: true }); // 구운 그림 밖(종이 바깥)으로 삐져나간 해안선·섬은 저절로 잘린다
+        camera.addChild(new Sprite(baked));
+      }
 
       // 계절 빛: 지형 위에 곱하기로 얹는다
       const tint = new Graphics();
@@ -235,9 +315,10 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       borders.mask = bordersMask;
       const roads = new Graphics();
       const cities = new Container();
-      camera.addChild(tint, territory, territoryMask, borders, bordersMask, roads, cities);
+      const wars = new Graphics();
+      camera.addChild(tint, territory, territoryMask, borders, bordersMask, roads, wars, cities);
       territoryKey.current = '';
-      layersRef.current = { territory, borders, roads, cities, tint };
+      layersRef.current = { territory, borders, roads, cities, tint, wars };
 
       // 화면 가장자리에 천천히 흘러가는 안개 (지도와 함께 움직이지 않고 화면에 붙어 있다)
       const fog = new TilingSprite({ texture: fogTexture(), width: app.screen.width, height: app.screen.height });
@@ -366,7 +447,7 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       sg.drawImage(fill, 0, 0);
       const wash = new Sprite(Texture.from(soft));
       wash.scale.set(scale);
-      wash.alpha = 0.26;
+      wash.alpha = getSettings().map === 'real' ? 0.2 : 0.26;
       layers.territory.addChild(wash);
       layers.borders.addChild(new Sprite(Texture.from(line)));
     }
@@ -382,6 +463,9 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
         drawRoad(layers.roads, c, o, same ?? 0x6b5a48, same ? 0.6 : 0.38);
       }
     }
+
+    // 전황: 최근 싸움마다 공격 화살표(공격 세력색), 성 앞에 교전 표시 (함락이면 붉은 불꽃 테, 격퇴면 꺾인 화살)
+    drawWars(layers.wars, state);
 
     // 도시
     layers.cities.removeChildren().forEach((c) => c.destroy({ children: true }));
@@ -410,14 +494,16 @@ export function MapView({ state, selectedCityId, onSelectCity }: Props) {
       drawCastle(g, kind, colorOf(c.forceId));
       g.hitArea = new Rectangle(-s - 4, -s - 14, s * 2 + 8, s * 2 + 22);
       node.addChild(g);
+      // 이름표 자리: 가까운 도시와 겹치지 않게 아래·오른쪽·왼쪽·위 중에서 고른다
+      const spot = labelSpots(state.cities).get(c.id) ?? LABEL_SPOTS[0];
       const t = new Text({ text: c.name, style: label, resolution: 3 });
-      t.anchor.set(0.5, 0);
-      t.position.set(0, 14);
+      t.anchor.set(spot.ax, 0);
+      t.position.set(spot.x, spot.y);
       node.addChild(t);
       if (c.forceId) {
         const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
-        n.anchor.set(0.5, 0);
-        n.position.set(0, 33);
+        n.anchor.set(spot.ax, 0);
+        n.position.set(spot.x, spot.y + 19);
         node.addChild(n);
       }
       layers.cities.addChild(node);

@@ -108,6 +108,22 @@ export function resolveBattle(state: GameState): GameState {
   const atkTroops = survivors('attack').reduce((a, u) => a + u.troops, 0);
   const defTroops = survivors('defend').reduce((a, u) => a + u.troops, 0);
   const news: string[] = [];
+  // 전황 기록: 처음 병력(maxTroops)과 남은 병력으로 피해를 센다
+  const sum = (side: 'attack' | 'defend', k: 'troops' | 'maxTroops') =>
+    b.units.filter((u) => u.side === side).reduce((a, u) => a + (k === 'troops' && u.routed ? 0 : u[k]), 0);
+  const lead = (side: 'attack' | 'defend') => {
+    const us = b.units.filter((u) => u.side === side && u.officerId);
+    return us.length ? us.reduce((a, u) => (u.leadership > a.leadership ? u : a)).name : null;
+  };
+  s.wars = [...(s.wars ?? []), {
+    turn: s.monthsPlayed, year: s.year, month: s.month,
+    attackerForceId: b.attackerForceId, defenderForceId: b.defenderForceId, fromCityId: b.fromCityId, cityId: b.cityId,
+    attackerGeneral: lead('attack') ?? atkForce.name, defenderGeneral: lead('defend'),
+    attackerTroops: sum('attack', 'maxTroops'), defenderTroops: sum('defend', 'maxTroops'),
+    attackerLoss: Math.max(0, sum('attack', 'maxTroops') - sum('attack', 'troops')),
+    defenderLoss: Math.max(0, sum('defend', 'maxTroops') - sum('defend', 'troops')),
+    captured: b.result === 'attackerWin',
+  }].slice(-60);
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
   const isRulerId = (id: string) => isRuler(s, id);

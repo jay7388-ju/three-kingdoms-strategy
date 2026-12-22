@@ -13,6 +13,7 @@ import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, DIPLO, pactBetween } from './game/diplomacy';
+import { RelationsDialog, WarNews } from './ui/WarNews';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
 import { SettingsButton } from './ui/SettingsDialog';
@@ -31,6 +32,7 @@ export default function App() {
 function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [state, setState] = useState<GameState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
+  const [relations, setRelations] = useState(false);
   const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
@@ -85,7 +87,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
           const s = loadGame();
           if (s) { setState(s); setSelected(null); setToast({ text: `불러왔어요 (${s.year}년 ${s.month}월)`, ok: true }); }
         }}>불러오기</button>
-        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); }}>턴 종료</button>
+        <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>
       </header>
       {state.outcome && (
         <div className="duel">
@@ -110,7 +112,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
             <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} />
           ) : (
             <>
-              <h2>천하 정세</h2>
+              <h2 className="with-btn">천하 정세 <button className="mini-btn" onClick={() => setRelations(true)} title="다른 세력끼리의 동맹·휴전·교전">세력 관계</button></h2>
               <table className="forces">
                 <thead><tr><th>세력</th><th>도시</th><th>장수</th><th>병력</th><th>관계</th></tr></thead>
                 <tbody>
@@ -134,9 +136,11 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                   ))}
                 </tbody>
               </table>
+              <WarNews state={state} />
               <p className="hint">지도에서 아군 도시를 누르고, 장수를 골라 명령을 내려 보세요. 장수 한 명은 한 달에 명령 하나를 할 수 있어요.</p>
             </>
           )}
+          {relations && <RelationsDialog state={state} onClose={() => setRelations(false)} />}
           <h3>기록</h3>
           <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : /점령|멸망|공격해 왔다|떠났다|달아났다/.test(l) ? 'news' : ''}>{l}</li>)}</ul>
         </aside>

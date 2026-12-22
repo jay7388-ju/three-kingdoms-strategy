@@ -29,7 +29,26 @@ export interface GameState {
   pacts?: import('./diplomacy').Pact[]; // 동맹·휴전
   offers?: import('./diplomacy').Offer[]; // AI가 플레이어에게 보낸 외교 제안
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
+  wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
   log: string[];
+}
+
+/** 한 번의 공성전 결과 (누가 어디서 어디로, 병력과 피해) */
+export interface WarReport {
+  turn: number; // 싸운 때의 monthsPlayed
+  year: number;
+  month: number;
+  attackerForceId: string;
+  defenderForceId: string | null; // null = 공백지
+  fromCityId: string;
+  cityId: string;
+  attackerGeneral: string; // 총대장 이름
+  defenderGeneral: string | null;
+  attackerTroops: number; // 처음 병력
+  defenderTroops: number;
+  attackerLoss: number;
+  defenderLoss: number;
+  captured: boolean; // 공격 쪽이 성을 빼앗았는가
 }
 
 export interface PendingAttack {
