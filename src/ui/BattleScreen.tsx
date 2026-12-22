@@ -13,10 +13,11 @@ import { DuelDialog } from './DuelDialog';
 import { canUltimate, ultSelfUseful, ultTargets, castUltimate } from '../battle/ultimate';
 import { ULT_KIND } from '../game/officers';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
-import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
+import { cityById, forceOf, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import type { PortraitInput } from '../render/portrait';
 import { resolveBattle } from '../game/war';
 import { autoBattleKeepPlayer } from '../game/autoplay';
+import type { Season } from '../render/fieldArt';
 import { BattleView, type Highlight } from '../render/BattleView';
 import { startNextPending } from '../game/ai';
 import { checkOutcome } from '../game/turn';
@@ -201,6 +202,8 @@ export function BattleScreen({ state, setState }: Props) {
 
   const colors = useMemo(() => ({ attack: hex(atk?.color), defend: hex(def?.color), forces: Object.fromEntries(state.forces.map((f) => [f.id, hex(f.color)])) }), [atk?.color, def?.color, state.forces]);
 
+  const look = useMemo(() => ({ region: terrainProfile(city.x, city.y).region, season: seasonOf(state.month) as Season }), [city.x, city.y, state.month]);
+
   const result = b.result;
   useEffect(() => { if (result) play(((result === 'attackerWin') === (mySide === 'attack')) ? 'victory' : 'defeat'); }, [result, mySide]);
 
@@ -210,7 +213,7 @@ export function BattleScreen({ state, setState }: Props) {
   return (
     <main className="body">
       <div className="map-wrap">
-        <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
+        <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} look={look} onTile={onTile}
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
