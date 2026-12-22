@@ -1,6 +1,17 @@
 import type { SceneId } from '../game/events';
 import type { GameState } from '../game/state';
+import type { SceneArt } from '../game/sceneArt';
 import { Portrait } from './Portrait';
+
+/** 한 장으로 그린 장면 그림. 인물이 그려져 있으므로 초상화 대신 제목만 어두운 아래쪽에 얹는다 */
+export function ScenePicture({ art, onError, children }: { art: SceneArt; onError: () => void; children: React.ReactNode }) {
+  return (
+    <div className="event-art">
+      <img src={`${import.meta.env.BASE_URL}scenes/${art.id}.webp`} alt={art.alt} onError={onError} />
+      <div className="event-art-title">{children}</div>
+    </div>
+  );
+}
 
 /** 이야기 장면: 코드로 그린 수묵풍 배경 위에 등장하는 장수의 초상화를 세운다 */
 export function EventScene({ state, bg, who }: { state: GameState; bg: SceneId; who: string[] }) {

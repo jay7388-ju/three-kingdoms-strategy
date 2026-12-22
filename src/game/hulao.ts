@@ -54,7 +54,7 @@ export const HULAO_EVENT: HistEvent = {
   run: (s) => {
     const dong = playerForce(s).id === 'dongzhuo';
     return {
-      eventId: 'hulao', title: '호로관', scene: { bg: 'pass', who: dong ? ['dongzhuo', 'lubu'] : ['lubu', 'liubei', 'guanyu', 'zhangfei'] },
+      eventId: 'hulao', title: '호로관', scene: { bg: 'pass', who: dong ? ['dongzhuo', 'lubu'] : ['lubu', 'liubei', 'guanyu', 'zhangfei'], art: leagueOf(s).includes('liubei') ? 'hulao' : undefined },
       text: dong
         ? '연합군이 낙양의 동쪽 관문 호로관까지 밀려왔다. 여포가 나서며 말한다. “저들의 목을 베어 성문에 걸겠습니다.”'
         : '낙양으로 가는 길목 호로관을 여포가 막아섰다. 제후들의 장수가 차례로 쓰러지자 아무도 나서지 못한다. 이때 고리눈의 장수가 장팔사모를 들고 말을 달린다.',

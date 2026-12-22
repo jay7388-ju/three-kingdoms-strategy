@@ -149,11 +149,16 @@ function openCliffs(s: GameState, c: Cliffs): EventNotice[] {
   return role ? [...out, prepNotice(s, c, role)] : out;
 }
 
+/** 불길 그림에는 주유와 제갈량이 있다: 둘 다 이번 결전의 남군에 있을 때만 쓴다 */
+export function fireArt(s: GameState, south: string[]): 'cliffs-fire' | undefined {
+  return ['zhouyu', 'zhugeliang'].every((id) => { const o = officer(s, id); return !!o?.forceId && !o.captiveOf && south.includes(o.forceId); }) ? 'cliffs-fire' : undefined;
+}
+
 /** 플레이어와 상관없는 결전: 불길 소식만 들려온다 */
 function farFire(s: GameState, c: Cliffs): EventNotice {
   c.phase = 'over';
   const lost = burnBase(s, c, 0.5);
-  return { eventId: 'red-cliffs', title: title(c) === '적벽대전' ? '적벽의 불길' : '장강의 불길', scene: { bg: 'fire', who: [forceOf(s, c.north)!.rulerId] },
+  return { eventId: 'red-cliffs', title: title(c) === '적벽대전' ? '적벽의 불길' : '장강의 불길', scene: { bg: 'fire', who: [forceOf(s, c.north)!.rulerId], art: fireArt(s, c.south) },
     text: `동남풍을 탄 ${c.south.map((f) => nameOf(s, f)).join('·')}의 화공선이 ${nameOf(s, c.north)}의 배를 덮쳤다. ${cityById(s, c.base).name}의 병사 ${lost.toLocaleString()}명을 잃고 병량이 불탔다.` };
 }
 function burnBase(s: GameState, c: Cliffs, rate: number): number {
@@ -337,7 +342,7 @@ export function afterCliffs(s: GameState, b: BattleState) {
   }
   const lost = burnt ? burnBase(s, c, 0.25) : 0;
   push({
-    eventId: 'cliffs:south-won', title: burnt ? '강을 뒤덮은 불길' : '물러가는 북군', scene: { bg: burnt ? 'fire' : 'river', who: rulers.slice(1) },
+    eventId: 'cliffs:south-won', title: burnt ? '강을 뒤덮은 불길' : '물러가는 북군', scene: { bg: burnt ? 'fire' : 'river', who: rulers.slice(1), art: burnt ? fireArt(s, c.south) : undefined },
     text: burnt
       ? `동남풍을 탄 불길이 북군의 배를 모두 삼켰다. ${cityById(s, c.base).name}에 남은 군사 ${lost.toLocaleString()}명까지 흩어지고 병량이 불탔다.`
       : `${j(nameOf(s, c.north), '은는')} 끝내 강을 건너지 못하고 물러났다.`,
@@ -357,7 +362,7 @@ function huarong(s: GameState, c: Cliffs, b: BattleState, role: 'north' | 'south
   if (!who) return afterChase(s, c);
   c.blocker = who.id;
   const old = lord.id === 'caocao' && who.id === 'guanyu';
-  const scene = { bg: 'pass' as const, who: [lord.id, who.id] };
+  const scene = { bg: 'pass' as const, who: [lord.id, who.id], art: 'huarong' as const }; // 그림은 조조와 관우일 때만 나온다
   if (role === 'north') {
     return [{
       eventId: 'cliffs:flee', title: '화용도', scene,
