@@ -19,6 +19,8 @@ describe('저장 칸', () => {
     expect(anySave()).toBe(false);
     saveGame(a, '1');
     saveGame(b, '3');
+    saveGame(b, '10');
+    expect(loadGame('10')!.year).toBe(195);
     expect(loadGame('3')!.year).toBe(195);
     expect(loadGame('manual')!.year).toBe(189); // 예전 이름
     expect(saveInfo('3')!.force).toBe('조조군');

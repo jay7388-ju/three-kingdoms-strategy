@@ -430,3 +430,5 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
   .topbar { padding: 4px 8px; }
 }
 .map-wrap canvas { touch-action: none; }
+.save-slots { max-height: 56vh; overflow-y: auto; }
+.save-slots button { flex: none; }

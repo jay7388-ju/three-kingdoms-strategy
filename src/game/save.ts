@@ -1,8 +1,8 @@
 import type { GameState } from './state';
 
-/** 저장 칸: 턴이 끝날 때마다 덮어쓰는 자동 저장과, 직접 저장 1~5칸 ('manual'은 예전 이름으로 1칸과 같다) */
-export type SaveSlot = 'auto' | 'manual' | '1' | '2' | '3' | '4' | '5';
-export const MANUAL_SLOTS = ['1', '2', '3', '4', '5'] as const;
+/** 저장 칸: 턴이 끝날 때마다 덮어쓰는 자동 저장과, 직접 저장 1~10칸 ('manual'은 예전 이름으로 1칸과 같다) */
+export const MANUAL_SLOTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] as const;
+export type SaveSlot = 'auto' | 'manual' | (typeof MANUAL_SLOTS)[number];
 
 const keyOf = (slot: SaveSlot) => (slot === 'auto' ? 'tk-save-auto' : `tk-save-${slot === 'manual' ? '1' : slot}`);
 const VERSION = 4;

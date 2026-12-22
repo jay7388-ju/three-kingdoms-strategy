@@ -8,7 +8,7 @@ const when = (iso: string) => {
 };
 
 /**
- * 저장·불러오기 창. 저장할 때는 1~5칸 중 하나를 고르고, 불러올 때는 자동 저장도 고를 수 있다.
+ * 저장·불러오기 창. 저장할 때는 1~10칸 중 하나를 고르고, 불러올 때는 자동 저장도 고를 수 있다.
  * 파일로 내보내기·가져오기로 다른 기기에 옮길 수 있다.
  */
 export function SaveDialog({ mode, state, onLoad, onClose, onSaved }: {
