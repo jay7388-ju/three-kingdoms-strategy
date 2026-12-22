@@ -458,3 +458,9 @@ html, body { overflow-x: clip; }
   .body.castle .map-wrap { height: auto; aspect-ratio: 1000 / 680; }
   .castle-exit { padding: 5px 10px; font-size: 13px; left: 6px; top: 6px; }
 }
+.castle-pic .hot { fill: transparent; cursor: pointer; transition: fill .15s; }
+.castle-pic .hot:hover { fill: #fff6c826; stroke: #f0cf6a; stroke-width: 3; stroke-dasharray: 10 6; }
+.castle-pic .hot.on { fill: #fff6c81f; stroke: #f5d77a; stroke-width: 4; filter: drop-shadow(0 0 6px #ffe9a0); }
+.castle-pic .pn { font-size: 20px; }
+.castle-pic .ps { font-size: 14px; }
+.castle-pic .plate rect { filter: drop-shadow(0 2px 3px #0006); }

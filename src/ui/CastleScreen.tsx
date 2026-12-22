@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { CastlePicture } from './CastlePicture';
+import { getSettings, onSettings } from '../audio/sound';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, costOf, runCommand, type CommandId, type CommandResult } from '../game/commands';
@@ -48,6 +50,8 @@ export function CastleScreen({ state, city, onResult, onExit }: { state: GameSta
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [mode, setMode] = useState(getSettings().castle);
+  useEffect(() => onSettings((x) => setMode(x.castle)), []);
   const me = playerForce(state);
   const force = forceOf(state, city.forceId);
   const color = force?.color ?? '#8a8178';
@@ -82,8 +86,9 @@ export function CastleScreen({ state, city, onResult, onExit }: { state: GameSta
   };
 
   const eng = enginesOf(city);
+  const Scene = mode === 'code' ? CastleScene : CastlePicture;
   const svg = (
-    <CastleScene
+    <Scene
       s={{ cityId: city.id, color, season, lv, dmg, agri: city.agriculture / Math.max(1, caps.agriculture), commerce: city.commerce, troops: city.troops, population: city.population, ram: eng.ram, catapult: eng.catapult }}
       bld={bld}
       onPick={pickBuilding}

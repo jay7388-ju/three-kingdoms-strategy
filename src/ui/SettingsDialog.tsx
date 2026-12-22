@@ -37,6 +37,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <small>{s.map === 'real' ? '실측 고도로 그린 산·평야' : '붓으로 그린 옛 지도'}</small>
         </div>
         <div className="set-row">
+          <span>성 안 화면</span>
+          <div className="set-pick">
+            <button className={s.castle !== 'code' ? 'on' : ''} onClick={() => setSettings({ castle: 'art' })}>그림</button>
+            <button className={s.castle === 'code' ? 'on' : ''} onClick={() => setSettings({ castle: 'code' })}>변하는 그림</button>
+          </div>
+          <small>{s.castle === 'code' ? '성 단계·가게·병사·논밭이 키운 만큼 그림에 보여요' : '정성 들인 한 장 그림, 숫자는 이름표에'}</small>
+        </div>
+        <div className="set-row">
           <span>전투 속도</span>
           <div className="set-pick">
             <button className={s.speed !== 2 ? 'on' : ''} onClick={() => setSettings({ speed: 1 })}>보통</button>

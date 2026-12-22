@@ -8,10 +8,11 @@ export interface SoundSettings {
   units: 'sprite' | 'token'; // 전투 부대 그림: 병사 도트 / 나무 장기말
   map: 'real' | 'ink'; // 전략 지도: 실제 지형 / 수묵화
   speed: 1 | 2; // 전투 연출 속도
+  castle: 'art' | 'code'; // 성 안 화면: 그림(AI 일러스트) / 코드 그림(성 단계·개발도가 그대로 보임)
 }
 
 const KEY = 'tk-settings';
-const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite', map: 'real', speed: 1 };
+const DEFAULTS: SoundSettings = { music: 0.5, sfx: 0.7, fx: 'high', units: 'sprite', map: 'real', speed: 1, castle: 'art' };
 
 function loadSettings(): SoundSettings {
   try {
