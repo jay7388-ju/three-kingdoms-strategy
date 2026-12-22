@@ -60,23 +60,6 @@ describe('역사 사건', () => {
     const f = s.forces.find((x) => x.id === 'dongzhuo')!;
     expect(isRuler(s, f.rulerId)).toBe(true);
   });
-  it('적벽: 조조가 플레이어면 고를 수 있고, 받아들이면 강릉이 불탄다', () => {
-    let s = createGame(s208, 1, 'normal', 'caocao');
-    s = runEvents(at(s, 208, 11));
-    const n = s.eventQueue!.find((x) => x.title === '황개의 투항')!;
-    expect(n.options!.length).toBe(2);
-    while (s.eventQueue![0].title !== '황개의 투항') s = resolveNotice(s);
-    const before = cityById(s, 'jiangling').troops;
-    const after = resolveNotice(s, 0);
-    expect(cityById(after, 'jiangling').troops).toBeLessThan(before);
-    const safe = resolveNotice(s, 1);
-    expect(cityById(safe, 'jiangling').troops).toBe(before);
-  });
-  it('적벽: 조조가 AI면 바로 불탄다', () => {
-    const s0 = createGame(s208, 1, 'normal', 'liubei');
-    const s = runEvents(at(s0, 208, 11));
-    expect(cityById(s, 'jiangling').troops).toBeLessThan(cityById(s0, 'jiangling').troops);
-  });
 });
 
 describe('두 시나리오를 오래 돌려도 상태가 어긋나지 않는다', () => {
@@ -86,8 +69,8 @@ describe('두 시나리오를 오래 돌려도 상태가 어긋나지 않는다'
         let s = createGame(sc, seed, 'normal');
         for (let m = 0; m < 72 && !s.outcome; m++) {
           s = advanceMonth(s);
-          while ((s.eventQueue ?? []).length) s = resolveNotice(s, (s.eventQueue![0].options ? 0 : undefined));
-          while (s.battle) {
+          while (s.battle || s.eventQueue?.length) {
+            if (!s.battle) { s = resolveNotice(s, s.eventQueue![0].options ? 0 : undefined); continue; }
             s = autoBattleKeepPlayer(s);
             s = resolveBattle(s);
             s = checkOutcome(s);

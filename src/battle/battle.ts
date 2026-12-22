@@ -2,9 +2,10 @@ import { aiUltimate, canUltimate, ultTargets, castUltimate } from './ultimate';
 import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { BOND_RULES } from '../game/bonds';
 import { nextRandom, randInt } from '../game/random';
-import { BATTLE, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
+import { BATTLE, RIVER, STRUCT_HIT, TERRAIN_DEFENSE, UNIT_INFO, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
+import { aiFire, onFire, riverDay } from './river';
 import { j } from '../game/josa';
 import type { FieldProfile } from '../data/terrain';
 
@@ -205,6 +206,13 @@ export const unitAt = (b: BattleState, x: number, y: number) => b.units.find((u)
 export const alive = (b: BattleState, side: Side) => b.units.filter((u) => !u.routed && u.side === side);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
+/** 이 부대가 그 칸에 들어가는 비용. 물에 익숙하면 강을 빨리 건너고, 불타는 배에는 못 오른다 */
+function stepCost(b: BattleState, u: BattleUnit, x: number, y: number): number {
+  const t = tileAt(b, x, y);
+  if (onFire(b, x, y)) return Infinity;
+  return t === 'water' && u.naval ? 1 : moveCost(t, u.type, u.side);
+}
+
 /** 이동할 수 있는 칸들 (적 부대 칸은 지나갈 수 없고, 적과 붙으면 그 자리에서 멈춘다) */
 export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
   const best = new Map<string, number>([[`${u.x},${u.y}`, 0]]);
@@ -223,7 +231,7 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
       if (nx < 0 || ny < 0 || nx >= b.width || ny >= b.height) continue;
       const other = unitAt(b, nx, ny);
       if (other && other.side !== u.side) continue;
-      const nc = c + moveCost(tileAt(b, nx, ny), u.type, u.side);
+      const nc = c + stepCost(b, u, nx, ny);
       if (nc > budget) continue;
       const key = `${nx},${ny}`;
       if (nc < (best.get(key) ?? Infinity)) {
@@ -333,7 +341,8 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const skill = (a.type === 'cavalry' && a.skills?.includes('charge')) || (a.type === 'archer' && a.skills?.includes('archery')) ? 1.15 : 1;
   // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
   const rangedRate = a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
-  return Math.floor(power(a) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
+  return Math.floor(power(a) * water * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -368,7 +377,7 @@ export function moveUnit(b0: BattleState, unitId: string, x: number, y: number):
   u.y = y;
   u.moved = true;
   if (u.side === 'attack' && x === b.keep.x && y === b.keep.y) {
-    b.log.unshift(`${u.name} 부대가 본성을 점령했다!`);
+    b.log.unshift(`${u.name} 부대가 ${b.setpiece ? '본영' : '본성'}을 점령했다!`);
     b.result = 'attackerWin';
   }
   return b;
@@ -443,8 +452,15 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     if (!enemies.length) break;
     const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
     const spots = onKeep ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
+    if (onFire(b, u.x, u.y) && spots.size > 1) spots.delete(`${u.x},${u.y}`); // 불타는 배에서 내린다
     const engine = u.type === 'ram' || u.type === 'catapult';
     const blocked = side === 'attack' && keepBlocked(b);
+
+    // 동남풍이 불면 발 빠른 부대가 배를 태우러 간다
+    if (b.river && side === 'defend' && u.confused <= 0) {
+      const fb = aiFire(b, r, u, spots);
+      if (fb) { b = fb; continue; }
+    }
 
     // 0) 병기는 성이 막혀 있으면 먼저 성문·성벽을 친다
     if (engine && blocked && u.confused <= 0) {
@@ -609,6 +625,8 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): Battle
       else b.log.unshift(`${u.name} 부대가 혼란에서 벗어났다`);
     }
   }
+  if (b.river) riverDay(b, r);
+  if (b.result) return b;
   if (b.day > b.maxDays) {
     b.result = 'defenderWin';
     b.log.unshift(`${b.maxDays}일이 지나 공격군이 물러났다`);

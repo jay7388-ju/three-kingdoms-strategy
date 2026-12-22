@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { endBattleTurn, moveUnit, reachable } from '../battle/battle';
+import { burntShips, fireTargets, onFire, setFire } from '../battle/river';
+import type { BattleState } from '../battle/types';
+import { SCENARIOS } from '../data/scenarios';
+import { addPact, pactBetween } from './diplomacy';
+import { resolveNotice, runEvents } from './events';
+import { autoBattleKeepPlayer } from './autoplay';
+import { createSolo, findCliffs, makeCliffsBattle } from './redCliffs';
+import { cityById, createGame, isRuler, officerById, type GameState } from './state';
+import { resolveBattle } from './war';
+
+const s208 = SCENARIOS.find((x) => x.id === '208-red-cliffs')!;
+const s189 = SCENARIOS.find((x) => x.id === '189-anti-dongzhuo')!;
+const at = (s: GameState, year: number, month: number, played: number): GameState => ({ ...s, year, month, monthsPlayed: played });
+const top = (s: GameState) => s.eventQueue![0];
+const upTo = (s: GameState, id: string) => { for (let i = 0; i < 30 && s.eventQueue?.length && top(s).eventId !== id; i++) s = resolveNotice(s, top(s).options ? 0 : undefined); return s; };
+/** 10·11·12월 준비를 차례로 치르고 결전 전야까지 간다 */
+function toEve(player: string, seed = 3): GameState {
+  let s = createGame(s208, seed, 'normal', player);
+  for (const [m, played] of [[10, 1], [11, 2], [12, 3]]) {
+    s = runEvents(at({ ...s, eventQueue: [] }, 208, m, played));
+    s = upTo(s, player === 'caocao' ? `cliffs:scout-${['arrows', 'chain', 'defector'][played - 1]}` : 'cliffs:plot');
+    expect(top(s).options!.length).toBeGreaterThan(1);
+    s = resolveNotice(s, 0);
+  }
+  return upTo(s, 'cliffs:battle');
+}
+const win = (s: GameState, result: BattleState['result']): GameState => resolveBattle({ ...s, battle: { ...s.battle!, result } });
+
+describe('적벽대전: 준비', () => {
+  it('손권으로 세 번 준비하고 12월에 결전을 직접 지휘한다', () => {
+    let s = toEve('sunquan');
+    expect(s.cliffs!.round).toBe(3);
+    expect(s.cliffs!.tried.length).toBe(3);
+    s = resolveNotice(s, 0);
+    const b = s.battle!;
+    expect(b.setpiece!.title).toBe('적벽대전');
+    expect(new Set(b.units.filter((u) => u.side === 'defend').map((u) => u.forceId))).toEqual(new Set(['sunquan', 'liubei']));
+    expect(b.units.some((u) => u.officerId === 'caocao')).toBe(true);
+    // 같은 칸에 두 부대가 서지 않는다
+    expect(new Set(b.units.map((u) => `${u.x},${u.y}`)).size).toBe(b.units.length);
+  });
+  it('조조로 하면 세 가지 수상한 일을 겪고, 물러날 수도 있다', () => {
+    let s = toEve('caocao');
+    expect(s.cliffs!.linked).toBe(true);
+    s = resolveNotice(s, 2);
+    expect(s.battle).toBeNull();
+    expect(s.cliffs!.phase).toBe('over');
+  });
+  it('상관없는 세력으로 하면 11월에 불길 소식만 듣는다', () => {
+    let s = createGame(s208, 1, 'normal', 'liuzhang');
+    s = runEvents(at(s, 208, 10, 1));
+    const before = cityById(s, 'jiangling').troops;
+    s = runEvents(at(s, 208, 11, 2));
+    expect(cityById(s, 'jiangling').troops).toBeLessThan(before);
+    expect(s.eventQueue!.some((n) => n.title === '적벽의 불길')).toBe(true);
+  });
+  it('조조가 강가의 도시를 잃으면 결전은 없던 일이 된다', () => {
+    let s = createGame(s208, 1, 'normal', 'sunquan');
+    s = runEvents(at(s, 208, 10, 1));
+    s = upTo({ ...s }, 'cliffs:plot');
+    s = structuredClone(resolveNotice(s, 0));
+    s.eventQueue = [];
+    cityById(s, 'jiangling').forceId = 'liubei';
+    s = runEvents(at(s, 208, 11, 2));
+    expect(s.cliffs!.phase).toBe('over');
+  });
+});
+
+describe('적벽대전: 전장', () => {
+  const battle = (o = {}) => {
+    const s = createSolo(s208, 'sunquan', 'normal', 5);
+    Object.assign(s.cliffs!, o);
+    return makeCliffsBattle(s, s.cliffs!)!;
+  };
+  it('바람이 바뀌기 전에는 화공을 쓸 수 없고, 바뀐 뒤에는 쓸 수 있다', () => {
+    const b = battle({ linked: true });
+    const u = b.units.find((x) => x.officerId === 'zhouyu')!;
+    Object.assign(u, { x: 7, y: 5 });
+    expect(fireTargets(b, u).length).toBe(0);
+    b.river!.wind = 'se';
+    expect(fireTargets(b, u).length).toBeGreaterThan(0);
+    const t = fireTargets(b, u)[0];
+    let lit = b;
+    for (let seed = 1; seed < 30 && lit.river!.fire && !Object.keys(lit.river!.fire).length; seed++) lit = setFire(b, { seed }, u.id, t.x, t.y);
+    expect(onFire(lit, t.x, t.y)).toBe(true);
+    expect(burntShips(lit)).toBeGreaterThan(0);
+  });
+  it('묶인 배는 흩어진 배보다 빨리 타고, 불타는 배에는 오를 수 없다', () => {
+    const burn = (linked: boolean) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 8; seed++) {
+        let b = battle({ linked });
+        b.river!.wind = 'se';
+        b.units = b.units.filter((u) => u.officerId === 'zhouyu' || u.officerId === 'caocao').map((u) => ({ ...u, ...(u.side === 'attack' ? { x: 0, y: 0, troops: 90000, maxTroops: 90000 } : { x: 14, y: 6 }), confused: 99 }));
+        const i = b.tiles.findIndex((t, k) => t === 'ship' && k % b.width === 4 && k > b.width * 7);
+        b.river!.fire[i] = 2;
+        const r = { seed };
+        for (let d = 0; d < 4 && !b.result; d++) b = endBattleTurn(b, r, 'defend');
+        sum += burntShips(b) / b.river!.ships;
+      }
+      return sum / 8;
+    };
+    expect(burn(true)).toBeGreaterThan(burn(false) * 1.5);
+    const b = battle({ linked: true });
+    const u = b.units.find((x) => x.side === 'attack')!;
+    b.river!.fire[(u.y) * b.width + u.x - 1] = 2;
+    expect(reachable(b, u).has(`${u.x - 1},${u.y}`)).toBe(false);
+  });
+  it('북군이 본영에 들어가면 이긴다', () => {
+    const b = battle();
+    b.units = b.units.filter((u) => !(u.x === b.keep.x && u.y === b.keep.y));
+    const u = b.units.find((x) => x.side === 'attack')!;
+    Object.assign(u, { x: 15, y: 6 });
+    expect(moveUnit(b, u.id, b.keep.x, b.keep.y).result).toBe('attackerWin');
+  });
+  it('자동으로 싸워도 끝이 나고, 저장했다 불러와도 이어진다', () => {
+    for (const id of ['sunquan', 'liubei', 'caocao']) {
+      let s = upTo(createSolo(s208, id, 'normal', 9), 'cliffs:battle');
+      s = JSON.parse(JSON.stringify(resolveNotice(s, 0))) as GameState;
+      s = resolveBattle(autoBattleKeepPlayer(s));
+      expect(s.battle).toBeNull();
+      expect(s.cliffs!.score!.total).toBeGreaterThanOrEqual(0);
+      expect(s.cliffs!.score!.total).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe('적벽대전: 뒷이야기', () => {
+  /** 유비로 이긴 뒤 화용도까지 */
+  const chase = (seed: number) => {
+    const s = win(resolveNotice(toEve('liubei', seed), 0), 'defenderWin');
+    return upTo(s, 'cliffs:chase');
+  };
+  it('관우가 조조를 놓아주면 충성이 오르고 휴전이 된다', () => {
+    let s = chase(3);
+    expect(s.cliffs!.blocker).toBe('guanyu');
+    s = resolveNotice(s, 1);
+    expect(officerById(s, 'guanyu').loyalty).toBe(100);
+    expect(pactBetween(s, 'liubei', 'caocao')?.kind).toBe('truce');
+  });
+  it('조조를 사로잡으면 포로가 되고 북쪽은 새 군주를 세운다', () => {
+    const caught = [3, 4, 5, 6, 7, 8].map((seed) => resolveNotice(chase(seed), 0)).find((s) => officerById(s, 'caocao').captiveOf === 'liubei')!;
+    expect(caught).toBeTruthy();
+    const f = caught.forces.find((x) => x.id === 'caocao')!;
+    expect(f.rulerId).not.toBe('caocao');
+    expect(isRuler(caught, f.rulerId)).toBe(true);
+  });
+  it('이긴 뒤 강릉을 먼저 차지하면 동맹이 깨지고, 양보하면 동맹이 이어진다', () => {
+    const s = upTo(chase(3), 'cliffs:spoils');
+    const mine = resolveNotice(s, 0);
+    expect(cityById(mine, 'jiangling').forceId).toBe('liubei');
+    expect(cityById(mine, 'jiangling').troops).toBeGreaterThan(0);
+    expect(pactBetween(mine, 'liubei', 'sunquan')).toBeNull();
+    const given = resolveNotice(s, 2);
+    expect(cityById(given, 'jiangling').forceId).toBe('sunquan');
+    expect(pactBetween(given, 'liubei', 'sunquan')?.kind).toBe('alliance');
+  });
+  it('조조가 이기면 남쪽 동맹이 깨진다', () => {
+    const s = win(resolveNotice(toEve('caocao'), 0), 'attackerWin');
+    expect(pactBetween(s, 'sunquan', 'liubei')).toBeNull();
+    expect(top(upTo(s, 'cliffs:north-won')).options!.length).toBe(2);
+  });
+});
+
+describe('다른 판에서도 벌어지는 큰 강 싸움', () => {
+  const north = () => {
+    const s = createGame(s189, 1, 'normal', 'sunjian');
+    for (const c of s.cities) if (c.y < 600 && c.forceId !== 'mateng') c.forceId = 'yuanshao';
+    for (const id of ['jianye', 'lujiang']) { cityById(s, id).forceId = 'sunjian'; cityById(s, id).troops = 20000; }
+    for (const o of s.officers) if (o.forceId === 'sunjian') o.cityId = 'lujiang';
+    return s;
+  };
+  it('189년에도 원소가 북쪽을 통일하면 손견이 강에서 맞선다', () => {
+    const s = north();
+    expect(findCliffs(s)).toMatchObject({ north: 'yuanshao', base: 'shouchun' });
+    const t = runEvents(at(s, 200, 10, 130));
+    expect(t.cliffs?.north).toBe('yuanshao');
+    expect(t.eventQueue!.some((n) => n.eventId.startsWith('cliffs:'))).toBe(true);
+  });
+  it('북쪽 세력과 동맹이면 일어나지 않고, 처음 189년에도 일어나지 않는다', () => {
+    const s = north();
+    for (const f of s.forces) if (f.id !== 'yuanshao') addPact(s, 'yuanshao', f.id, 'alliance');
+    expect(findCliffs(s)).toBeNull();
+    expect(findCliffs(createGame(s189, 1))).toBeNull();
+  });
+});

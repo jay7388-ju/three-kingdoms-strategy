@@ -6,6 +6,8 @@ import { DIFFICULTY, type Difficulty } from '../game/rules';
 import { loadGame, MANUAL_SLOTS, saveInfo, type SaveSlot } from '../game/save';
 import { SaveDialog } from './SaveDialog';
 import { createGame, type GameState } from '../game/state';
+import { bestSolo } from './SoloResult';
+import { createSolo, SOLO_FORCES } from '../game/redCliffs';
 import { runEvents } from '../game/events';
 
 interface Props {
@@ -32,6 +34,7 @@ export function TitleScreen({ scenarios, onStart }: Props) {
     { slot: 'auto', label: '자동 저장' },
     ...MANUAL_SLOTS.map((n) => ({ slot: n, label: `${n}번 칸` })),
   ];
+  const cliffs = scenarios.find((x) => x.id === '208-red-cliffs');
   const [fileLoad, setFileLoad] = useState(false);
 
   return (
@@ -68,6 +71,24 @@ export function TitleScreen({ scenarios, onStart }: Props) {
           ))}
         </div>
         <button className="end-turn big" onClick={() => onStart(runEvents(createGame(scenario, undefined, difficulty, force.id)))}>{force.name}으로 시작</button>
+
+        {cliffs && (
+          <>
+            <h3>적벽대전만 하기</h3>
+            <p className="small">준비 세 번과 결전 한 판만 짧게 즐기고 점수를 받아요. 난이도는 위에서 고른 대로예요.</p>
+            <div className="forces-pick">
+              {SOLO_FORCES.map((id) => {
+                const f = cliffs.forces.find((x) => x.id === id)!;
+                const best = bestSolo(id);
+                return (
+                  <button key={id} onClick={() => onStart(createSolo(cliffs, id, difficulty))}>
+                    <i style={{ background: f.color }} />{f.name} <small>{id === 'caocao' ? '강을 건넌다' : '불을 놓는다'}{best ? ` · 최고 ${best}점` : ''}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         <h3>이어하기</h3>
         <div className="continue">

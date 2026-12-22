@@ -36,6 +36,7 @@ export interface GameState {
   // 11단계: 이야기와 인연
   sango?: { step: 'visiting' | 'over'; visits: number; next: number }; // 삼고초려 (유비로 할 때)
   greatWar?: import('./greatWar').GreatWar; // 벌어지고 있는 관도대전
+  cliffs?: import('./redCliffs').Cliffs; // 적벽대전 (준비부터 뒷이야기까지)
   bonds?: import('./bonds').Bond[]; // 게임 중에 맺은 인연 (처음부터 있는 인연은 bonds.ts)
   comrades?: Record<string, number>; // 함께 이긴 횟수 (장수 id 둘 → 횟수)
   swornNext?: number; // 의형제 청이 다시 나올 수 있는 monthsPlayed
@@ -57,6 +58,8 @@ export interface WarReport {
   attackerLoss: number;
   defenderLoss: number;
   captured: boolean; // 공격 쪽이 성을 빼앗았는가
+  field?: string; // 성이 아닌 곳에서 벌어진 결전의 이름
+  fieldWon?: boolean; // 결전에서 공격 쪽이 이겼는가
 }
 
 export interface PendingAttack {

@@ -1,4 +1,4 @@
-export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate';
+export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship';
 export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
 
@@ -32,6 +32,11 @@ export interface BattleUnit {
   ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
   bonds?: string[]; // 인연 있는 장수 id들 (같은 편으로 전장에 있으면 공격이 세진다)
   ultUsed?: boolean; // 이번 전투에서 필살기를 썼는가
+  // 결전(적벽 등): 여러 세력·여러 도시의 부대가 한편으로 싸운다
+  forceId?: string; // 부대가 속한 세력 (없으면 공격·수비 세력)
+  homeCityId?: string; // 병사를 보낸 도시. 끝나면 피해를 여기서 뺀다
+  naval?: boolean; // 물에 익숙한 부대
+  atkMul?: number; // 준비에서 얻은 공격 배수
 }
 
 export interface Capture {
@@ -45,6 +50,25 @@ export interface DuelRecord {
   rounds: { aHp: number; dHp: number; text: string }[];
   winner: 'a' | 'd' | null; // null = 무승부
   refused: boolean;
+}
+
+/** 결전: 성을 치는 싸움이 아니라 이야기로 벌어지는 큰 싸움 */
+export interface Setpiece {
+  id: 'cliffs';
+  title: string; // 화면 제목 (예: 적벽대전)
+  attackerName: string; // 연합군이면 세력 이름을 합쳐서
+  defenderName: string;
+}
+
+/** 강 위의 싸움: 바람과 배, 불 */
+export interface RiverState {
+  wind: 'nw' | 'se'; // 북서풍(남군이 불을 못 쓴다) → 동남풍
+  windDay: number; // 이날 바람이 바뀐다
+  linked: boolean; // 배를 쇠사슬로 묶었는가 (멀미가 없지만 불이 잘 번진다)
+  defector: string | null; // 거짓 항복이 먹혔다면 그 장수 id (멀리서도 불을 놓는다)
+  fire: Record<number, number>; // 불타는 배 칸 → 남은 날
+  ships: number; // 처음 배 칸 수
+  goal: number; // 이만큼 타면 북군이 물러난다
 }
 
 export interface BattleState {
@@ -64,6 +88,8 @@ export interface BattleState {
   captured: Capture[]; // 전투 중 사로잡은 장수
   lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토
   result: null | 'attackerWin' | 'defenderWin';
+  setpiece?: Setpiece;
+  river?: RiverState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
   fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
 }

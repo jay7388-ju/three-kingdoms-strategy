@@ -4,6 +4,7 @@ import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
 import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, reachable, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName } from '../game/siege';
+import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
 import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
@@ -39,7 +40,7 @@ export function BattleScreen({ state, setState }: Props) {
   const me = playerForce(state);
   const mySide: Side = b.attackerForceId === me.id ? 'attack' : 'defend';
   const [selId, setSelId] = useState<string | null>(null);
-  const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' } | { kind: 'ult' }>(null);
+  const [mode, setMode] = useState<null | { kind: 'tactic'; id: TacticId } | { kind: 'duel' } | { kind: 'ult' } | { kind: 'fire' }>(null);
   const sel = b.units.find((u) => u.id === selId && !u.routed) ?? null;
   // 이동 되돌리기: 방금 이동한 부대가 아직 행동하지 않았으면 이동 전으로 돌린다 (이동은 난수를 쓰지 않는다)
   const [undo, setUndo] = useState<null | { battle: BattleState; unitId: string }>(null);
@@ -107,6 +108,10 @@ export function BattleScreen({ state, setState }: Props) {
   const highlight: Highlight = useMemo(() => {
     const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null, threat };
     if (sel && sel.side === mySide && !sel.done && !b.result) {
+      if (mode?.kind === 'fire') {
+        for (const t of fireTargets(b, sel)) h.special.add(`${t.x},${t.y}`);
+        return h;
+      }
       if (mode) {
         const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
         for (const t of list) h.special.add(`${t.x},${t.y}`);
@@ -122,7 +127,14 @@ export function BattleScreen({ state, setState }: Props) {
   const onTile = (x: number, y: number) => {
     if (b.result) return;
     const u = unitAt(b, x, y);
-    if (sel && mode && u && highlight.special.has(`${x},${y}`)) {
+    if (sel && mode?.kind === 'fire' && highlight.special.has(`${x},${y}`)) {
+      setUndo(null);
+      apply((bb, r) => setFire(bb, r, sel.id, x, y));
+      setMode(null);
+      setSelId(null);
+      return;
+    }
+    if (sel && mode && mode.kind !== 'fire' && u && highlight.special.has(`${x},${y}`)) {
       const m = mode;
       setUndo(null);
       apply((bb, r) => (m.kind === 'duel' ? duel(bb, r, sel.id, u.id) : m.kind === 'ult' ? castUltimate(bb, r, sel.id, u.id) : castTactic(bb, r, sel.id, m.id, u.id)));
@@ -186,6 +198,8 @@ export function BattleScreen({ state, setState }: Props) {
     return m;
   }, [b.units, state]);
 
+  const colors = useMemo(() => ({ attack: hex(atk?.color), defend: hex(def?.color), forces: Object.fromEntries(state.forces.map((f) => [f.id, hex(f.color)])) }), [atk?.color, def?.color, state.forces]);
+
   const result = b.result;
   useEffect(() => { if (result) play(((result === 'attackerWin') === (mySide === 'attack')) ? 'victory' : 'defeat'); }, [result, mySide]);
 
@@ -196,25 +210,25 @@ export function BattleScreen({ state, setState }: Props) {
     <main className="body">
       <div className="map-wrap">
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} onTile={onTile}
-          colors={{ attack: hex(atk?.color), defend: hex(def?.color) }} faces={faces} />
+          colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
         {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
-            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>전략 지도로 돌아가기</button>
+            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.cliffs?.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
           </div>
         )}
       </div>
       <aside className="panel">
-        <h2>{city.name} 공방전</h2>
+        <h2>{b.setpiece?.title ?? `${city.name} 공방전`}</h2>
         <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
-        <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>
+        {b.river ? <RiverLine b={b} mine={mySide} /> : <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
         {b.fort && <FortLine b={b} />}
         <div className="sides">
-          <SideList title={atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
-          <SideList title={def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
+          <SideList title={b.setpiece?.attackerName ?? atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
+          <SideList title={b.setpiece?.defenderName ?? def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
         </div>
         {sel && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
         {sel && sel.side === mySide && !sel.done && !b.result && (
@@ -228,6 +242,11 @@ export function BattleScreen({ state, setState }: Props) {
                 disabled={tacticTargets(b, sel, id).length === 0}
                 onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
             ))}
+            {b.river && mySide === 'defend' && sel.officerId && (
+              <button className={mode?.kind === 'fire' ? 'on' : ''} disabled={fireTargets(b, sel).length === 0}
+                title={b.river.wind === 'nw' ? '북서풍이 불어 불길이 우리에게 돌아온다. 바람이 바뀌어야 쓸 수 있다' : `${fireRange(b, sel)}칸 안의 배에 불을 놓는다 (성공 ${Math.round(fireChance(b, sel) * 100)}%)`}
+                onClick={() => setMode(mode?.kind === 'fire' ? null : { kind: 'fire' })}>화공{b.river.wind === 'se' ? ` ${Math.round(fireChance(b, sel) * 100)}%` : ''}</button>
+            )}
             {sel.ult && !sel.ultUsed && (
               <button className={`ult ${mode?.kind === 'ult' ? 'on' : ''}`} title={`필살기 (전투마다 한 번): ${ULT_KIND[sel.ult.kind].desc}`}
                 disabled={!canUltimate(b, sel) || (ULT_KIND[sel.ult.kind].target === 'enemy' ? ultTargets(b, sel).length === 0 : !ultSelfUseful(b, sel))}
@@ -242,7 +261,7 @@ export function BattleScreen({ state, setState }: Props) {
           </div>
         )}
         {sel && sel.side === mySide && !sel.done && !b.result && (
-          <p className="hint">{mode ? (mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
+          <p className="hint">{mode ? (mode.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요' : mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
         )}
         {!b.result && (
           <div className="battle-actions">
@@ -253,11 +272,26 @@ export function BattleScreen({ state, setState }: Props) {
             <button className="ghost-dark" onClick={retreat}>퇴각</button>
           </div>
         )}
-        <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>
+        {b.river ? <p className="hint">강에서는 배를 타요. 물에 서툰 부대는 느리고 공격도 15% 약해요. 북군은 본영을 빼앗으면 이기고, 남군은 동남풍이 분 뒤 화공으로 배를 {Math.round((b.river.goal / b.river.ships) * 100)}% 태우거나 {b.maxDays}일을 버티면 이겨요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.</p>
+          : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
         <h3>전투 기록</h3>
         <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
       </aside>
     </main>
+  );
+}
+
+/** 결전: 바람, 불탄 배, 이기는 법 */
+function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
+  const r = b.river!;
+  const burnt = burntShips(b);
+  const left = r.windDay - b.day;
+  return (
+    <div className="river-line">
+      <p><b className={r.wind === 'se' ? 'warn-text' : ''}>{r.wind === 'se' ? '↖ 동남풍' : '↘ 북서풍'}</b> · {r.wind === 'se' ? (mine === 'defend' ? '배를 태울 때다!' : '화공을 조심하라!') : mine === 'defend' ? `바람이 바뀌기까지 ${left}일` : '바람은 언제든 바뀔 수 있다'}</p>
+      <p>불탄 배 {burnt} / {r.goal} <span className="burn-bar"><i style={{ width: `${Math.min(100, (burnt / r.goal) * 100)}%` }} /></span></p>
+      <p className="small">{r.linked ? '배가 쇠사슬로 묶여 불이 잘 번진다' : '배가 흩어져 불이 잘 번지지 않는다'}{r.defector ? ' · 거짓 항복 성공' : ''}</p>
+    </div>
   );
 }
 

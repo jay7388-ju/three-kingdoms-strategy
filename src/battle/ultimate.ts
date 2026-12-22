@@ -1,5 +1,6 @@
 // 9단계 2차: 명장 필살기. 전투마다 한 번, 쓰면 그날 행동을 마친다 (단기 돌파류는 한 번 더 움직인다)
 import { alive, checkEnd, earn, estimateDamage, hit, targetsFrom } from './battle';
+import { igniteUnder } from './river';
 import { UNIT_INFO } from './rules';
 import type { BattleState, BattleUnit } from './types';
 import { ULT_KIND } from '../game/officers';
@@ -64,6 +65,7 @@ export function castUltimate(b0: BattleState, r: Rng, unitId: string, targetId?:
       for (const x of area) {
         total += hit(b, r, u, x, x.id === t!.id ? rate * 1.4 : rate);
         if (!x.routed) x.morale = Math.max(1, x.morale - 10);
+        if (u.side === 'defend') igniteUnder(b, x);
       }
       msg += ` 불길이 ${area.length}부대를 덮쳐 병사 ${total.toLocaleString()} 피해`;
       break;

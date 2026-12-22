@@ -1,5 +1,6 @@
 import { nextRandom, randInt } from '../game/random';
 import { alive, checkEnd, damage, earn, rout, tileAt } from './battle';
+import { igniteUnder } from './river';
 import { BATTLE, TACTICS, type TacticId } from './rules';
 import type { BattleState, BattleUnit, DuelRecord } from './types';
 import { j } from '../game/josa';
@@ -44,11 +45,12 @@ export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId
   earn(u, 10, { intelligence: 2 });
   if (id === 'fire') {
     const terrain = tileAt(b, t.x, t.y);
-    const mul = terrain === 'forest' ? 1.5 : terrain === 'river' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
+    const mul = terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
     const fm = u.skills?.includes('fireMaster') ? 1.3 : 1;
     const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * fm * (0.9 + nextRandom(r) * 0.2)));
     b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);
     damage(b, r, t, loss, 8);
+    if (u.side === 'defend') igniteUnder(b, t);
   } else if (id === 'confuse') {
     t.confused = 3; // 이번 날 + 다음 이틀 → 날이 바뀔 때 줄어 실제로 이틀
     t.moved = true;

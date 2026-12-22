@@ -2,6 +2,7 @@ import { addPact, borders, forceAlive } from './diplomacy';
 import { j } from './josa';
 import { dropItems } from './items';
 import { nextRandom } from './random';
+import { chooseCliffs, runCliffs } from './redCliffs';
 import { chooseSworn, STORY_EVENTS, swornNotice } from './story';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
@@ -14,7 +15,7 @@ export interface EventNotice {
   scene?: { bg: SceneId; who: string[] }; // 장면 그림과 등장하는 장수
 }
 
-export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding';
+export type SceneId = 'cottage' | 'cottage-snow' | 'peach' | 'camp' | 'fire' | 'wedding' | 'river' | 'pass';
 /** 고른 결과. options와 eventId를 주면 그 사건의 선택이 이어진다 */
 export type ChoiceResult = Omit<EventNotice, 'eventId'> & { eventId?: string };
 
@@ -146,25 +147,6 @@ export const EVENTS: HistEvent[] = [
     },
   },
   {
-    id: 'red-cliffs', scenario: '208-red-cliffs', year: 208, month: 11, until: 209,
-    when: (s) => owns(s, 'caocao', 'jiangling') && forceAlive(s, 'sunquan') && rulerOfForce(s, 'caocao', 'caocao'),
-    run: (s) => {
-      if (playerForce(s).id === 'caocao') {
-        return {
-          eventId: 'red-cliffs', title: '황개의 투항',
-          text: '손권군의 노장 황개가 몰래 사람을 보내 배를 이끌고 항복하겠다고 한다. 바람은 동남쪽으로 바뀌고 있다.',
-          options: ['받아들인다', '의심하고 배를 흩어 둔다'],
-        };
-      }
-      return fireAtRedCliffs(s);
-    },
-    choose: (s, option) => {
-      if (option === 0) return fireAtRedCliffs(s);
-      cityById(s, 'jiangling').training = Math.max(0, cityById(s, 'jiangling').training - 5);
-      return { title: '흩어진 수채', text: '배를 흩어 두자 화공은 통하지 않았다. 다만 장병들은 강바람에 지쳐 간다 (강릉 훈련 −5).' };
-    },
-  },
-  {
     id: 'zhouyu-death', scenario: '208-red-cliffs', year: 210, month: 12, until: 212,
     when: (s) => alive(s, 'zhouyu'),
     run: (s) => {
@@ -184,15 +166,6 @@ export const EVENTS: HistEvent[] = [
   },
   ...STORY_EVENTS,
 ];
-
-function fireAtRedCliffs(s: GameState): EventNotice {
-  const jl = cityById(s, 'jiangling');
-  const lost = Math.floor(jl.troops * 0.5);
-  jl.troops -= lost;
-  jl.training = Math.max(0, jl.training - 20);
-  jl.food = Math.floor(jl.food * 0.6);
-  return { eventId: 'red-cliffs', title: '적벽의 불길', text: `동남풍을 탄 화공선이 조조군의 수채를 덮쳤다. 강릉의 병사 ${lost.toLocaleString()}명을 잃고 병량이 불탔다.` };
-}
 
 /** 해마다 생길 수 있는 재해·풍년 (플레이어 도시만 알린다) */
 function randomEvents(s: GameState): string[] {
@@ -237,6 +210,7 @@ export function runEvents(state: GameState): GameState {
     const n = e.run(s);
     if (n) notices.push(n);
   }
+  notices.push(...runCliffs(s)); // 적벽대전 (준비·결전·뒷이야기)
   // 의형제 청은 다른 이야기가 없는 달에만
   const sworn = notices.length || s.eventQueue?.length ? null : swornNotice(s);
   if (sworn) notices.push(sworn);
@@ -254,7 +228,8 @@ export function resolveNotice(state: GameState, option?: number): GameState {
   if (!n) return state;
   s.eventQueue = rest;
   if (n.options && option !== undefined) {
-    const r = n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
+    const r = n.eventId.startsWith('cliffs:') ? chooseCliffs(s, n.eventId, option)
+      : n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
     if (r) s.eventQueue = [{ ...r, eventId: r.eventId ?? n.eventId + '-result' }, ...s.eventQueue];
     s.log = [`【${r?.title ?? n.title}】 ${r?.text ?? n.options[option]}`, ...s.log].slice(0, 80);
   }

@@ -30,8 +30,8 @@ export function WarNews({ state }: { state: GameState }) {
           <li key={i} className={w.captured ? 'won' : 'held'}>
             <div className="war-head">
               <span className="war-when">{w.month}월</span>
-              <span>{cityById(state, w.fromCityId).name} → <b>{cityById(state, w.cityId).name}</b></span>
-              <span className={`war-result ${w.captured ? 'won' : 'held'}`}>{w.captured ? '함락' : '격퇴'}</span>
+              <span>{cityById(state, w.fromCityId).name} → <b>{w.field ?? cityById(state, w.cityId).name}</b></span>
+              <span className={`war-result ${w.captured || w.fieldWon ? 'won' : 'held'}`}>{w.field ? (w.fieldWon ? '돌파' : '격퇴') : w.captured ? '함락' : '격퇴'}</span>
             </div>
             <div className="war-body">
               <Side s={state} forceId={w.attackerForceId} general={w.attackerGeneral} />

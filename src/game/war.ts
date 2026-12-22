@@ -1,10 +1,11 @@
 import { aptitudeOf, aptKeyOf, ultimateOf } from './officers';
+import { settleSetpiece } from './setpiece';
 import { createBattle, type UnitPlan } from '../battle/battle';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
-import type { UnitType } from '../battle/types';
+import type { BattleState, Side, UnitType } from '../battle/types';
 import type { Officer } from '../data/types';
 import { nextRandom, randInt } from './random';
-import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState } from './state';
+import { cityById, forceOf, isRuler, nearestOwnCity, officerById, type GameState, type WarReport } from './state';
 import { j } from './josa';
 import { BOND_RULES, countComrades, hasPartnerIn, partnerIds } from './bonds';
 import { pactBetween, pactName } from './diplomacy';
@@ -68,7 +69,7 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   return null;
 }
 
-const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number, city: City): UnitPlan => ({
+export const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number, city: City): UnitPlan => ({
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
   skills: o.skills, moveBonus: hasHorse(s, o.id) ? ITEM_RULES.horseMove : 0,
   tier: isEngine(type) ? 1 : tiersOf(city)[type],
@@ -122,11 +123,88 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
   return s;
 }
 
+/** 전황 기록: 처음 병력(maxTroops)과 남은 병력으로 피해를 센다 */
+export function reportWar(s: GameState, b: BattleState, extra: Pick<WarReport, 'captured' | 'field' | 'fieldWon'>) {
+  const sum = (side: Side, k: 'troops' | 'maxTroops') =>
+    b.units.filter((u) => u.side === side).reduce((a, u) => a + (k === 'troops' && u.routed ? 0 : u[k]), 0);
+  const lead = (side: Side) => {
+    const f = side === 'attack' ? b.attackerForceId : b.defenderForceId;
+    const us = b.units.filter((u) => u.side === side && u.officerId && (u.forceId ?? f) === f);
+    return us.length ? us.reduce((a, u) => (u.leadership > a.leadership ? u : a)).name : null;
+  };
+  s.wars = [...(s.wars ?? []), {
+    turn: s.monthsPlayed, year: s.year, month: s.month,
+    attackerForceId: b.attackerForceId, defenderForceId: b.defenderForceId, fromCityId: b.fromCityId, cityId: b.cityId,
+    attackerGeneral: lead('attack') ?? forceOf(s, b.attackerForceId)!.name, defenderGeneral: lead('defend'),
+    attackerTroops: sum('attack', 'maxTroops'), defenderTroops: sum('defend', 'maxTroops'),
+    attackerLoss: Math.max(0, sum('attack', 'maxTroops') - sum('attack', 'troops')),
+    defenderLoss: Math.max(0, sum('defend', 'maxTroops') - sum('defend', 'troops')),
+    ...extra,
+  }].slice(-60);
+}
+
+/** 이긴 쪽이 잡은 포로만 남는다. 군주는 끝내 탈출한다. 진 쪽이 잡았던 포로는 풀려난다. 남은 포로 id를 돌려준다 */
+export function keepCaptured(s: GameState, b: BattleState, winSide: Side, winForceId: string | null, news: string[]): string[] {
+  for (const c of b.captured) {
+    if (c.bySide !== winSide) news.push(`사로잡혔던 ${j(officerById(s, c.officerId).name, '이가')} 풀려나 돌아왔다`);
+    else if (isRuler(s, c.officerId)) news.push(`${j(officerById(s, c.officerId).name, '은는')} 포위를 뚫고 탈출했다`);
+  }
+  return b.captured.filter((c) => c.bySide === winSide && winForceId && !isRuler(s, c.officerId)).map((c) => c.officerId);
+}
+
+/** 경험치·전공·함께 이긴 정 */
+export function rewardOfficers(s: GameState, b: BattleState, winSide: Side, winForceId: string | null, news: string[]) {
+  const survivors = b.units.filter((u) => u.side === winSide && !u.routed);
+  // 경험치와 전공: 싸운 장수 모두 (사로잡힌 장수도 배운 것은 남는다)
+  for (const u of b.units) {
+    const o = u.officerId ? s.officers.find((x) => x.id === u.officerId) : undefined;
+    if (!o) continue;
+    const won = u.side === winSide;
+    const g = u.growth ?? {};
+    const ups = gainExp(o, (u.exp ?? 0) + GROWTH.battleJoinExp + (won ? GROWTH.battleWinExp : 0), { ...g, leadership: (g.leadership ?? 0) + 1 });
+    const f = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
+    o.feats = { battles: f.battles + 1, wins: f.wins + (won ? 1 : 0), duels: f.duels + (u.duelWins ?? 0), captures: f.captures };
+    if (forceOf(s, o.forceId)?.isPlayer) news.push(...ups);
+  }
+  // 함께 이긴 아군 장수들은 가까워진다 (여러 번이면 의형제를 청한다)
+  if (forceOf(s, winForceId)?.isPlayer) countComrades(s, survivors.flatMap((u) => (u.officerId && (u.forceId ?? winForceId) === winForceId ? [u.officerId] : [])));
+  for (const c of b.captured) {
+    if (c.bySide !== winSide) continue;
+    const foe = b.units.find((u) => u.officerId === c.officerId);
+    const captor = foe && b.units.filter((u) => u.side === c.bySide && u.officerId && !u.routed)[0];
+    const co = captor ? s.officers.find((x) => x.id === captor.officerId) : undefined;
+    if (co?.feats) co.feats.captures += 1;
+  }
+}
+
+/** 포로 처리: 플레이어가 잡았으면 결정을 기다리고, AI는 바로 정한다 */
+export function holdPrisoners(s: GameState, prisoners: string[], winForceId: string | null, cityId: string, news: string[]) {
+  for (const id of prisoners) {
+    const o = officerById(s, id);
+    const holder = forceOf(s, winForceId)!;
+    o.cityId = cityId;
+    if (holder.isPlayer) {
+      o.captiveOf = holder.id;
+      o.captiveRefused = false;
+      news.push(`${j(o.name, '을를')} 포로로 데려왔다`);
+    } else if (nextRandom(s) < (hasPartnerIn(s, o.id, o.forceId) ? BOND_RULES.aiSurrender : 0.4)) {
+      const was = forceOf(s, o.forceId);
+      o.forceId = holder.id;
+      o.loyalty = 55 + randInt(s, 0, 15);
+      if (was?.isPlayer) news.push(`포로가 된 ${j(o.name, '이가')} ${holder.name}에 항복했다`);
+    } else {
+      releaseTo(s, o);
+      news.push(`${j(holder.name, '이가')} 포로 ${j(o.name, '을를')} 풀어 주었다`);
+    }
+  }
+}
+
 /** 전투가 끝난 뒤 결과를 전략 지도에 반영한다 */
 export function resolveBattle(state: GameState): GameState {
   const s = structuredClone(state);
   const b = s.battle;
   if (!b || !b.result) return state;
+  if (b.setpiece) { settleSetpiece(s); return s; }
   const from = cityById(s, b.fromCityId);
   const city = cityById(s, b.cityId);
   const atkForce = forceOf(s, b.attackerForceId)!;
@@ -135,22 +213,7 @@ export function resolveBattle(state: GameState): GameState {
   const atkTroops = survivors('attack').reduce((a, u) => a + u.troops, 0);
   const defTroops = survivors('defend').reduce((a, u) => a + u.troops, 0);
   const news: string[] = [];
-  // 전황 기록: 처음 병력(maxTroops)과 남은 병력으로 피해를 센다
-  const sum = (side: 'attack' | 'defend', k: 'troops' | 'maxTroops') =>
-    b.units.filter((u) => u.side === side).reduce((a, u) => a + (k === 'troops' && u.routed ? 0 : u[k]), 0);
-  const lead = (side: 'attack' | 'defend') => {
-    const us = b.units.filter((u) => u.side === side && u.officerId);
-    return us.length ? us.reduce((a, u) => (u.leadership > a.leadership ? u : a)).name : null;
-  };
-  s.wars = [...(s.wars ?? []), {
-    turn: s.monthsPlayed, year: s.year, month: s.month,
-    attackerForceId: b.attackerForceId, defenderForceId: b.defenderForceId, fromCityId: b.fromCityId, cityId: b.cityId,
-    attackerGeneral: lead('attack') ?? atkForce.name, defenderGeneral: lead('defend'),
-    attackerTroops: sum('attack', 'maxTroops'), defenderTroops: sum('defend', 'maxTroops'),
-    attackerLoss: Math.max(0, sum('attack', 'maxTroops') - sum('attack', 'troops')),
-    defenderLoss: Math.max(0, sum('defend', 'maxTroops') - sum('defend', 'troops')),
-    captured: b.result === 'attackerWin',
-  }].slice(-60);
+  reportWar(s, b, { captured: b.result === 'attackerWin' });
   // 성문·성벽이 부서진 정도는 도시에 남는다 (수비 측이 급히 손봐서 70%만). 보수 명령과 시간이 지나면 회복
   if (b.fort) {
     let lost = 0, all = 0, gate = 0;
@@ -163,13 +226,7 @@ export function resolveBattle(state: GameState): GameState {
   }
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
-  const isRulerId = (id: string) => isRuler(s, id);
-  // 이긴 쪽이 잡은 포로만 남는다. 군주는 끝내 탈출한다. 진 쪽이 잡았던 포로는 풀려난다.
-  const prisoners = b.captured.filter((c) => c.bySide === winSide && winForceId && !isRulerId(c.officerId)).map((c) => c.officerId);
-  for (const c of b.captured) {
-    if (c.bySide !== winSide) news.push(`사로잡혔던 ${j(officerById(s, c.officerId).name, '이가')} 풀려나 돌아왔다`);
-    else if (isRulerId(c.officerId)) news.push(`${j(officerById(s, c.officerId).name, '은는')} 포위를 뚫고 탈출했다`);
-  }
+  const prisoners = keepCaptured(s, b, winSide, winForceId, news);
 
   if (b.result === 'attackerWin') {
     // 수비 장수는 가장 가까운 자기 세력 도시로 달아나고, 갈 곳이 없으면 재야가 된다
@@ -205,46 +262,8 @@ export function resolveBattle(state: GameState): GameState {
     city.troops = defTroops;
     news.push(`${atkForce.name}의 ${city.name} 공략은 실패했다`);
   }
-  // 경험치와 전공: 싸운 장수 모두 (사로잡힌 장수도 배운 것은 남는다)
-  for (const u of b.units) {
-    const o = u.officerId ? s.officers.find((x) => x.id === u.officerId) : undefined;
-    if (!o) continue;
-    const won = u.side === winSide;
-    const g = u.growth ?? {};
-    const ups = gainExp(o, (u.exp ?? 0) + GROWTH.battleJoinExp + (won ? GROWTH.battleWinExp : 0), { ...g, leadership: (g.leadership ?? 0) + 1 });
-    const f = o.feats ?? { battles: 0, wins: 0, duels: 0, captures: 0 };
-    o.feats = { battles: f.battles + 1, wins: f.wins + (won ? 1 : 0), duels: f.duels + (u.duelWins ?? 0), captures: f.captures };
-    if (forceOf(s, o.forceId)?.isPlayer) news.push(...ups);
-  }
-  // 함께 이긴 아군 장수들은 가까워진다 (여러 번이면 의형제를 청한다)
-  if (forceOf(s, winForceId)?.isPlayer) countComrades(s, survivors(winSide).flatMap((u) => (u.officerId ? [u.officerId] : [])));
-  for (const c of b.captured) {
-    if (c.bySide !== winSide) continue;
-    const foe = b.units.find((u) => u.officerId === c.officerId);
-    const captor = foe && b.units.filter((u) => u.side === c.bySide && u.officerId && !u.routed)[0];
-    const co = captor ? s.officers.find((x) => x.id === captor.officerId) : undefined;
-    if (co?.feats) co.feats.captures += 1;
-  }
-
-  // 포로 처리: 플레이어가 잡았으면 결정을 기다리고, AI는 바로 정한다
-  for (const id of prisoners) {
-    const o = officerById(s, id);
-    const holder = forceOf(s, winForceId)!;
-    o.cityId = city.id;
-    if (holder.isPlayer) {
-      o.captiveOf = holder.id;
-      o.captiveRefused = false;
-      news.push(`${j(o.name, '을를')} 포로로 데려왔다`);
-    } else if (nextRandom(s) < (hasPartnerIn(s, o.id, o.forceId) ? BOND_RULES.aiSurrender : 0.4)) {
-      const was = forceOf(s, o.forceId);
-      o.forceId = holder.id;
-      o.loyalty = 55 + randInt(s, 0, 15);
-      if (was?.isPlayer) news.push(`포로가 된 ${j(o.name, '이가')} ${holder.name}에 항복했다`);
-    } else {
-      releaseTo(s, o);
-      news.push(`${j(holder.name, '이가')} 포로 ${j(o.name, '을를')} 풀어 주었다`);
-    }
-  }
+  rewardOfficers(s, b, winSide, winForceId, news);
+  holdPrisoners(s, prisoners, winForceId, city.id, news);
   s.battle = null;
   s.log = [...news, ...s.log].slice(0, 80);
   return s;

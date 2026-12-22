@@ -32,6 +32,8 @@ const SKY: Record<SceneId, [string, string]> = {
   camp: ['#b98f62', '#ecd3a0'],
   fire: ['#1d1522', '#8a3018'],
   wedding: ['#6f1d1a', '#b8432f'],
+  river: ['#1f2f45', '#7d93a0'],
+  pass: ['#6d7478', '#c4bda8'],
 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -149,6 +151,45 @@ function Wedding() {
   );
 }
 
+/** 겨울밤의 장강: 강 건너 늘어선 배와 불빛 */
+function River() {
+  return (
+    <>
+      <circle cx="420" cy="42" r="20" fill="#efe6cc" opacity=".9" />
+      <path d="M0 112 Q70 78 150 104 T310 96 T520 108 V130 H0Z" fill="#2a3a4c" opacity=".85" />
+      <rect y="122" width="520" height="78" fill="#35536b" />
+      {range(14).map((i) => {
+        const x = 20 + i * 37, y = 128 + (i % 2) * 7;
+        return (
+          <g key={i}>
+            <path d={`M${x - 15} ${y} h30 l-6 9 h-18Z`} fill="#1c1712" />
+            <path d={`M${x} ${y} V${y - 27}`} stroke="#1c1712" strokeWidth="2" />
+            <path d={`M${x + 1} ${y - 26} q13 9 0 21Z`} fill="#c9b78e" opacity=".85" />
+            <circle cx={x - 9} cy={y - 4} r="1.8" fill="#f7c25a" />
+          </g>
+        );
+      })}
+      {range(26).map((i) => <path key={i} d={`M${at(i, 41) * 500} ${150 + at(i, 42) * 46} q8 -4 16 0 q8 4 16 0`} stroke="#a9c0c2" strokeWidth="1.2" fill="none" opacity=".45" />)}
+      <path d="M0 200 V186 Q120 172 250 188 T520 182 V200Z" fill="#1a2028" />
+      {[60, 300, 455].map((x) => <Flag key={x} x={x} y={192} color="#a8322d" h={44} />)}
+    </>
+  );
+}
+
+/** 화용도: 비 내린 좁은 산길 */
+function Pass() {
+  return (
+    <>
+      <path d="M0 0 H150 Q205 90 176 200 H0Z" fill="#4a5148" /><path d="M0 0 H95 Q150 100 120 200 H0Z" fill="#373d37" />
+      <path d="M520 0 H372 Q318 96 346 200 H520Z" fill="#4a5148" /><path d="M520 0 H428 Q376 104 402 200 H520Z" fill="#373d37" />
+      <path d="M232 92 Q262 86 288 92 L346 200 H176Z" fill="#7a6247" />
+      {range(9).map((i) => <ellipse key={i} cx={215 + at(i, 51) * 95} cy={120 + i * 9} rx={7 + i} ry="3" fill="#574432" opacity=".7" />)}
+      {[30, 80, 140, 385, 440, 495].map((x, i) => <path key={x} d={`M${x} ${150 + (i % 3) * 12} l-13 0 l13 -40 l13 40Z`} fill="#26302a" />)}
+      {range(60).map((i) => <path key={i} d={`M${at(i, 61) * 520} ${at(i, 62) * 190} l-3 11`} stroke="#dfe3e4" strokeWidth="1" opacity=".4" />)}
+    </>
+  );
+}
+
 const BACK: Record<SceneId, React.ReactNode> = {
-  cottage: <Cottage />, 'cottage-snow': <Cottage snow />, peach: <Peach />, camp: <Camp />, fire: <Fire />, wedding: <Wedding />,
+  cottage: <Cottage />, 'cottage-snow': <Cottage snow />, peach: <Peach />, camp: <Camp />, fire: <Fire />, wedding: <Wedding />, river: <River />, pass: <Pass />,
 };
