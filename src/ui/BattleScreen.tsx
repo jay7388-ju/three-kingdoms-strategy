@@ -3,7 +3,7 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, reachable, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, rangeCells, reachable, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName } from '../game/siege';
 import { HULAO_GATE, duelHelpers } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
@@ -94,16 +94,11 @@ export function BattleScreen({ state, setState }: Props) {
     if (!list.length || b.result) return undefined;
     const set = new Set<string>();
     for (const u of list) {
-      const info = UNIT_INFO[u.type];
-      const spots = u.confused > 0 ? new Map([[`${u.x},${u.y}`, 0]]) : reachable({ ...b, units: b.units.map((v) => (v.id === u.id ? { ...v, moved: false, done: false } : v)) }, { ...u, moved: false, done: false });
-      for (const key of spots.keys()) {
-        const [x, y] = key.split(',').map(Number);
-        for (let dy = -info.range; dy <= info.range; dy++) for (let dx = -info.range; dx <= info.range; dx++) {
-          const d = Math.abs(dx) + Math.abs(dy);
-          const tx = x + dx, ty = y + dy;
-          if ((d === 0 || (d >= info.minRange && d <= info.range)) && tx >= 0 && ty >= 0 && tx < b.width && ty < b.height) set.add(`${tx},${ty}`);
-        }
-      }
+      // 다음 차례를 미리 보는 것이라 움직이기 전으로 본다. 혼란에 빠진 부대는 제자리에서만 친다
+      const fresh = { ...u, moved: u.confused > 0, done: false };
+      set.add(`${u.x},${u.y}`);
+      for (const key of reachable(b, fresh).keys()) set.add(key);
+      for (const key of strikeCells(b, fresh)) set.add(key);
     }
     return set;
   }, [b, sel, mySide, showThreat]);
@@ -121,11 +116,14 @@ export function BattleScreen({ state, setState }: Props) {
         return h;
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
+      // 공격 범위: 지금 자리의 사거리는 테두리로, 이동해서 칠 수 있는 칸은 옅은 붉은색으로
+      h.rangeFrom = (x, y) => rangeCells(b, sel, x, y);
+      if (!sel.moved && !showThreat) h.strike = strikeCells(b, sel);
       for (const t of targetsFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
       for (const t of structuresFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
     }
     return h;
-  }, [b, sel, mySide, mode, threat]);
+  }, [b, sel, mySide, mode, threat, showThreat]);
 
   const onTile = (x: number, y: number) => {
     if (b.result) return;
@@ -267,8 +265,9 @@ export function BattleScreen({ state, setState }: Props) {
           </div>
         )}
         {sel && sel.side === mySide && !sel.done && !b.result && (
-          <p className="hint">{mode ? (mode.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요' : mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요' : '파란 칸을 눌러 이동해요'}</p>
+          <p className="hint">{mode ? (mode.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요' : mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : `${highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요. ' : sel.moved ? '지금 자리에서 칠 수 있는 적이 없어요. ' : '파란 칸을 눌러 이동해요. '}${sel.moved || showThreat ? '붉은 테두리 안이 공격 범위예요' : '붉은 테두리는 지금 자리의 공격 범위, 옅은 붉은 칸은 이동하면 칠 수 있는 곳이에요'}`}</p>
         )}
+        {sel && sel.side !== mySide && !b.result && <p className="hint">주황색 칸은 이 적이 이번 차례에 움직여 칠 수 있는 곳이에요</p>}
         {!b.result && (
           <div className="battle-actions">
             <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
