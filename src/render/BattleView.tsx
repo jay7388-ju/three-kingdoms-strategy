@@ -227,13 +227,27 @@ function drawDepot(g: Graphics, b: BattleState) {
   }
 }
 
+/** 묶인 배 그림 사이의 쇠사슬 */
+function drawChains(g: Graphics, b: BattleState) {
+  const ship = (x: number, y: number) => x < b.width && y < b.height && b.tiles[y * b.width + x] === 'ship';
+  const link = (x: number, y: number, dx: number, dy: number) => {
+    for (let k = 0; k < 4; k++) g.ellipse(x + dx * k, y + dy * k, dx ? 3 : 2, dx ? 2 : 3).stroke({ width: 1.4, color: k % 2 ? 0x8d9096 : 0x4a4c52 });
+  };
+  b.tiles.forEach((t, i) => {
+    if (t !== 'ship') return;
+    const x = i % b.width, y = Math.floor(i / b.width);
+    if (ship(x + 1, y)) link(x * T + T - 6, y * T + T * 0.74, 4.5, 0);
+    if (ship(x, y + 1)) link(x * T + T * 0.55, y * T + T - 4, 0, 4.5);
+  });
+}
+
 /** art: 성벽·배·창고를 그림으로 이미 놓았으면 금과 내구도 막대만 그린다 */
 function drawFort(g: Graphics, b: BattleState, art: boolean) {
   g.clear();
   if (!art) {
     drawDepot(g, b);
     drawShips(g, b);
-  }
+  } else if (b.river?.linked) drawChains(g, b);
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
   const r = rng(7);
