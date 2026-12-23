@@ -1,5 +1,5 @@
 import type { Officer } from '../data/types';
-import { portraitUrl } from '../render/portrait';
+import { headCrop, portraitUrl } from '../render/portrait';
 import { forceOf, isRuler, type GameState } from '../game/state';
 
 /** 장수 초상화. head를 주면 얼굴만 잘라 작은 동그라미로 보여 준다 */
@@ -14,11 +14,12 @@ export function Portrait({ state, officer: o, width = 120, head }: { state: Game
     color: f?.color ?? '#8a8178', ruler: isRuler(state, o.id), female: o.female,
   });
   if (head) {
-    // 얼굴 부분(원본의 가로 28%~72%, 세로 28%~64%)만 보이게 키워서 자른다
-    const w = head / 0.44;
+    // 얼굴 부분만 보이게 키워서 자른다
+    const crop = headCrop(o.id);
+    const w = head / crop.size;
     return (
       <span className="portrait-head" style={{ width: head, height: head, borderColor: f?.color ?? '#8a8178' }}>
-        <img src={src} alt="" style={{ width: w, height: w * 1.25, left: -0.28 * w, top: -0.3 * w * 1.25 }} draggable={false} />
+        <img src={src} alt="" style={{ width: w, height: w * 1.25, left: -crop.x * w, top: -crop.y * w * 1.25 }} draggable={false} />
       </span>
     );
   }
