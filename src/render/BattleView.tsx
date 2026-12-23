@@ -432,7 +432,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       // 지형은 한 장으로 구워 둔다
       const b0 = propsRef.current.battle;
       if (getSettings().units === 'sprite') {
-        const [pack] = await Promise.all([loadPack(b0), loadWorksArt()]);
+        const pack = await loadPack(b0);
+        if (destroyed) { app.destroy(true); return; }
+        await loadWorksArt();
         if (destroyed) { app.destroy(true); return; }
         const ground = new Sprite(Texture.from(paintField(b0, propsRef.current.look, T, pack)));
         ground.setSize(b0.width * T, b0.height * T);
