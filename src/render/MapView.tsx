@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Application, Assets, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
-import { isRuler, seasonOf, type GameState } from '../game/state';
+import { isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
-import { SEASON_TINT, castleKind, castleSize, drawCastle, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
+import { SEASON_TINT, castleKind, castleSize, drawCastle, drawOwnGround, drawOwnPlate, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -510,8 +510,17 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       fontFamily: FONT, fontSize: 13, fill: 0x4a3a2c, fontWeight: '600',
       stroke: { color: 0xf3e9d2, width: 4, join: 'round' },
     });
+    // 내 성의 명패 글씨: 직접 다스리는 성은 흰 글씨, 맡긴 성은 먹 글씨
+    const ownLabel = new TextStyle({
+      fontFamily: FONT, fontSize: 16, fill: 0xffffff, fontWeight: '900',
+      stroke: { color: INK, width: 3.5, join: 'round' },
+    });
+    const lentLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: INK, fontWeight: '700' });
+    const meId = playerForce(state).id;
     const capitals = new Set(state.officers.filter((o) => isRuler(state, o.id)).map((o) => o.cityId));
-    for (const c of state.cities) {
+    // 내 성은 맨 나중에 그려 이웃 성의 그림이나 이름표에 가리지 않게 한다
+    for (const c of [...state.cities].sort((a, b) => Number(a.forceId === meId) - Number(b.forceId === meId))) {
+      const mine = c.forceId === meId;
       const node = new Container();
       node.position.set(c.x, c.y);
       node.eventMode = 'static';
@@ -528,25 +537,42 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       const g = new Graphics();
       const kind = castleKind(c, capitals.has(c.id));
       const s = castleSize(kind);
+      if (mine) drawOwnGround(g, kind, !!c.delegated);
       if (c.id === selectedCityId) g.circle(0, -2, s + 9).fill({ color: 0xfff6dc, alpha: 0.6 }).stroke({ width: 3, color: 0xa8322d });
       drawCastle(g, kind, colorOf(c.forceId));
       g.hitArea = new Rectangle(-s - 4, -s - 14, s * 2 + 8, s * 2 + 22);
       node.addChild(g);
       // 이름표 자리: 가까운 도시와 겹치지 않게 아래·오른쪽·왼쪽·위 중에서 고른다
       const spot = labelSpots(state.cities).get(c.id) ?? LABEL_SPOTS[0];
-      const t = new Text({ text: c.name, style: label, resolution: 3 });
+      const lx = spot.x + (mine ? Math.sign(spot.x) * 8 : 0); // 명패는 테두리만큼 성에서 더 떨어뜨린다
+      const t = new Text({ text: c.name, style: mine ? (c.delegated ? lentLabel : ownLabel) : label, resolution: 3 });
       t.anchor.set(spot.ax, 0);
-      t.position.set(spot.x, spot.y);
+      t.position.set(lx, spot.y);
+      if (mine) {
+        const w = t.width + 12, plate = new Graphics();
+        drawOwnPlate(plate, lx - t.width * spot.ax - 6, spot.y, w, t.height, colorOf(c.forceId) ?? INK, !!c.delegated);
+        node.addChild(plate);
+      }
       node.addChild(t);
       if (c.forceId) {
-        const n = new Text({ text: troopLabel(c.troops) + (c.delegated ? " · 위임" : ""), style: small, resolution: 3 });
+        const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
         n.anchor.set(spot.ax, 0);
-        n.position.set(spot.x, spot.y + 19);
+        n.position.set(lx, spot.y + (mine ? t.height + 1 : 19));
         node.addChild(n);
       }
       layers.cities.addChild(node);
     }
   }
 
-  return <div ref={hostRef} className="map-host" />;
+  const mine = state.cities.filter((c) => c.forceId === playerForce(state).id);
+  const lent = mine.filter((c) => c.delegated).length;
+  return (
+    <>
+      <div ref={hostRef} className="map-host" />
+      <div className="map-legend">
+        <span><i className="own" />직접 통치 {mine.length - lent}</span>
+        {lent > 0 && <span><i className="lent" />AI에게 맡김 {lent}</span>}
+      </div>
+    </>
+  );
 }

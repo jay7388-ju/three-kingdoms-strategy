@@ -15,6 +15,10 @@ export type CastleKind = 'small' | 'big' | 'capital';
 export const castleKind = (c: City, capital: boolean): CastleKind =>
   capital ? 'capital' : c.population >= 300000 ? 'big' : 'small';
 
+/** 내 성 표시 색: 직접 다스리는 성은 금빛, AI에게 맡긴 성은 은빛 */
+const OWN_GOLD = 0xffcf3f;
+const OWN_SILVER = 0x9fb0be;
+
 /** 성 아이콘의 반지름 (선택 고리·이름 위치에 쓴다) */
 export const castleSize = (k: CastleKind) => (k === 'capital' ? 17 : k === 'big' ? 15 : 12);
 
@@ -58,6 +62,35 @@ export function drawCastle(g: Graphics, kind: CastleKind, color: number | null) 
     g.moveTo(fx, top).quadraticCurveTo(fx + 8, top + 1, fx + 15, top + 3).lineTo(fx + 13, top + 7).quadraticCurveTo(fx + 7, top + 9, fx, top + 10).closePath()
       .fill(flag).stroke({ width: 1, color: INK });
   }
+}
+
+/**
+ * 내 성의 바닥 표시 (성 그림보다 먼저 그린다). 세력색은 이웃과 비슷할 수 있어 금빛은 내 성에만 쓴다.
+ * 직접 다스리는 성: 금빛 후광과 굵은 금테 / AI에게 맡긴 성: 후광 없이 가는 은빛 점선 테
+ */
+export function drawOwnGround(g: Graphics, kind: CastleKind, delegated: boolean) {
+  const rx = castleSize(kind) + 13, ry = rx * 0.5, cy = 5;
+  if (delegated) {
+    g.ellipse(0, cy, rx, ry).fill({ color: 0xeef2f5, alpha: 0.3 });
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, b = a + (Math.PI * 2 / n) * 0.55, m = (a + b) / 2;
+      const at = (t: number, k = 1) => [Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k] as const;
+      for (const [width, color] of [[4, INK], [2.2, OWN_SILVER]] as const) {
+        g.moveTo(...at(a)).quadraticCurveTo(...at(m, 1.01), ...at(b)).stroke({ width, color, alpha: color === INK ? 0.55 : 1, cap: 'round' });
+      }
+    }
+    return;
+  }
+  for (let i = 7; i >= 1; i--) g.circle(0, -4, 18 + i * 4).fill({ color: 0xffd75e, alpha: 0.085 });
+  g.ellipse(0, cy, rx, ry).fill({ color: 0xffe08a, alpha: 0.5 }).stroke({ width: 5.5, color: INK, alpha: 0.7 });
+  g.ellipse(0, cy, rx, ry).stroke({ width: 3.2, color: OWN_GOLD });
+}
+
+/** 내 성의 이름 명패. (x, y)는 왼쪽 위 */
+export function drawOwnPlate(g: Graphics, x: number, y: number, w: number, h: number, color: number, delegated: boolean) {
+  g.roundRect(x, y, w, h, 4).fill(delegated ? 0xe9edf0 : color).stroke({ width: 4, color: INK, alpha: 0.75 });
+  g.roundRect(x, y, w, h, 4).stroke({ width: 2, color: delegated ? OWN_SILVER : OWN_GOLD });
 }
 
 /** 도시 id로 정해지는 휘어짐 (늘 같은 모양) */

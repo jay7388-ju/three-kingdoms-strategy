@@ -706,3 +706,9 @@ html, body { overflow-x: clip; }
 
 /* 병종 표지 */
 .unit-badge { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+
+/* 지도 왼쪽 위: 내 성 표시 설명 */
+.map-legend { position: absolute; left: 10px; top: 10px; display: flex; gap: 12px; padding: 5px 10px; font-size: 13px; font-weight: 700; color: #2b2520; background: rgba(243, 233, 210, 0.88); border: 1px solid #8a7452; border-radius: 4px; pointer-events: none; }
+.map-legend i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: 50%; }
+.map-legend .own { background: #ffe08a; border: 2.5px solid #ffcf3f; outline: 1px solid #2b2520; }
+.map-legend .lent { background: #eef2f5; border: 2px dashed #6f8292; }
