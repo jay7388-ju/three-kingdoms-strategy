@@ -12,8 +12,8 @@ export interface Backdrop {
 
 const scene = (id: SceneArtId, air: Air, focus: string): Backdrop => ({ src: `scenes/${id}.webp`, air, focus });
 
-/** 첫 화면 배경. 제목 화면용 그림이 생기면 public에 넣고 여기만 바꾸면 된다 */
-export const HOME_BACKDROP: Backdrop = scene('cliffs-fire', 'ember', '24% 50%');
+/** 첫 화면 배경: 언덕 위에서 산하를 내려다보는 장수 (jay가 제미나이로 만든 그림) */
+export const HOME_BACKDROP: Backdrop = { src: 'title/home.webp', air: 'dust', focus: '14% 50%' };
 
 export interface StoryCard {
   id: string;

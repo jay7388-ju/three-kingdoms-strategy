@@ -144,6 +144,21 @@
 .skills .targets { margin: 4px 0 6px; }
 .duel-box.officer-box { max-height: 86vh; overflow-y: auto; }
 
+/* 천하통일·멸망 */
+.ending { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0e0a08; animation: ending-in 1.6s ease both; }
+.ending img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ending.won img { object-position: 30% 50%; }
+.ending.lost img { object-position: 74% 50%; }
+.ending::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #0e0a08f2, #0e0a08a8 26%, transparent 56%); }
+.ending-text { position: absolute; z-index: 1; inset: auto 20px max(5vh, 20px); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #f6ead0; text-shadow: 0 2px 8px #000; }
+.ending-text h2 { margin: 0; font: 400 clamp(54px, 9vw, 104px)/1 "East Sea Dokdo", "Song Myung", serif; color: #fbeecb; }
+.ending.lost .ending-text h2 { color: #cfd3d8; }
+.ending-text p { margin: 0; font-size: clamp(17px, 2vw, 23px); word-break: keep-all; }
+.ending-text small { font-size: 15px; color: #dcc9a2; }
+.ending-text .end-turn { margin-top: 10px; }
+@keyframes ending-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ending { animation: none; } }
+
 /* ===== 7단계: 화풍 통일 (종이·비단 틀·붓글씨 제목·인장 버튼) ===== */
 :root {
   --ink: #2b2520;
@@ -598,12 +613,12 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .tb-air { display: none; } .tb img, .ng { animation: none; } }
 
 /* 단판 결전: 훈장, 칭호, 새 게임 보상 */
-.medal { display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; border-radius: 50%; border: 2px solid #0003; background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--medal); box-shadow: 0 1px 2px #0006; }
-.medal.gold { --medal: #d9a521; }
-.medal.silver { --medal: #a9b2ba; }
-.medal.bronze { --medal: #a8683a; }
-.medal.none { --medal: transparent; background: none; border: 2px dashed #2b252055; box-shadow: none; }
-.medal.elite { border-radius: 3px; transform: rotate(45deg) scale(.86); }
+.medal { box-sizing: border-box; display: inline-block; width: 40px; height: 40px; border-radius: 50%; filter: drop-shadow(0 1px 1px #0006); }
+.medal.none { border: 2px dashed #2b252055; filter: none; }
+.medal.elite:not(.none) { outline: 2px solid #a8322d; outline-offset: 1px; box-shadow: 0 0 0 4px #f1d48a; }
+.records .medal { margin-right: 10px; vertical-align: middle; }
+.ng-lord-text .medal { display: inline-block; opacity: 1; width: 26px; height: 26px; margin-right: 7px; vertical-align: -8px; }
+.solo-grade .medal { width: 92px; height: 92px; margin-left: 14px; vertical-align: -18px; }
 .solo-gains { margin: 10px auto 4px; padding: 8px 14px; width: fit-content; max-width: 100%; border: 1px solid #a8322d66; background: #a8322d12; text-align: center; }
 .solo-gains p { margin: 3px 0 0; }
 .duel-box.records { width: min(560px, 94vw); max-height: 88dvh; overflow-y: auto; }
@@ -624,3 +639,6 @@ html, body { overflow-x: clip; }
 .ng-rewards small { font-size: 13px; color: #e3cfa4; }
 .ng-rewards button[aria-pressed=true] { background: #f1e1b8; color: #2b2520; }
 .ng-rewards button[aria-pressed=true] small { color: #6b4a22; }
+
+/* 병종 표지 */
+.unit-badge { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }

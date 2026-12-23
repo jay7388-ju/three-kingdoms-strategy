@@ -1,13 +1,14 @@
 import { SCENARIOS } from '../data/scenarios';
 import { SOLO } from '../game/solo';
-import { MEDAL_NAME, medalOf, openRewards, recordKey, REWARDS, SOLO_IDS, TITLES, type SoloRecords } from '../game/soloRecords';
+import { medalOf, openRewards, recordKey, REWARDS, SOLO_IDS, TITLES, type SoloRecords } from '../game/soloRecords';
+import { Medal } from './Medal';
 import type { SoloId } from '../game/soloScore';
 
 function Slot({ records, id, forceId, elite }: { records: SoloRecords; id: SoloId; forceId: string; elite: boolean }) {
   const medal = medalOf(records, id, forceId, elite), best = records[recordKey(id, forceId, elite)];
   return (
     <td>
-      <span className={`medal ${medal ?? 'none'} ${elite ? 'elite' : ''}`} role="img" aria-label={medal ? MEDAL_NAME[medal] : '훈장 없음'} />
+      <Medal battle={id} metal={medal} elite={elite} />
       <small>{best === undefined ? '없음' : `${best}점`}</small>
     </td>
   );

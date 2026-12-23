@@ -5,8 +5,9 @@ import { runEvents } from '../game/events';
 import { j } from '../game/josa';
 import { DIFFICULTY, type Difficulty } from '../game/rules';
 import { createSolo } from '../game/solo';
-import { applyReward, eliteOpen, MEDAL_NAME, medalOf, openRewards, readRecords, recordKey } from '../game/soloRecords';
+import { applyReward, eliteOpen, medalOf, openRewards, readRecords, recordKey } from '../game/soloRecords';
 import { createGame, type GameState } from '../game/state';
+import { Medal } from './Medal';
 import { PHOTOS, portraitUrl } from '../render/portrait';
 
 /** 새 게임과 단판 결전: 이야기(그림 카드) → 군주(초상화) → 난이도를 한 화면에서 고른다 */
@@ -72,7 +73,7 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
                 <span className={`ng-face ${PHOTOS.has(o.id) ? '' : 'drawn'}`}><img src={portraitUrl({ id: o.id, age: scenario.startYear - o.birthYear, ...o.stats, color: f.color, ruler: true, female: o.female })} alt="" draggable={false} /></span>
                 <span className="ng-lord-text">
                   <b>{o.name}</b>
-                  <small>{medal && <span className={`medal ${medal} ${elite ? 'elite' : ''}`} role="img" aria-label={MEDAL_NAME[medal]} />}{solo ? (best ? `최고 ${best}점` : '아직 기록 없음') : `도시 ${cities} · 장수 ${officers}`}</small>
+                  <small>{solo && medal && <Medal battle={solo} metal={medal} elite={elite} />}{solo ? (best ? `최고 ${best}점` : '아직 기록 없음') : `도시 ${cities} · 장수 ${officers}`}</small>
                   <span>{card.forces[id]}</span>
                 </span>
               </button>

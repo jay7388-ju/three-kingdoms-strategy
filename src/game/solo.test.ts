@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { autoBattleKeepPlayer } from './autoplay';
 import { resolveNotice } from './events';
 import { createSolo, SOLO } from './solo';
-import { applyReward, eliteOpen, gains, medalOf, openRewards, recordKey, SOLO_IDS, titlesOf } from './soloRecords';
+import { applyReward, eliteOpen, gains, MEDAL_NAME, medalOf, openRewards, recordKey, SOLO_IDS, titlesOf } from './soloRecords';
 import { gradeOf } from './soloScore';
 import { SCENARIOS } from '../data/scenarios';
 import { createGame, officerById, playerForce, cityById, type GameState } from './state';
@@ -45,6 +45,10 @@ describe('단판 결전', () => {
 });
 
 describe('단판 기록과 보상', () => {
+  it('훈장 그림이 전투마다 셋씩 있다', () => {
+    const files = Object.keys(import.meta.glob('/public/medals/*.webp'));
+    for (const id of SOLO_IDS) for (const m of Object.keys(MEDAL_NAME)) expect(files).toContain(`/public/medals/${id}-${m}.webp`);
+  });
   const S = 90, A = 75, B = 60;
   it('등급에 따라 훈장이 나오고, S라야 맹장전이 열린다', () => {
     expect([S, A, B, 40, 10].map(gradeOf)).toEqual(['S', 'A', 'B', 'C', 'D']);

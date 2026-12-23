@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
@@ -334,7 +335,7 @@ function SideList({ title, color, units, onPick, sel }: { title: string; color?:
         {units.map((u) => (
           <li key={u.id} className={`pick ${u.id === sel ? 'on' : ''} ${u.routed ? 'done' : ''}`} onClick={() => !u.routed && onPick(u.id)}>
             <b>{u.name}</b>
-            <span className="st">{tierName(u.type, u.tier)} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
+            <span className="st"><UnitBadge type={u.type} /> {tierName(u.type, u.tier)} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
           </li>
         ))}
       </ul>
@@ -347,7 +348,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
   const mates = bondMates(b, u);
   return (
     <div className="unit-card">
-      <h3>{u.name} <small>{tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
+      <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{UNIT_INFO[u.type].range}</p>
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
