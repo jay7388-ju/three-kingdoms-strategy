@@ -3,6 +3,7 @@ import { HOME_BACKDROP, STORY_CARDS } from '../data/titleCards';
 import type { Scenario } from '../data/types';
 import { loadGame, latestSave } from '../game/save';
 import type { GameState } from '../game/state';
+import { HelpDialog } from './HelpDialog';
 import { InkWipe } from './InkWipe';
 import { NewGame } from './NewGame';
 import { SaveDialog } from './SaveDialog';
@@ -14,11 +15,11 @@ interface Props {
   onStart: (s: GameState) => void;
 }
 
-/** 제목 화면: 첫 화면(이어하기·새 게임·적벽 결전·불러오기·설정)과 새 게임 고르기 */
+/** 제목 화면: 첫 화면(이어하기·새 게임·적벽 결전·불러오기·설정·도움말)과 새 게임 고르기 */
 export function TitleScreen({ scenarios, onStart }: Props) {
   const [page, setPage] = useState<'home' | 'new'>('home');
   const [card, setCard] = useState(STORY_CARDS[0]);
-  const [dialog, setDialog] = useState<null | 'load' | 'settings'>(null);
+  const [dialog, setDialog] = useState<null | 'load' | 'settings' | 'help'>(null);
   const [ready, setReady] = useState(false); // 첫 화면이 뜬 뒤에 나머지 배경을 미리 받는다
   useEffect(() => { const t = setTimeout(() => setReady(true), 1200); return () => clearTimeout(t); }, []);
   useEffect(() => {
@@ -53,12 +54,14 @@ export function TitleScreen({ scenarios, onStart }: Props) {
             <button onClick={() => openNew('solo')}><b>적벽 결전</b><small>짧게 한 판</small></button>
             <button onClick={() => setDialog('load')}><b>불러오기</b></button>
             <button onClick={() => setDialog('settings')}><b>설정</b></button>
+            <button onClick={() => setDialog('help')}><b>도움말</b></button>
           </nav>
         </main>
       ) : (
         <NewGame scenarios={scenarios} card={card} onCard={setCard} onStart={onStart} onBack={() => setPage('home')} />
       )}
       {dialog === 'load' && <SaveDialog mode="load" onLoad={onStart} onClose={() => setDialog(null)} />}
+      {dialog === 'help' && <HelpDialog topic="start" onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
     </div>
   );

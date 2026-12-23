@@ -11,7 +11,7 @@ import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from '
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
 import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
 
-const isBorder = (s: GameState, c: City) => c.neighbors.some((n) => cityById(s, n).forceId !== c.forceId);
+export const isBorder = (s: GameState, c: City) => c.neighbors.some((n) => cityById(s, n).forceId !== c.forceId);
 
 /** 한 장수에게 맡길 내정 명령을 고른다 */
 function chooseCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; target?: string } | null {
@@ -67,6 +67,17 @@ function defensePower(s: GameState, to: City): number {
   return Math.max(500, to.troops) * (1 + to.defense / 800) * (0.8 + lead / 250) * (0.6 + to.training / 250) * (guards.length ? 1 : 0.8);
 }
 
+/** 공격 쪽이 수비 쪽보다 얼마나 센가 (1이면 비슷). AI의 출진 판단과 책사의 조언이 같이 쓴다 */
+export function attackRatio(s: GameState, from: City, to: City, officers: Officer[]): number {
+  if (!officers.length) return 0;
+  // 성이 높을수록 지키기 쉽다. 병기가 있으면 그 이점이 크게 줄고, 강화한 병종은 더 세다
+  const e = enginesOf(from);
+  // 실제 공성 승률이 높아서(9할 넘음) 성벽 부담은 절반만 따진다
+  const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
+  const tierMul = officers.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / officers.length;
+  return (attackPower(from, officers) * tierMul) / (defensePower(s, to) * wall);
+}
+
 /** AI끼리의 전투는 양쪽 모두 AI로 끝까지 돌린다 */
 export function autoBattle(state: GameState): GameState {
   let b = state.battle!;
@@ -105,18 +116,12 @@ export function runAiForces(state: GameState): GameState {
         // 도시에 장수 한 명은 남긴다
         const go = mine.slice(0, Math.min(BATTLE.maxUnits, Math.max(1, mine.length - 1)));
         if (!go.length || (mine.length === 1 && isRuler(s, mine[0].id) && cities.length === 1 && nextRandom(s) < 0.5)) continue;
-        const atk = attackPower(from, go);
         for (const n of from.neighbors) {
           const to = cityById(s, n);
           if (to.forceId === f.id || !atWar(s, f.id, to.forceId)) continue;
           const vsPlayer = !!forceOf(s, to.forceId)?.isPlayer;
           if (vsPlayer && graced) continue;
-          // 성이 높을수록 지키기 쉽다. 병기가 있으면 그 이점이 크게 줄고, 강화한 병종은 더 세다
-          const e = enginesOf(from);
-          // 실제 공성 승률이 높아서(9할 넘음) 성벽 부담은 절반만 따진다
-          const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
-          const tierMul = go.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / go.length;
-          const ratio = (atk * tierMul) / (defensePower(s, to) * wall);
+          const ratio = attackRatio(s, from, to, go);
           const need = (vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio) * (!rival ? 1 : to.forceId === rival ? WAR_RULES.rivalNeed : WAR_RULES.otherNeed);
           if (ratio >= need && (!best || ratio / need > best.ratio)) best = { from, to, ratio: ratio / need, officers: go };
         }
