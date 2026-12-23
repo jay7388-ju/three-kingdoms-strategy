@@ -6,6 +6,7 @@ import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain } from '../battle/types';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
+import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
 
 const T = 52; // 칸 크기
 const INK = 0x2b2520;
@@ -122,7 +123,7 @@ function drawTerrain(b: BattleState): Container {
 }
 
 /** 땅 위의 표시: 칸 선, 본성·본영 */
-function drawMarks(b: BattleState, lines = true): Container {
+function drawMarks(b: BattleState, lines = true, camp: Sprite | null = null): Container {
   const c = new Container();
   const g = new Graphics();
   if (lines) {
@@ -142,7 +143,10 @@ function drawMarks(b: BattleState, lines = true): Container {
   }
   // 본성: 궁궐 지붕
   const kx = k.x * T + T / 2, ky = k.y * T + T / 2;
-  if (b.setpiece) {
+  if (camp) {
+    camp.position.x += kx;
+    camp.position.y += ky;
+  } else if (b.setpiece) {
     // 본영: 장막과 깃발
     g.moveTo(kx - 20, ky + 10).lineTo(kx, ky - 16).lineTo(kx + 20, ky + 10).closePath().fill(0xe6d3a3).stroke({ width: 1.4, color: INK });
     g.moveTo(kx - 6, ky + 10).lineTo(kx, ky - 4).lineTo(kx + 6, ky + 10).closePath().fill(0x5b4632);
@@ -155,6 +159,7 @@ function drawMarks(b: BattleState, lines = true): Container {
     g.rect(kx - 3, ky + 3, 6, 7).fill(INK);
   }
   c.addChild(g);
+  if (camp) c.addChild(camp);
   const label = new Text({ text: b.setpiece ? '본영' : '본성', style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 12, fill: 0xa8322d }), resolution: 3 });
   label.anchor.set(0.5, 0);
   label.position.set(kx, ky + 11);
@@ -222,10 +227,13 @@ function drawDepot(g: Graphics, b: BattleState) {
   }
 }
 
-function drawFort(g: Graphics, b: BattleState) {
+/** art: 성벽·배·창고를 그림으로 이미 놓았으면 금과 내구도 막대만 그린다 */
+function drawFort(g: Graphics, b: BattleState, art: boolean) {
   g.clear();
-  drawDepot(g, b);
-  drawShips(g, b);
+  if (!art) {
+    drawDepot(g, b);
+    drawShips(g, b);
+  }
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
   const r = rng(7);
@@ -248,6 +256,10 @@ function drawFort(g: Graphics, b: BattleState) {
     const i = Number(k);
     const x = (i % b.width) * T, y = Math.floor(i / b.width) * T;
     const hp = b.fort.hp[i];
+    if (art) {
+      if (hp !== undefined) damage(x, y, hp / b.fort.max[i]);
+      continue;
+    }
     if (hp === undefined) {
       // 무너진 터: 돌무더기
       for (let n = 0; n < 9; n++) g.circle(x + 6 + r() * (T - 12), y + 10 + r() * (T - 16), 3 + r() * 5).fill({ color: r() < 0.5 ? look.face : look.line, alpha: 0.85 });
@@ -401,7 +413,7 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; works: Container; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string; fort?: Record<number, number> } | null>(null);
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
@@ -420,11 +432,11 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       // 지형은 한 장으로 구워 둔다
       const b0 = propsRef.current.battle;
       if (getSettings().units === 'sprite') {
-        const pack = await loadPack(b0);
+        const [pack] = await Promise.all([loadPack(b0), loadWorksArt()]);
         if (destroyed) { app.destroy(true); return; }
         const ground = new Sprite(Texture.from(paintField(b0, propsRef.current.look, T, pack)));
         ground.setSize(b0.width * T, b0.height * T);
-        world.addChild(ground, drawMarks(b0));
+        world.addChild(ground, drawMarks(b0, true, b0.setpiece ? campSprite(T) : null));
       } else {
         const terrain = drawTerrain(b0);
         const baked = RenderTexture.create({ width: b0.width * T, height: b0.height * T, resolution: 2 });
@@ -432,8 +444,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         terrain.destroy({ children: true });
         world.addChild(new Sprite(baked));
       }
+      const works = new Container();
       const fort = new Graphics();
-      world.addChild(fort);
+      world.addChild(works, fort);
       const over = new Graphics();
       const units = new Container();
       units.sortableChildren = true;
@@ -454,7 +467,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       };
       fit();
       app.renderer.on('resize', fit);
-      layersRef.current = { world, over, fort, units, fx, app };
+      layersRef.current = { world, over, works, fort, units, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
@@ -578,7 +591,8 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     if (!L) return;
     const { battle: b, colors, highlight, faces } = propsRef.current;
     let movedAny = false;
-    drawFort(L.fort, b);
+    const art = getSettings().units !== 'token' && layWorks(L.works, b, T);
+    drawFort(L.fort, b, art);
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
       const [x, y] = key.split(',').map(Number);
@@ -619,7 +633,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const col = (u.forceId ? colors.forces?.[u.forceId] : undefined) ?? (u.side === 'attack' ? colors.attack : colors.defend);
       if (getSettings().units === 'sprite') drawSoldier(t, u, col, u.id === highlight.selected, u.officerId ? faces?.[u.officerId] : undefined);
       else { t.soldier = null; drawToken(t, u, col, u.id === highlight.selected); }
-      if (b.tiles[u.y * b.width + u.x] === 'water') t.body.addChildAt(drawBoat(col), 0);
+      if (b.tiles[u.y * b.width + u.x] === 'water') t.body.addChildAt((art && boatSprite()) || drawBoat(col), 0);
     }
 
     // 지난 그림과 비교해 맞은 부대·친 부대를 찾아 연출한다
