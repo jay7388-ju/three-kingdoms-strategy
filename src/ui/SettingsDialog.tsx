@@ -56,7 +56,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="set-row">
           <span>전투 부대</span>
           <div className="set-pick">
-            <button className={s.units === 'sprite' ? 'on' : ''} onClick={() => setSettings({ units: 'sprite' })}>병사 그림</button>
+            <button className={s.units === 'art' ? 'on' : ''} onClick={() => setSettings({ units: 'art' })}>그림 병사</button>
+            <button className={s.units === 'sprite' ? 'on' : ''} onClick={() => setSettings({ units: 'sprite' })}>도트 병사</button>
             <button className={s.units === 'token' ? 'on' : ''} onClick={() => setSettings({ units: 'token' })}>장기말</button>
           </div>
           <small>다음 전투부터</small>

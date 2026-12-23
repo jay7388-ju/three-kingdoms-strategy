@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
 import { getSettings, play } from '../audio/sound';
-import { unitSprite } from './unitSprite';
+import { unitSprite, type SpriteInput } from './unitSprite';
+import { loadUnitArt, officerMedal, troopArt } from './unitArt';
 import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
 import { TYPE_COLOR, unitIconSvg } from './unitIcon';
@@ -52,7 +53,7 @@ function shade(c: number, f: number) {
 
 /** 지형 칸을 수묵 담채풍으로 그린다 */
 function drawTerrain(b: BattleState): Container {
-  TERRAIN_COLOR = getSettings().units === 'sprite' ? FIELD_COLORS : INK_COLORS;
+  TERRAIN_COLOR = getSettings().units !== 'token' ? FIELD_COLORS : INK_COLORS;
   const c = new Container();
   const g = new Graphics();
   const r = rng(11);
@@ -311,22 +312,45 @@ const WOOD = 0xd9b98a;
 const texOf = new WeakMap<HTMLCanvasElement, Texture>();
 const tex = (cv: HTMLCanvasElement) => { let t = texOf.get(cv); if (!t) { t = Texture.from(cv); t.source.scaleMode = 'nearest'; texOf.set(cv, t); } return t; };
 
-/** 병사 그림 모드: 도트 병사 + 이름 + 막대 */
-function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, face: (PortraitInput & { ruler: boolean }) | undefined) {
+const smooth = (cv: HTMLCanvasElement) => { let t = texOf.get(cv); if (!t) { t = Texture.from(cv); t.source.scaleMode = 'linear'; t.source.autoGenerateMipmaps = true; t.source.updateMipmaps(); texOf.set(cv, t); } return t; };
+
+/** 그림 병사: 병졸 셋(뒤 둘, 앞 하나)이나 공성 병기 + 장수 얼굴 메달. 별을 놓을 x를 돌려준다 */
+function drawTroopArt(t: Token, u: BattleUnit, art: HTMLCanvasElement, col: number, dir: number): number {
   const { body } = t;
-  body.removeChildren().forEach((c) => c.destroy({ children: true }));
-  t.flag.clear();
-  const hex = '#' + col.toString(16).padStart(6, '0');
-  const input = { type: u.type, color: hex, officer: face ?? null, ruler: face?.ruler ?? false, tier: u.tier ?? 1 };
-  t.frames = [0, 1, 2].map((f) => tex(unitSprite(input, f as 0 | 1 | 2)));
-  const g = new Graphics();
-  if (selected) g.ellipse(0, 16, 24, 9).fill({ color: 0xfff3c4, alpha: 0.45 }).stroke({ width: 2.5, color: 0xfff3c4 });
-  g.ellipse(0, 17, 17, 6).fill({ color: 0x000000, alpha: 0.3 });
-  g.ellipse(0, 17, 17, 6).stroke({ width: 2, color: col, alpha: 0.9 });
-  body.addChild(g);
+  const left = u.troops / u.maxTroops;
+  // 뒤에서 앞으로. 병력이 줄면 뒤 병졸부터 사라진다
+  const engine = u.type === 'ram' || u.type === 'catapult';
+  const spots = engine ? [[0, 21, 0.33]] : [[14, 9, 0.245], [-13, 10, 0.245], [1, 20, 0.29]].slice(left > 0.66 ? 0 : left > 0.33 ? 1 : 2);
+  const frame = smooth(art);
+  for (const [x, y, k] of spots) {
+    const s = new Sprite(frame);
+    s.anchor.set(0.5, 0.985);
+    s.scale.set(dir * k, k);
+    s.position.set(x * dir, y);
+    if (u.done) s.tint = 0x8a8a8a;
+    body.addChild(s);
+    t.troop.push({ sp: s, frames: [frame, frame, frame], x: x * dir, y });
+  }
+  const face = u.officerId ? officerMedal(u.officerId) : null;
+  if (face) {
+    // 무기가 뻗는 반대쪽 위에 둔다
+    const mx = -dir * 21, my = -14, r = 10;
+    body.addChild(new Graphics().circle(mx, my, r + 2.5).fill(INK).circle(mx, my, r + 1.7).fill(col));
+    const m = new Sprite(smooth(face));
+    m.anchor.set(0.5);
+    m.setSize(r * 2);
+    m.position.set(mx, my);
+    if (u.done) m.tint = 0x9a9a9a;
+    body.addChild(m);
+  }
+  return dir > 0 ? 24 : -15;
+}
+
+/** 도트 병사: 장수 + 앞에 선 병졸, 또는 공성 병기. 별을 놓을 x를 돌려준다 */
+function drawDots(t: Token, u: BattleUnit, input: SpriteInput, dir: number): number {
+  const { body } = t;
   const sp = new Sprite(t.frames[0]);
   const engine = u.type === 'ram' || u.type === 'catapult';
-  const dir = u.side === 'defend' ? -1 : 1; // 수비군은 왼쪽을 본다
   const size = engine ? 0.95 : 0.8;
   t.baseY = engine ? 18 : 11;
   sp.anchor.set(0.5, 0.86);
@@ -336,11 +360,10 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   body.addChild(sp);
   t.soldier = sp;
   // 병졸: 장수 앞에 두셋이 선다. 병력이 줄면 하나씩 사라진다
-  t.troop = [];
   if (!engine) {
     const left = u.troops / u.maxTroops;
     const spots = [[17, 20], [-17, 20], [0, 22]].slice(0, left > 0.66 ? 3 : left > 0.33 ? 2 : 1);
-    const frames = [0, 1, 2].map((f) => tex(unitSprite({ type: u.type, color: hex, officer: null, ruler: false, tier: u.tier ?? 1, trooper: true }, f as 0 | 1 | 2)));
+    const frames = [0, 1, 2].map((f) => tex(unitSprite({ type: u.type, color: input.color, officer: null, ruler: false, tier: u.tier ?? 1, trooper: true }, f as 0 | 1 | 2)));
     for (const [x, y] of spots) {
       const s = new Sprite(frames[0]);
       s.anchor.set(0.5, 0.86);
@@ -351,6 +374,28 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
       t.troop.push({ sp: s, frames, x: x * dir, y });
     }
   }
+  return 22;
+}
+
+/** 병사 그림 모드: 그림 병사(없으면 도트) + 이름 + 막대 */
+function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, face: (PortraitInput & { ruler: boolean }) | undefined) {
+  const { body } = t;
+  body.removeChildren().forEach((c) => c.destroy({ children: true }));
+  t.flag.clear();
+  const hex = '#' + col.toString(16).padStart(6, '0');
+  const dir = u.side === 'defend' ? -1 : 1; // 수비군은 왼쪽을 본다
+  const art = getSettings().units === 'art' ? troopArt(u.type, u.tier ?? 1, hex) : null;
+  const input = { type: u.type, color: hex, officer: face ?? null, ruler: face?.ruler ?? false, tier: u.tier ?? 1 };
+  t.frames = art ? [] : [0, 1, 2].map((f) => tex(unitSprite(input, f as 0 | 1 | 2)));
+  const g = new Graphics();
+  if (selected) g.ellipse(0, 16, 24, 9).fill({ color: 0xfff3c4, alpha: 0.45 }).stroke({ width: 2.5, color: 0xfff3c4 });
+  const rx = art ? 23 : 17, ry = art ? 8 : 6;
+  g.ellipse(0, 17, rx, ry).fill({ color: 0x000000, alpha: 0.3 });
+  g.ellipse(0, 17, rx, ry).stroke({ width: 2, color: col, alpha: 0.9 });
+  body.addChild(g);
+  t.troop = [];
+  t.soldier = null;
+  const starX = art ? drawTroopArt(t, u, art, col, dir) : drawDots(t, u, input, dir);
   const bars = new Graphics();
   const w = 36;
   bars.rect(-w / 2, 22, w, 4).fill({ color: INK, alpha: 0.6 });
@@ -365,9 +410,9 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   body.addChild(name);
   // 병종 표지는 막대 왼쪽에: 바로 아래 칸에 부대가 있어도 가려지지 않는다
   const badge = new Graphics().svg(unitIconSvg(u.type));
-  badge.position.set(-34, 15);
+  badge.position.set(-34, 13);
   body.addChild(badge);
-  tierStars(body, u, 22, -26);
+  tierStars(body, u, starX, -26);
 }
 
 /** 병종 단계 표시: 2단계 은별 하나, 3단계 금별 둘 */
@@ -447,8 +492,8 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       app.stage.addChild(world);
       // 지형은 한 장으로 구워 둔다
       const b0 = propsRef.current.battle;
-      if (getSettings().units === 'sprite') {
-        const pack = await loadPack(b0);
+      if (getSettings().units !== 'token') {
+        const [pack] = await Promise.all([loadPack(b0), getSettings().units === 'art' ? loadUnitArt(Object.values(propsRef.current.faces ?? {})) : null]);
         if (destroyed) { app.destroy(true); return; }
         const ground = new Sprite(Texture.from(paintField(b0, propsRef.current.look, T, pack)));
         ground.setSize(b0.width * T, b0.height * T);
@@ -503,12 +548,12 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
             ox += Math.sin(t.shake * 2.2) * 4 * Math.min(1, t.shake / 10);
           }
           t.body.position.set(ox, oy);
-          if (t.soldier && t.frames.length === 3) {
+          if (t.troop.length || t.soldier) {
             // 걷는 중이면 걸음 그림, 돌진 중이면 공격 그림, 아니면 가끔 숨쉬듯 들썩
             const walking = Math.abs(t.tx - t.node.x) + Math.abs(t.ty - t.node.y) > 1.5;
             const f = t.lunge ? 2 : walking ? (Math.floor(t.phase * 3) % 2 ? 1 : 0) : 0;
-            t.soldier.texture = t.frames[f];
-            t.soldier.y = t.baseY + (walking ? 0 : Math.sin(t.phase * 1.5) * 0.6);
+            if (t.soldier) t.soldier.texture = t.frames[f];
+            if (t.soldier) t.soldier.y = t.baseY + (walking ? 0 : Math.sin(t.phase * 1.5) * 0.6);
             t.troop.forEach((m, i) => {
               const step = Math.floor(t.phase * 3 + i * 0.7) % 2 ? 1 : 0;
               m.sp.texture = m.frames[t.lunge ? 2 : walking ? step : 0];
@@ -665,7 +710,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const [x, y] = key.split(',').map(Number);
       L.over.rect(x * T + 1, y * T + 1, T - 2, T - 2).fill({ color: 0xe0612a, alpha: 0.3 }).stroke({ width: 1, color: 0xb8401a, alpha: 0.5 });
     }
-    for (const key of highlight.move) box(key, getSettings().units === 'sprite' ? 0x6fd0ff : 0x2e86c1, getSettings().units === 'sprite' ? 0.27 : 0.2, 1.5);
+    for (const key of highlight.move) box(key, getSettings().units !== 'token' ? 0x6fd0ff : 0x2e86c1, getSettings().units !== 'token' ? 0.27 : 0.2, 1.5);
     for (const key of highlight.attack) box(key, 0xa8322d, 0.25, 2.5);
     for (const key of highlight.special) box(key, 0x7d3c98, 0.25, 2.5);
 
@@ -694,7 +739,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       if (t.tx !== px || t.ty !== py) movedAny = true;
       t.tx = px; t.ty = py;
       const col = (u.forceId ? colors.forces?.[u.forceId] : undefined) ?? (u.side === 'attack' ? colors.attack : colors.defend);
-      if (getSettings().units === 'sprite') drawSoldier(t, u, col, u.id === highlight.selected, u.officerId ? faces?.[u.officerId] : undefined);
+      if (getSettings().units !== 'token') drawSoldier(t, u, col, u.id === highlight.selected, u.officerId ? faces?.[u.officerId] : undefined);
       else { t.soldier = null; drawToken(t, u, col, u.id === highlight.selected); }
       if (b.tiles[u.y * b.width + u.x] === 'water') t.body.addChildAt(drawBoat(col), 0);
     }
