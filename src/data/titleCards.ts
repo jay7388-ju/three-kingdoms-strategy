@@ -1,4 +1,5 @@
 import type { SceneArtId } from '../game/sceneArt';
+import type { SoloId } from '../game/soloScore';
 
 /** 제목 화면 배경 위에 날리는 것: 불티, 눈, 흙먼지, 비 */
 export type Air = 'ember' | 'snow' | 'dust' | 'rain';
@@ -17,7 +18,7 @@ export const HOME_BACKDROP: Backdrop = { src: 'title/home.webp', air: 'dust', fo
 export interface StoryCard {
   id: string;
   scenarioId: string;
-  solo?: boolean; // 적벽대전만 하기
+  solo?: SoloId; // 단판: 이 결전만 하기
   year: string;
   title: string;
   line: string;
@@ -25,7 +26,7 @@ export interface StoryCard {
   forces: Record<string, string>; // 세력 id → 한 줄 소개. 순서대로 보여 준다
 }
 
-/** 새 게임에서 고르는 이야기 카드 */
+/** 새 게임(solo 없음)과 단판 결전(solo)에서 고르는 카드 */
 export const STORY_CARDS: StoryCard[] = [
   {
     id: '189', scenarioId: '189-anti-dongzhuo', year: '189년', title: '반동탁연합',
@@ -62,13 +63,33 @@ export const STORY_CARDS: StoryCard[] = [
     },
   },
   {
-    id: 'solo', scenarioId: '208-red-cliffs', solo: true, year: '짧게 한 판', title: '적벽 결전',
-    line: '결전만 치르고 점수를 받는다',
+    id: 'solo-cliffs', scenarioId: '208-red-cliffs', solo: 'cliffs', year: '208년 겨울', title: '적벽대전',
+    line: '동남풍이 불면 장강이 불탄다',
     backdrop: scene('cliffs-fire', 'ember', '24% 50%'),
     forces: {
       sunquan: '불을 놓아 조조의 배를 태운다',
       liubei: '손권과 손잡고 불을 놓는다',
       caocao: '대군을 이끌고 강을 건넌다',
+    },
+  },
+  {
+    id: 'solo-guandu', scenarioId: '189-anti-dongzhuo', solo: 'guandu', year: '200년 겨울', title: '관도대전',
+    line: '오소의 군량이 승부를 가른다',
+    backdrop: scene('wuchao', 'ember', '50% 50%'),
+    forces: {
+      caocao: '진영을 지키다 오소를 불태운다',
+      yuanshao: '대군으로 조조의 본영을 빼앗는다',
+    },
+  },
+  {
+    id: 'solo-hulao', scenarioId: '189-anti-dongzhuo', solo: 'hulao', year: '190년 봄', title: '호로관 전투',
+    line: '관문 앞에 여포가 홀로 섰다',
+    backdrop: scene('hulao', 'dust', '68% 50%'),
+    forces: {
+      liubei: '관우, 장비와 함께 여포에 맞선다',
+      caocao: '제후들을 이끌고 관문을 부순다',
+      sunjian: '강동의 맹장들과 앞장선다',
+      dongzhuo: '여포를 앞세워 관문을 지킨다',
     },
   },
 ];

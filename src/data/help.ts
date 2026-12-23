@@ -10,11 +10,15 @@ import { LIFE } from '../game/life';
 import { APT_MUL } from '../game/officers';
 import { CLIFFS } from '../game/redCliffs';
 import { DIFFICULTY, RULES } from '../game/rules';
+import { REWARDS } from '../game/soloRecords';
+import { GRADE_AT } from '../game/soloScore';
+import { GUANDU } from '../game/guandu';
+import { HULAO } from '../game/hulao';
 import { TIER_FOOD, TIER_NAMES, WALL_LEVELS } from '../game/siege';
 import { MIN_UNIT_TROOPS } from '../game/war';
 import { BUILDINGS } from '../ui/buildings';
 
-export type HelpTopicId = 'start' | 'stuck' | 'domestic' | 'officers' | 'war' | 'battle' | 'cliffs' | 'diplomacy' | 'story' | 'tools';
+export type HelpTopicId = 'start' | 'stuck' | 'domestic' | 'officers' | 'war' | 'battle' | 'cliffs' | 'solo' | 'diplomacy' | 'story' | 'tools';
 
 /** 설명 한 줄. t는 앞에 굵게 보일 이름 */
 export interface HelpItem { t?: string; d: string }
@@ -211,6 +215,22 @@ export const HELP: HelpTopic[] = [
         ),
       },
       { h: '북군이라면', items: d(`${RIVER.maxDays}일 안에 남군의 본영을 빼앗거나 남군을 모두 무너뜨려야 해요. 바람이 바뀌기 전에 서두르세요.`, '배를 묶지 않으면 불이 덜 번지지만, 멀미로 사기가 낮아요.') },
+    ],
+  },
+  {
+    id: 'solo', name: '단판 결전', sections: [
+      { h: '단판 결전이란', items: d('처음 화면의 「단판 결전」에서 적벽대전, 관도대전, 호로관 전투를 하나만 골라 싸우고 점수를 받아요.', '본편의 저장에는 영향이 없어요. 최고 점수는 이 기기에 남아요.') },
+      {
+        h: '전투마다 이기는 법', items: [
+          { t: '적벽', d: '「적벽 화공」 주제에 따로 있어요.' },
+          { t: '관도 (조조)', d: `본영을 지키며 버텨요. ${GUANDU.tipDay}일째에 군량 창고의 자리가 드러나면 왼쪽 아래 오소에 부대를 들여보내 불태우세요.` },
+          { t: '관도 (원소)', d: `${GUANDU.maxDays}일 안에 조조의 본영을 빼앗아요. 오소를 지키는 부대를 비우지 마세요.` },
+          { t: '호로관 (연합군)', d: `${HULAO.maxDays}일 안에 성문을 부수고 본영을 빼앗아요. 여포가 무너지면 동탁군의 사기가 꺾여요.` },
+          { t: '호로관 (동탁)', d: `관문에서 ${HULAO.maxDays}일을 버텨요. 관문과 여포를 많이 남길수록 점수가 높아요.` },
+        ],
+      },
+      { h: '점수와 훈장', items: [{ t: '점수', d: '이기면 40점이고, 남은 우리 군사와 무너뜨린 적, 전투마다 다른 목표, 걸린 날짜로 더 받아요.' }, { t: '등급', d: GRADE_AT.filter(([, at]) => at).map(([g, at]) => `${g} ${at}점`).join(', ') + '부터예요.' }, { t: '훈장', d: 'S는 금, A는 은, B는 동훈장이에요. 처음 화면의 「훈장과 칭호」에 모여요.' }] },
+      { h: '보상', items: [{ t: '새 게임 보상', d: `A 이상이면 새 게임을 시작할 때 하나를 골라 가져가요. ${REWARDS.map((w) => `${w.name}(${w.desc})`).join(', ')} 가운데 연 것만 나와요.` }, { t: '맹장전', d: 'S를 받은 결전에서 열려요. 어려움보다 적의 군사가 더 많아요.' }] },
     ],
   },
   {

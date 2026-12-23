@@ -14,7 +14,7 @@ import { BattleScreen } from './ui/BattleScreen';
 import { PrisonerDialog } from './ui/PrisonerDialog';
 import { OfferDialog } from './ui/OfferDialog';
 import { SoloResult } from './ui/SoloResult';
-import { createSolo } from './game/redCliffs';
+import { createSolo } from './game/solo';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, pactBetween, pactName } from './game/diplomacy';
 import { RelationsDialog, WarNews } from './ui/WarNews';
@@ -51,7 +51,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     if (location.search.includes('debug')) Object.assign(window, { __state: state, __setState: setState });
   }, [state]);
   const player = playerForce(state);
-  const solo = !!state.cliffs?.solo; // 적벽만 따로 하기
+  const solo = !!state.solo; // 단판 (결전 하나만)
   useEffect(() => { setMood(state.battle ? 'battle' : 'map'); }, [state.battle]);
   const outcome = state.outcome;
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
@@ -69,7 +69,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const helpTopic = state.battle ? (state.battle.river ? 'cliffs' : 'battle') : solo ? 'cliffs' : castleCity ? 'domestic' : 'start';
+  const helpTopic = state.battle?.river ? 'cliffs' : solo ? 'solo' : state.battle ? 'battle' : castleCity ? 'domestic' : 'start';
   const follow = (a: Advice) => {
     if (!a.cityId) return;
     setSelected(a.cityId);
@@ -121,7 +121,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
       {state.outcome && (
         <Ending state={state} onQuit={onQuit} />
       )}
-      {state.cliffs?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(SCENARIOS.find((x) => x.id === state.scenarioId)!, player.id, state.difficulty))} />}
+      {state.solo?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(state.solo!.id, player.id, state.difficulty, { elite: state.solo!.elite }))} />}
       {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
         <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => setCastle(null)} />
       ) : (

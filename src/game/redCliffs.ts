@@ -2,14 +2,15 @@
 // 208년의 조조만이 아니라, 북쪽을 통일한 세력이 장강까지 내려오면 어느 판에서나 벌어진다.
 import { burntShips, createRiverBattle } from '../battle/river';
 import type { BattleState } from '../battle/types';
-import type { Officer, Scenario } from '../data/types';
+import type { Officer } from '../data/types';
 import { addPact, forceAlive, pactBetween } from './diplomacy';
 import { succeed, type ChoiceResult, type EventNotice } from './events';
 import { j } from './josa';
 import { nextRandom, randInt } from './random';
 import type { Difficulty } from './rules';
 import { autoFight, capTroops, muster, settleSetpiece, takeCity } from './setpiece';
-import { cityById, createGame, forceOf, isRuler, playerForce, type GameState } from './state';
+import { toughen } from './soloScore';
+import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 type Plot = 'arrows' | 'chain' | 'defector' | 'wind';
 export interface Cliffs {
@@ -26,10 +27,7 @@ export interface Cliffs {
   windDay: number;
   morale: number; // 북군 사기 보정
   blocker?: string; // 화용도를 막은 장수
-  solo?: boolean; // 적벽만 따로 하기
-  score?: CliffsScore;
 }
-export interface CliffsScore { won: boolean; total: number; grade: 'S' | 'A' | 'B' | 'C' | 'D'; lines: { label: string; points: number }[] }
 
 export const CLIFFS = {
   prepRounds: 3,
@@ -268,11 +266,11 @@ function advance(s: GameState, c: Cliffs, r: ChoiceResult): ChoiceResult {
   c.round += 1;
   const scene = r.scene ?? { bg: 'river' as const, who: [] };
   if (c.round < CLIFFS.prepRounds) {
-    if (c.solo) s.eventQueue = [prepNotice(s, c, roleOf(s, c)!), ...(s.eventQueue ?? [])];
+    if (s.solo) s.eventQueue = [prepNotice(s, c, roleOf(s, c)!), ...(s.eventQueue ?? [])];
     return { ...r, scene };
   }
   const role = roleOf(s, c)!;
-  if (role === 'north' && !c.solo && nextRandom(s) < 0.4) c.windDay = CLIFFS.prayedWind + randInt(s, 0, 1);
+  if (role === 'north' && !s.solo && nextRandom(s) < 0.4) c.windDay = CLIFFS.prayedWind + randInt(s, 0, 1);
   s.eventQueue = [eve(s, c, role), ...(s.eventQueue ?? [])];
   return { ...r, scene };
 }
@@ -284,7 +282,7 @@ function eve(s: GameState, c: Cliffs, role: 'north' | 'south'): EventNotice {
   return {
     eventId: 'cliffs:battle', title: '결전 전야', scene: { bg: 'river', who: [forceOf(s, c.north)!.rulerId, ...c.south.map((f) => forceOf(s, f)!.rulerId)] },
     text: `두 군대가 강을 사이에 두고 마주 섰다. ${goal}`,
-    options: c.solo ? ['싸운다'] : role === 'north' ? ['직접 지휘한다', '장수들에게 맡긴다', '배를 돌려 물러난다'] : ['직접 지휘한다', '장수들에게 맡긴다'],
+    options: s.solo ? ['싸운다'] : role === 'north' ? ['직접 지휘한다', '장수들에게 맡긴다', '배를 돌려 물러난다'] : ['직접 지휘한다', '장수들에게 맡긴다'],
   };
 }
 
@@ -304,13 +302,13 @@ export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const me = playerForce(s).id;
   const lead = c.south.includes(me) ? me : c.south[0];
   const front = southCities(s, c, lead)[0];
-  return createRiverBattle({
+  return toughen(s, createRiverBattle({
     attackerForceId: c.north, defenderForceId: lead, fromCityId: c.base, cityId: front,
     setpiece: { id: 'cliffs', title: title(c), help: '강에서는 배를 타요. 물에 서툰 부대는 느리고 공격도 15% 약해요. 북군은 본영을 빼앗으면 이기고, 남군은 동남풍이 분 뒤 화공으로 배를 65% 태우거나 18일을 버티면 이겨요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.', attackerName: nameOf(s, c.north), defenderName: c.south.length > 1 ? `${c.south.map((f) => bare(s, f)).join('·')} 연합군` : nameOf(s, lead) },
     river: { windDay: c.windDay, linked: c.linked, defector: c.defector ? brave?.id ?? null : null },
     north: north.map((p) => ({ ...p, naval: naval(p), moraleBonus: c.morale + (c.linked ? 0 : CLIFFS.seasick) })),
     south: south.map((p) => ({ ...p, naval: naval(p), ...(c.arrows && p.type === 'archer' ? { atkMul: CLIFFS.arrowMul } : {}) })),
-  });
+  }));
 }
 
 /** 결전이 끝난 뒤 (setpiece.ts가 피해·포로를 정리한 다음 부른다) */
@@ -323,11 +321,6 @@ export function afterCliffs(s: GameState, b: BattleState) {
   const burnt = !!b.river && burntShips(b) >= b.river.goal;
   const push = (...n: EventNotice[]) => { s.eventQueue = [...(s.eventQueue ?? []), ...n]; };
   const rulers = [forceOf(s, c.north)!.rulerId, ...c.south.map((f) => forceOf(s, f)!.rulerId)];
-  if (c.solo) {
-    c.phase = 'over';
-    c.score = scoreCliffs(b, role === 'north');
-    return;
-  }
   if (northWon) {
     for (const o of s.officers) if (o.forceId && c.south.includes(o.forceId) && !isRuler(s, o.id)) o.loyalty = Math.max(0, o.loyalty - 10);
     if (c.south.length > 1) dropPact(s, c.south[0], c.south[1]);
@@ -531,32 +524,10 @@ export function chooseCliffs(s: GameState, eventId: string, option: number): Cho
   return null;
 }
 
-// ── 적벽만 따로 하기 ──
-export const SOLO_FORCES = ['sunquan', 'liubei', 'caocao'];
-export function createSolo(scenario: Scenario, forceId: string, difficulty: Difficulty, seed?: number): GameState {
-  const s = createGame(scenario, seed, difficulty, forceId);
+// ── 적벽만 따로 하기 (solo.ts가 부른다) ──
+export function setupCliffs(s: GameState, forceId: string) {
   s.month = 12;
   if (!pactBetween(s, 'sunquan', 'liubei')) addPact(s, 'sunquan', 'liubei', 'alliance');
-  s.cliffs = { ...makeCliffs(s, { north: 'caocao', south: forceId === 'liubei' ? ['liubei', 'sunquan'] : ['sunquan', 'liubei'], base: 'jiangling' }), solo: true };
+  s.cliffs = makeCliffs(s, { north: 'caocao', south: forceId === 'liubei' ? ['liubei', 'sunquan'] : ['sunquan', 'liubei'], base: 'jiangling' });
   s.eventQueue = [prepNotice(s, s.cliffs, roleOf(s, s.cliffs)!)];
-  return s;
-}
-
-function scoreCliffs(b: BattleState, north: boolean): CliffsScore {
-  const side = north ? 'attack' : 'defend';
-  const won = (b.result === 'attackerWin') === north;
-  const sum = (sd: string, k: 'troops' | 'maxTroops') => b.units.filter((u) => u.side === sd).reduce((a, u) => a + (k === 'troops' && u.routed ? 0 : u[k]), 0);
-  const kept = sum(side, 'troops') / sum(side, 'maxTroops');
-  const foe = side === 'attack' ? 'defend' : 'attack';
-  const beaten = 1 - sum(foe, 'troops') / sum(foe, 'maxTroops');
-  const burnt = b.river ? burntShips(b) / b.river.ships : 0;
-  const lines = [
-    { label: won ? '승리' : '패배', points: won ? 40 : 0 },
-    { label: `지킨 우리 군사 ${Math.round(kept * 100)}%`, points: Math.round(kept * 20) },
-    { label: `무너뜨린 적 ${Math.round(beaten * 100)}%`, points: Math.round(beaten * 20) },
-    north ? { label: `지킨 배 ${Math.round((1 - burnt) * 100)}%`, points: Math.round((1 - burnt) * 10) } : { label: `태운 배 ${Math.round(burnt * 100)}%`, points: Math.round(Math.min(1, burnt / 0.65) * 10) },
-    { label: `${Math.min(b.day, b.maxDays)}일 만에 끝남`, points: won ? Math.max(0, Math.min(10, b.maxDays - b.day)) : 0 },
-  ];
-  const total = lines.reduce((a, l) => a + l.points, 0);
-  return { won, total, lines, grade: total >= 85 ? 'S' : total >= 72 ? 'A' : total >= 58 ? 'B' : total >= 35 ? 'C' : 'D' };
 }

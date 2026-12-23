@@ -64,7 +64,7 @@ function threatTo(s: GameState, c: City): { from: City; danger: number } | null 
 }
 
 export function adviceFor(s: GameState): Advice[] {
-  if (s.battle || s.outcome || s.cliffs?.solo) return [];
+  if (s.battle || s.outcome || s.solo) return [];
   const me = playerForce(s);
   const mine = s.cities.filter((c) => c.forceId === me.id);
   const ready = (c: City) => serving(s, c).filter((o) => !s.acted.includes(o.id));
