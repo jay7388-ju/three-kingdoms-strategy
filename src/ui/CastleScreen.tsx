@@ -4,7 +4,7 @@ import { getSettings, onSettings } from '../audio/sound';
 import { BUILDINGS } from './buildings';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
-import { COMMANDS, NEEDS_TARGET, canCommand, costOf, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { COMMANDS, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { devCaps } from '../data/terrain';
 import { RULES } from '../game/rules';
 import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, TIER_NAMES, ARMS, wallLevel } from '../game/siege';
@@ -72,10 +72,12 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
     const reasons = free.map((o) => canCommand(state, o.id, c));
     if (reasons.every((x) => x)) return reasons[0];
     if (NEEDS_TARGET.includes(c) && commandTargets(state, city, free[0], c).length === 0)
-      return c === 'recruit' ? '이 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
+      return c === 'recruit' ? '이 도시와 이웃 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
     return null;
   };
 
+  const recruits = recruitTargets(state, city);
+  const far = recruits.filter((o) => o.cityId !== city.id).length;
   const eng = enginesOf(city);
   const Scene = mode === 'code' ? CastleScene : CastlePicture;
   const svg = (
@@ -90,7 +92,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
         barracks: { name: '병영', sub: `병력 ${city.troops.toLocaleString()} · 훈련 ${city.training}` },
         workshop: { name: '공방', sub: `충차 ${eng.ram} · 발석차 ${eng.catapult}` },
         wall: { name: '성벽', sub: `${WALL_LEVELS[lv - 1].name} · 방어 ${city.defense}${dmg > 0 ? ` · 파손 ${Math.round(dmg * 100)}%` : ''}` },
-        inn: { name: '주막', sub: `재야 ${state.officers.filter((o) => o.cityId === city.id && !o.forceId && !o.hidden && !o.captiveOf).length}명` },
+        inn: { name: '주막', sub: `재야 ${recruits.length - far}명${far ? ` · 이웃 ${far}명` : ''}` },
       }}
     />
   );

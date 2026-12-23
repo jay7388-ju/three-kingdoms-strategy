@@ -1,5 +1,5 @@
 import type { City, Officer } from '../data/types';
-import type { CommandId } from '../game/commands';
+import { recruitChance, recruitTargets, type CommandId } from '../game/commands';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, enginesOf, tiersOf } from '../game/siege';
 import { forceOf, playerForce, type GameState } from '../game/state';
@@ -12,11 +12,15 @@ export interface Target { id: string; label: string; off?: boolean }
 /** 대상을 골라야 하는 명령의 대상 목록 (도시 창과 성 안 화면이 같이 쓴다) */
 export function commandTargets(state: GameState, city: City, selected: Officer | null, cmd: CommandId): Target[] {
   const me = playerForce(state);
-  if (cmd === 'recruit') return state.officers.filter((o) => o.cityId === city.id && !o.hidden && !o.forceId && !o.captiveOf).map((o) => ({ id: o.id, label: `${o.name} (${statLine(o)})` }));
   if (cmd === 'move')
     return city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId === me.id).map((c) => ({ id: c.id, label: c.name }));
   if (!selected) return [];
   const pct = (p: number) => `${Math.round(p * 100)}%`;
+  if (cmd === 'recruit')
+    return recruitTargets(state, city).map((o) => {
+      const far = o.cityId === city.id ? '' : `${state.cities.find((c) => c.id === o.cityId)!.name}, `;
+      return { id: o.id, label: `${o.name} (${far}${statLine(o)}) · 성공 ${pct(recruitChance(state, selected, o))}` };
+    });
   if (cmd === 'alliance' || cmd === 'truce' || cmd === 'marriage')
     return pactTargets(state, me.id, cmd).map((f) => ({ id: f.id, label: `${f.name} · 성공 ${pct(pactChance(state, selected, f.id, cmd))}` }));
   if (cmd === 'sow')

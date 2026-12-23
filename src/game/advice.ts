@@ -3,6 +3,7 @@ import type { City, Officer } from '../data/types';
 import { BATTLE } from '../battle/rules';
 import { devCaps } from '../data/terrain';
 import { attackRatio, isBorder } from './ai';
+import { recruitTargets } from './commands';
 import { DIPLO, atWar, borders, pactBetween, pactName } from './diplomacy';
 import { j } from './josa';
 import { DIFFICULTY, RULES } from './rules';
@@ -105,15 +106,16 @@ export function adviceFor(s: GameState): Advice[] {
     text: `${RULES.harvestMonth}월 수확까지 모자라요. 병량이 떨어지면 달마다 병사 ${Math.round(RULES.starvationLoss * 100)}%가 달아나요. 징병을 멈추고 농업을 올리세요. 급하면 주막에서 탐색해 병량을 구할 수도 있어요.`,
   })));
 
-  // 영입할 수 있는 인재
-  add(4, mine.flatMap((c) => {
-    const free = s.officers.filter((o) => o.cityId === c.id && !o.forceId && !o.hidden && !o.captiveOf);
-    return free.length && ready(c).length ? [{
-      id: `recruit-${c.id}`, cityId: c.id, building: 'inn' as const,
-      title: `${c.name}에 재야 장수 ${j(free[0].name, '이가')} 있어요`,
-      text: `주막에서 등용하세요. 매력이 높은 장수를 보내면 잘 따라와요.${free.length > 1 ? ` (모두 ${free.length}명)` : ''}`,
-    }] : [];
-  }));
+  // 영입할 수 있는 인재: 도시마다 한 번. 그 도시에 명령할 장수가 없으면 이웃한 우리 도시에서 부른다
+  add(4, s.cities.flatMap((home) => {
+    const at = [home, ...home.neighbors.map((n) => cityById(s, n))].find((c) => c.forceId === me.id && ready(c).length);
+    const free = at ? recruitTargets(s, at).filter((o) => o.cityId === home.id) : [];
+    return at && free.length ? [{ at, home, free, far: at.id !== home.id }] : [];
+  }).sort((a, b) => Number(a.far) - Number(b.far)).map(({ at, home, free, far }) => ({
+    id: `recruit-${home.id}`, cityId: at.id, building: 'inn' as const,
+    title: `${home.name}에 재야 장수 ${j(free[0].name, '이가')} 있어요`,
+    text: `${far ? `이웃한 ${at.name}의 ` : ''}주막에서 등용하세요. ${far ? '같은 도시일 때보다 조금 어려우니 매력이 높은 장수를 보내세요.' : '매력이 높은 장수를 보내면 잘 따라와요.'}${free.length > 1 ? ` (모두 ${free.length}명)` : ''}`,
+  })));
 
   // 장수가 없는 도시
   add(5, mine.filter((c) => !serving(s, c).length).flatMap((c) => {
