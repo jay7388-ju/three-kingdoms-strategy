@@ -5,9 +5,9 @@ import { anySave, saveGame } from './game/save';
 import { SaveDialog } from './ui/SaveDialog';
 import { CastleScreen } from './ui/CastleScreen';
 import { TitleScreen } from './ui/TitleScreen';
-import { j } from './game/josa';
 import { createGame, playerForce, seasonOf, type GameState } from './game/state';
 import { advanceMonth } from './game/turn';
+import { Ending } from './ui/Ending';
 import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
 import { BattleScreen } from './ui/BattleScreen';
@@ -96,13 +96,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>}
       </header>
       {state.outcome && (
-        <div className="duel">
-          <div className="duel-box">
-            <h2>{state.outcome === 'victory' ? '천하통일' : '멸망'}</h2>
-            <p className="duel-result">{state.outcome === 'victory' ? `${state.year}년 ${state.month}월, ${j(player.name, '이가')} 천하를 통일했다!` : `${state.year}년 ${state.month}월, ${j(player.name, '은는')} 모든 도시를 잃었다`}</p>
-            <button className="end-turn" onClick={onQuit}>처음 화면으로</button>
-          </div>
-        </div>
+        <Ending state={state} onQuit={onQuit} />
       )}
       {state.cliffs?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(SCENARIOS.find((x) => x.id === state.scenarioId)!, player.id, state.difficulty))} />}
       {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
