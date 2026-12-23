@@ -594,3 +594,6 @@ html, body { overflow-x: clip; }
   .ng-diff p { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tb-air { display: none; } .tb img, .ng { animation: none; } }
+
+/* 병종 표지 */
+.unit-badge { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }

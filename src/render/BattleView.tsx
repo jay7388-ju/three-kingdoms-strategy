@@ -3,7 +3,8 @@ import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyl
 import { getSettings, play } from '../audio/sound';
 import { unitSprite } from './unitSprite';
 import type { PortraitInput } from './portrait';
-import type { BattleState, BattleUnit, Terrain } from '../battle/types';
+import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
+import { TYPE_COLOR, unitIconSvg } from './unitIcon';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 
@@ -297,8 +298,11 @@ interface Token {
   lunge: { dx: number; dy: number; t: number } | null;
   fade: number; // 무너질 때 사라지는 정도
   phase: number;
+  baseY: number;
   soldier: Sprite | null; // 병사 그림 모드
   frames: Texture[];
+  troop: { sp: Sprite; frames: Texture[]; x: number; y: number }[]; // 앞에 선 병졸들
+  type: UnitType;
 }
 
 interface Snap { troops: number; x: number; y: number; done: boolean; routed: boolean; side: string }
@@ -321,12 +325,32 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   g.ellipse(0, 17, 17, 6).stroke({ width: 2, color: col, alpha: 0.9 });
   body.addChild(g);
   const sp = new Sprite(t.frames[0]);
+  const engine = u.type === 'ram' || u.type === 'catapult';
+  const dir = u.side === 'defend' ? -1 : 1; // 수비군은 왼쪽을 본다
+  const size = engine ? 0.95 : 0.8;
+  t.baseY = engine ? 18 : 11;
   sp.anchor.set(0.5, 0.86);
-  sp.scale.set(u.side === 'defend' ? -0.95 : 0.95, 0.95); // 수비군은 왼쪽을 본다
-  sp.position.set(0, 18);
+  sp.scale.set(dir * size, size);
+  sp.position.set(0, t.baseY);
   if (u.done) sp.tint = 0x8a8a8a;
   body.addChild(sp);
   t.soldier = sp;
+  // 병졸: 장수 앞에 두셋이 선다. 병력이 줄면 하나씩 사라진다
+  t.troop = [];
+  if (!engine) {
+    const left = u.troops / u.maxTroops;
+    const spots = [[17, 20], [-17, 20], [0, 22]].slice(0, left > 0.66 ? 3 : left > 0.33 ? 2 : 1);
+    const frames = [0, 1, 2].map((f) => tex(unitSprite({ type: u.type, color: hex, officer: null, ruler: false, tier: u.tier ?? 1, trooper: true }, f as 0 | 1 | 2)));
+    for (const [x, y] of spots) {
+      const s = new Sprite(frames[0]);
+      s.anchor.set(0.5, 0.86);
+      s.scale.set(dir * 0.55, 0.55);
+      s.position.set(x * dir, y);
+      if (u.done) s.tint = 0x8a8a8a;
+      body.addChild(s);
+      t.troop.push({ sp: s, frames, x: x * dir, y });
+    }
+  }
   const bars = new Graphics();
   const w = 36;
   bars.rect(-w / 2, 22, w, 4).fill({ color: INK, alpha: 0.6 });
@@ -339,6 +363,10 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   name.anchor.set(0.5, 0);
   name.position.set(0, 29);
   body.addChild(name);
+  // 병종 표지는 막대 왼쪽에: 바로 아래 칸에 부대가 있어도 가려지지 않는다
+  const badge = new Graphics().svg(unitIconSvg(u.type));
+  badge.position.set(-34, 15);
+  body.addChild(badge);
   tierStars(body, u, 22, -26);
 }
 
@@ -374,7 +402,7 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   g.poly(oct(14)).stroke({ width: 1, color: WOOD_DARK, alpha: 0.6 });
   if (u.done) g.poly(oct(21)).fill({ color: 0x000000, alpha: 0.32 });
   // 병과 인장 (오른쪽 위)
-  g.roundRect(10, -25, 16, 16, 2).fill(0xa8322d).stroke({ width: 1, color: INK });
+  g.roundRect(10, -25, 16, 16, 2).fill(TYPE_COLOR[u.type]).stroke({ width: 1, color: INK });
   if (u.confused > 0) for (let k = 0; k < 3; k++) g.circle(-12 + k * 12, -28, 3.5).fill(0xf4d03f).stroke({ width: 1, color: INK });
   // 병력·사기 막대
   const w = 38;
@@ -480,7 +508,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
             const walking = Math.abs(t.tx - t.node.x) + Math.abs(t.ty - t.node.y) > 1.5;
             const f = t.lunge ? 2 : walking ? (Math.floor(t.phase * 3) % 2 ? 1 : 0) : 0;
             t.soldier.texture = t.frames[f];
-            t.soldier.y = 18 + (walking ? 0 : Math.sin(t.phase * 1.5) * 0.6);
+            t.soldier.y = t.baseY + (walking ? 0 : Math.sin(t.phase * 1.5) * 0.6);
+            t.troop.forEach((m, i) => {
+              const step = Math.floor(t.phase * 3 + i * 0.7) % 2 ? 1 : 0;
+              m.sp.texture = m.frames[t.lunge ? 2 : walking ? step : 0];
+              m.sp.y = m.y + (walking ? -step * (t.type === 'cavalry' ? 2.5 : 1) : Math.sin(t.phase * 1.5 + i * 1.3) * 0.5);
+            });
+            if (walking && t.type === 'cavalry' && Math.random() < dt * 0.35) dust(t.node.x, t.node.y + 18);
           }
           t.phase += dt * 0.08;
           t.flag.skew.y = Math.sin(t.phase) * 0.06;
@@ -515,11 +549,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         }
         // 효과(피해 숫자·불꽃·화살)
         for (const f of [...fx.children]) {
-          const d = f as Container & { life?: number; vy?: number; vx?: number };
+          const d = f as Container & { life?: number; vy?: number; vx?: number; vg?: number; aim?: boolean };
           d.life = (d.life ?? 60) - dt;
-          d.y += (d.vy ?? -0.6) * dt;
+          d.vy = (d.vy ?? -0.6) + (d.vg ?? 0) * dt;
+          d.y += d.vy * dt;
           d.x += (d.vx ?? 0) * dt;
-          d.alpha = Math.min(1, d.life / 20);
+          if (d.aim) d.rotation = Math.atan2(d.vy, d.vx ?? 0); // 화살은 날아가는 쪽을 본다
+          d.alpha = d.vg ? 1 : Math.min(1, d.life / 20); // 화살·돌은 닿을 때까지 또렷하게
           if (d.life <= 0) d.destroy({ children: true });
         }
       });
@@ -559,18 +595,59 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     }
   }
 
-  function arrow(from: Token, to: Token) {
+  /** 말발굽 흙먼지 */
+  function dust(x: number, y: number) {
+    const g = new Graphics();
+    g.circle(0, 0, 3 + Math.random() * 5).fill({ color: 0xcdb68a, alpha: 0.6 });
+    g.position.set(x + (Math.random() - 0.5) * 34, y + (Math.random() - 0.5) * 6);
+    Object.assign(g, { life: 20 + Math.random() * 12, vx: (Math.random() - 0.5) * 0.5, vy: -0.3 });
+    layersRef.current?.fx.addChild(g);
+  }
+
+  /** 포물선으로 날아가 life 뒤에 (x, y)에 닿는다 */
+  function lob(g: Graphics, x0: number, y0: number, x: number, y: number, life: number, vg: number, aim: boolean) {
+    g.position.set(x0, y0);
+    Object.assign(g, { life, vx: (x - x0) / life, vy: (y - y0) / life - (vg * life) / 2, vg, aim });
+    layersRef.current!.fx.addChild(g);
+  }
+
+  /** 병종마다 다른 공격 연출. 쏘는 공격이면 true */
+  function strike(from: Token, u: BattleUnit, x: number, y: number): boolean {
     const L = layersRef.current!;
-    for (let i = 0; i < 5; i++) {
+    const dx = x - from.tx, dy = y - from.ty, len = Math.hypot(dx, dy) || 1;
+    if (u.type === 'catapult') {
+      // 큰 돌이 높이 솟았다 떨어진다
+      from.lunge = { dx: 0, dy: 0, t: 0 };
       const g = new Graphics();
-      g.moveTo(-7, 0).lineTo(7, 0).stroke({ width: 1.5, color: INK });
-      const dx = to.tx - from.tx, dy = to.ty - from.ty;
+      g.circle(0, 0, 8).fill(0x8f8b82).stroke({ width: 1.5, color: INK }).circle(-2, -3, 3).fill(0xbdb8ac);
+      lob(g, from.tx, from.ty - 24, x, y, 34, 0.32, false);
+      return true;
+    }
+    if (u.type === 'archer') {
+      // 화살비: 연노병은 두 배로 쏜다
+      from.lunge = { dx: 0, dy: 0, t: 0 };
+      const n = (u.tier ?? 1) >= 3 ? 14 : 7;
+      for (let i = 0; i < n; i++) {
+        const g = new Graphics();
+        g.moveTo(-9, 0).lineTo(7, 0).stroke({ width: 1.6, color: INK });
+        g.poly([10, 0, 5, -2.5, 5, 2.5]).fill(0xe2e6ee).poly([-10, -2, -6, 0, -10, 2]).fill(0xf4ecd8);
+        lob(g, from.tx + (Math.random() - 0.5) * 30, from.ty - 14 + (Math.random() - 0.5) * 12, x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 22, 22 + Math.random() * 10, 0.22, true);
+      }
+      return true;
+    }
+    // 기병·충차는 깊이 들이받고, 창병은 제자리에서 창을 내지른다
+    const reach = u.type === 'cavalry' ? 0.6 : u.type === 'ram' ? 0.45 : 0.2;
+    from.lunge = { dx: dx * reach, dy: dy * reach, t: 0 };
+    if (u.type === 'cavalry') for (let i = 0; i < 12; i++) dust(from.tx + dx * 0.05 * i, from.ty + dy * 0.05 * i + 18);
+    if (u.type === 'spear') for (const off of [-9, 0, 9]) {
+      const g = new Graphics();
+      g.poly([22, 0, 10, -3.5, -20, -1, -20, 1, 10, 3.5]).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 1, color: 0x5a6a80 });
       g.rotation = Math.atan2(dy, dx);
-      g.position.set(from.tx + (i - 2) * 4, from.ty - 10 + i * 3);
-      const life = 22;
-      Object.assign(g, { life, vx: dx / life, vy: dy / life });
+      g.position.set(from.tx + dx * 0.35 - (dy / len) * off, from.ty + dy * 0.35 + (dx / len) * off);
+      Object.assign(g, { life: 18, vx: (dx / len) * 1.6, vy: (dy / len) * 1.6 });
       L.fx.addChild(g);
     }
+    return false;
   }
 
   function draw() {
@@ -611,7 +688,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         node.addChild(flag, body);
         node.position.set(px, py);
         L.units.addChild(node);
-        t = { node, body, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6, soldier: null, frames: [] };
+        t = { node, body, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6, soldier: null, frames: [], troop: [], type: u.type, baseY: 18 };
         tokens.set(u.id, t);
       }
       if (t.tx !== px || t.ty !== py) movedAny = true;
@@ -636,7 +713,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         floatText(`-${loss.toLocaleString()}`, t.tx, t.ty - 26, 0xa8322d);
         burst(t.tx, t.ty, fireHit);
         // 사거리 안의 적 중 이번에 행동을 마친 부대를 먼저, 없으면 가장 가까운 부대를 친 쪽으로 본다
-        let best: { t: Token; score: number; archer: boolean } | null = null;
+        let best: { t: Token; score: number; unit: BattleUnit } | null = null;
         for (const a of b.units) {
           if (a.side === u.side || a.routed) continue;
           const d = Math.abs(a.x - u.x) + Math.abs(a.y - u.y);
@@ -644,12 +721,11 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
           if (!ta || d > UNIT_INFO[a.type].range) continue;
           const pa = prev.snap.get(a.id);
           const score = d - (pa && !pa.done && a.done ? 10 : 0);
-          if (!best || score < best.score) best = { t: ta, score, archer: a.type === 'archer' && d > 1 };
+          if (!best || score < best.score) best = { t: ta, score, unit: a };
         }
         hits++;
         if (best) {
-          if (best.archer) { arrow(best.t, t); arrows++; }
-          else best.t.lunge = { dx: (t.tx - best.t.tx) * 0.35, dy: (t.ty - best.t.ty) * 0.35, t: 0 };
+          if (strike(best.t, best.unit, t.tx, t.ty)) arrows++;
         }
       }
     }
@@ -663,6 +739,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         if (now === undefined) { floatText(b.tiles[i] === 'castle' ? '무너짐!' : '', cx, cy - 20, 0xa8322d); burst(cx, cy, false); burst(cx, cy + 8, false); crash = true; }
         else { floatText(`-${before - now}`, cx, cy - 22, 0x6b5233); burst(cx, cy, false); }
         hits++;
+        // 방금 행동을 마친 공격군 가운데 닿는 부대가 친 것으로 본다
+        const by = b.units.find((a) => {
+          const d = Math.abs(a.x - (i % b.width)) + Math.abs(a.y - Math.floor(i / b.width));
+          return a.side === 'attack' && !a.routed && a.done && !prev.snap.get(a.id)?.done && d <= UNIT_INFO[a.type].range && d >= UNIT_INFO[a.type].minRange;
+        });
+        const tb = by && tokens.get(by.id);
+        if (tb && strike(tb, by, cx, cy)) arrows++;
       }
     }
     if (prev) {
