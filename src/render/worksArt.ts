@@ -13,8 +13,8 @@ const FORT: Record<'front' | 'gate' | 'sideA' | 'sideB' | 'rubble', [Box, Box, B
   rubble: [[712, 0, 254, 196], [700, 220, 252, 195], [714, 441, 253, 197]],
 };
 const PART = {
-  ship: [0, 663, 294, 286], shipfire: [298, 663, 293, 284], boat: [595, 663, 247, 142],
-  depot: [0, 953, 290, 258], depotfire: [294, 953, 290, 270], camp: [588, 953, 306, 283],
+  ship: [0, 663, 289, 291], shipfire: [293, 663, 291, 291], boat: [588, 663, 207, 103],
+  depot: [799, 663, 290, 258], depotfire: [0, 958, 290, 270], camp: [294, 958, 306, 283],
 } satisfies Record<string, Box>;
 
 let sheet: Texture | null = null;

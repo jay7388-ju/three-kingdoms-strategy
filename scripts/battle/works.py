@@ -1,9 +1,10 @@
-"""제미나이로 만든 성벽 모음(4칸×3줄)과 결전용 모음(3칸×2줄)을 게임용 한 장으로 다듬는다.
+"""제미나이로 만든 성벽 모음(4칸×3줄)과 결전용 모음(3칸×2줄), 배 모음(3척)을 게임용 한 장으로 다듬는다.
 
-    python3 scripts/battle/works.py fort.png setpiece.png
+    python3 scripts/battle/works.py fort.png setpiece.png ships.png
 
 - 성벽: 줄 = 토성·석성·견고한 성, 칸 = 앞벽·성문·세로벽·돌무더기
-- 결전: 묶인 배·불타는 배·나룻배 / 군량 창고·불타는 창고·본영
+- 결전: 둘째 줄의 군량 창고·불타는 창고·본영만 쓴다 (첫 줄의 배는 서양 범선 같아 새로 받았다)
+- 배: 누선·불타는 누선·나룻배
 - 자홍 배경을 지우고 생성기 표시(별)를 걷어 내 public/battle/works.webp에 모은다. 자리 표를 출력하니 src/render/worksArt.ts에 옮긴다
 """
 import sys
@@ -16,7 +17,8 @@ sys.path.insert(0, str(ROOT / 'scripts/portraits'))
 from sheet import unstar  # noqa: E402
 
 FORT = ['front', 'gate', 'side', 'rubble']
-SET = [['ship', 'shipfire', 'boat'], ['depot', 'depotfire', 'camp']]
+SET = [[None] * 3, ['depot', 'depotfire', 'camp']]
+SHIPS = [('ship', 0, 492), ('shipfire', 492, 970), ('boat', 970, 1344)]  # 이름, 가로 자리
 
 
 def key(im):
@@ -95,7 +97,7 @@ def side(c):
     return c.crop((0, 0, c.width, m)), c.crop((0, m, c.width, m * 2))
 
 
-def main(fort, setpiece):
+def main(fort, setpiece, ships):
     parts = []
     for j, i, c, m in cells(key(unstar(Image.open(fort).convert('RGB'))), 4, 3):
         name = FORT[i]
@@ -104,7 +106,15 @@ def main(fort, setpiece):
             parts += [(f'sideA{j + 1}', up), (f'sideB{j + 1}', down)]
         else:
             parts.append((f'{name}{j + 1}', trim(clean(c, m, False)) if name == 'rubble' else straight(trim(c))))
+    sheet, spill = key(unstar(Image.open(ships).convert('RGB')))
+    for name, x0, x1 in SHIPS:
+        box = (x0, 0, x1, sheet.height)
+        c = sheet.crop(box)
+        c = trim(clean(c, spill.crop(box), True) if name == 'shipfire' else c)
+        parts.append((name, c.resize((round(c.width * 0.65), round(c.height * 0.65)), Image.Resampling.LANCZOS)))
     for j, i, c, m in cells(key(unstar(Image.open(setpiece).convert('RGB'))), 3, 2):
+        if not SET[j][i]:
+            continue
         c = trim(clean(c, m, True) if SET[j][i].endswith('fire') else c)
         parts.append((SET[j][i], c.resize((round(c.width * 0.8), round(c.height * 0.8)), Image.Resampling.LANCZOS)))
     W, x, y, rowh, spots = 1100, 0, 0, 0, {}
@@ -124,4 +134,4 @@ def main(fort, setpiece):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])
