@@ -6,7 +6,7 @@ import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateD
 import { WALL_LEVELS, tierName } from '../game/siege';
 import { HULAO_GATE, duelHelpers } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
-import { TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
+import { RIVER, TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { DuelDialog } from './DuelDialog';
@@ -306,6 +306,7 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
     <div className="river-line">
       <p><b className={r.wind === 'se' ? 'warn-text' : ''}>{r.wind === 'se' ? '↖ 동남풍' : '↘ 북서풍'}</b> · {r.wind === 'se' ? (mine === 'defend' ? '배를 태울 때다!' : '화공을 조심하라!') : mine === 'defend' ? `바람이 바뀌기까지 ${left}일` : '바람은 언제든 바뀔 수 있다'}</p>
       <p>불탄 배 {burnt} / {r.goal} <span className="burn-bar"><i style={{ width: `${Math.min(100, (burnt / r.goal) * 100)}%` }} /></span></p>
+      {mine === 'defend' && <p className="small">{r.wind === 'se' ? `장수 부대를 배에서 ${RIVER.fireRange}칸 안으로 옮기고 「화공」을 누른 뒤 보라색 배를 누르세요` : '「화공」 버튼은 동남풍이 불어야 켜져요. 그때까지 나루와 본영을 지키세요'}</p>}
       <p className="small">{r.linked ? '배가 쇠사슬로 묶여 불이 잘 번진다' : '배가 흩어져 불이 잘 번지지 않는다'}{r.defector ? ' · 거짓 항복 성공' : ''}</p>
     </div>
   );

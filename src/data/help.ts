@@ -1,0 +1,276 @@
+// 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
+import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, UNIT_INFO } from '../battle/rules';
+import type { Terrain, UnitType } from '../battle/types';
+import { BOND_RULES } from '../game/bonds';
+import { COMMANDS } from '../game/commands';
+import { DIPLO } from '../game/diplomacy';
+import { GROWTH, SKILLS } from '../game/growth';
+import { ITEM_RULES } from '../game/items';
+import { LIFE } from '../game/life';
+import { APT_MUL } from '../game/officers';
+import { CLIFFS } from '../game/redCliffs';
+import { DIFFICULTY, RULES } from '../game/rules';
+import { TIER_FOOD, TIER_NAMES, WALL_LEVELS } from '../game/siege';
+import { MIN_UNIT_TROOPS } from '../game/war';
+import { BUILDINGS } from '../ui/buildings';
+
+export type HelpTopicId = 'start' | 'stuck' | 'domestic' | 'officers' | 'war' | 'battle' | 'cliffs' | 'diplomacy' | 'story' | 'tools';
+
+/** 설명 한 줄. t는 앞에 굵게 보일 이름 */
+export interface HelpItem { t?: string; d: string }
+export interface HelpSection { h: string; steps?: boolean; items?: HelpItem[]; table?: { head: string[]; rows: string[][] } }
+export interface HelpTopic { id: HelpTopicId; name: string; sections: HelpSection[] }
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const reduce = (mul: number) => (mul < 1 ? `받는 피해 −${pct(1 - mul)}` : mul > 1 ? `받는 피해 +${pct(mul - 1)}` : '그대로');
+const d = (...lines: string[]): HelpItem[] => lines.map((x) => ({ d: x }));
+const skillRows = (kind: 'battle' | 'domestic') => Object.values(SKILLS).filter((s) => s.kind === kind).map((s) => ({ t: s.name, d: s.desc }));
+const reach = (u: UnitType) => (UNIT_INFO[u].minRange === UNIT_INFO[u].range ? `${UNIT_INFO[u].range}` : `${UNIT_INFO[u].minRange}~${UNIT_INFO[u].range}`);
+const UNIT_NOTE: Record<UnitType, string> = {
+  spear: '튼튼하다. 앞줄과 성문 부수기', cavalry: '빠르고 세다. 산에는 못 들어간다', archer: '2칸 밖에서 쏘면 반격받지 않는다. 붙으면 약하다',
+  ram: '성문을 크게 부순다', catapult: '멀리서 성벽과 적을 친다. 붙으면 못 쏜다',
+};
+const GROUND: Terrain[] = ['plain', 'forest', 'hill', 'mountain', 'castle', 'gate', 'wall', 'keep'];
+const GROUND_NOTE: Partial<Record<Terrain, string>> = {
+  forest: '들어갈 때 느려진다. 화계 피해가 크다', hill: '들어갈 때 느려진다', mountain: '기병과 병기는 못 들어간다',
+  castle: '화계 피해가 절반', gate: '공격군은 부숴야 지나간다', wall: '공격군은 부숴야 지나간다', keep: '공격군이 들어가면 전투가 끝난다',
+};
+
+export const HELP: HelpTopic[] = [
+  {
+    id: 'start', name: '처음이라면', sections: [
+      { h: '이기고 지는 법', items: d('다른 세력의 도시를 모두 빼앗으면 천하통일이에요. 주인 없는 도시는 남아 있어도 돼요.', '우리 도시가 하나도 남지 않으면 멸망이에요.') },
+      {
+        h: '한 달은 이렇게', steps: true, items: d(
+          '지도 화면의 「책사의 조언」에서 급한 일을 확인해요. 누르면 그 도시로 바로 가요.',
+          '도시를 두 번 누르거나 「성 안으로」를 눌러 성에 들어가요.',
+          '건물을 누르고, 명령을 고르고, 맡길 장수를 골라요. 장수 한 명은 한 달에 명령 하나를 해요.',
+          '병력이 모였으면 도시 정보의 「출진」으로 이웃 도시를 쳐요. 출진도 명령 하나로 쳐요.',
+          '붉은 「턴 종료」를 누르면 다른 세력이 움직이고 다음 달이 돼요.',
+        ),
+      },
+      {
+        h: '첫 1년은 이렇게 해 보세요', steps: true, items: d(
+          '첫 몇 달은 정치가 높은 장수에게 농업과 상업을, 매력이 높은 장수에게 징병을 맡겨요.',
+          `${RULES.harvestMonth}월 수확 전까지 병량이 버티는지 살펴요. 병사가 많을수록 빨리 줄어요.`,
+          '주막에서 탐색해 인재를 찾고 등용해요. 장수가 많을수록 한 달에 할 수 있는 일이 늘어요.',
+          '강한 이웃과는 휴전을 맺고, 주인이 없거나 약한 이웃부터 쳐요.',
+        ),
+      },
+      { h: '난이도', items: Object.values(DIFFICULTY).map((x) => ({ t: x.name, d: x.desc })) },
+    ],
+  },
+  {
+    id: 'stuck', name: '막힐 때', sections: [
+      { h: '금이 모자라요', items: d('시장에서 상업을 올려요. 정치가 높고 「상재」 특기가 있는 장수가 좋아요.', '도시마다 금을 따로 써요. 금이 많은 도시에서 명령을 내리세요.', '탐색으로 금을 조금 얻을 수도 있어요.') },
+      { h: '병량이 바닥나요', items: d(`병량은 ${RULES.harvestMonth}월에 한 번 거두고, 병사 ${RULES.troopsPerFood}명이 달마다 1씩 먹어요.`, `바닥나면 달마다 병사 ${pct(RULES.starvationLoss)}가 달아나요. 징병을 멈추고 농업을 올리세요.`) },
+      { h: '장수가 자꾸 떠나요', items: d(`충성이 ${RULES.leaveLoyalty}보다 낮으면 떠날 수 있어요. 관청이나 도시 정보에서 포상하세요 (금 ${RULES.rewardCost}).`, '포상은 명령 횟수를 쓰지 않아요. 보물을 하사해도 충성이 크게 올라요.', '적의 이간질로 충성이 떨어지기도 해요. 접경 도시의 장수부터 챙기세요.') },
+      { h: '성문이 안 뚫려요', items: d('공방에서 충차를 만들어 데려가요. 성문을 몇 번이면 부숴요.', '충차가 없으면 창병이 성문을 치는 게 가장 나아요. 여러 부대가 한 곳만 치세요.', '한 번에 못 빼앗아도 부서진 성은 한동안 남아요. 이어서 다시 치면 쉬워요.') },
+      { h: '전투에서 자꾸 져요', items: d('훈련도와 병력이 가장 중요해요. 훈련은 금이 들지 않아요.', '상성을 맞춰요. 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.', '공격하다 밀리면 「퇴각」하세요. 살아 있는 부대의 병사는 돌아와요. 수비하다 퇴각하면 도시를 잃어요.') },
+      { h: '적이 너무 강해요', items: d('관청에서 휴전을 청하세요. 정치와 매력이 높은 장수를 보내고, 고를 때 나오는 성공 확률을 보세요.', '두 세력 모두를 위협하는 더 강한 이웃이 있으면 약속을 맺기 쉬워요.', '이간과 유언비어로 접경의 적 도시를 약하게 만들 수 있어요.') },
+      { h: '인재가 안 나와요', items: d('숨은 인재는 정해진 도시에 있어요. 한 곳에서 안 나오면 다른 도시에서도 탐색하세요.', '지력과 매력이 높은 장수가 잘 찾아요. 기록에 나오는 소문이 단서예요.') },
+      { h: '명령 버튼이 눌리지 않아요', items: d('컴퓨터에서는 버튼에 마우스를 올리면 까닭이 나와요. 금이 모자라거나, 장수가 이번 달 명령을 마쳤거나, 이미 상한에 이른 경우가 많아요.') },
+    ],
+  },
+  {
+    id: 'domestic', name: '내정', sections: [
+      {
+        h: '건물과 명령', table: {
+          head: ['명령', '건물', '쓰는 능력', '하는 일'],
+          rows: Object.values(BUILDINGS).flatMap((b) => b.cmds.map((c) => {
+            const x = COMMANDS.find((k) => k.id === c)!;
+            return [x.label, b.name, x.stat === '-' ? '' : x.stat, `${x.desc}${x.cost ? ` (금 ${x.cost})` : ''}`];
+          })),
+        },
+      },
+      {
+        h: '금과 병량', items: [
+          { t: '금', d: '상업과 인구에 따라 달마다 들어와요.' },
+          { t: '병량', d: `농업과 인구에 따라 ${RULES.harvestMonth}월에 한 번 들어와요. 병사 ${RULES.troopsPerFood}명이 달마다 1씩 먹어요.` },
+          { t: '상한', d: '땅마다 농업·상업·방어의 상한이 달라요. 막대의 붉은 눈금이 상한이고, 높아질수록 천천히 올라요.' },
+          { t: '인구', d: '농업이 높으면 빨리 늘어요. 징병한 만큼 줄어요.' },
+        ],
+      },
+      {
+        h: '병사와 성', items: [
+          { t: '징병', d: '새 병사가 섞이면 훈련도가 내려가요. 징병한 뒤에는 훈련을 함께 하세요.' },
+          { t: '병종 강화', d: `도시마다 따로 올려요. ${Object.values(TIER_NAMES).map((x) => x.join(' → ')).join(', ')}. 높은 단계는 출진 병량이 최대 ${TIER_FOOD[2]}배 들어요.` },
+          { t: '성 단계', d: `${WALL_LEVELS.map((x) => x.name).join(' → ')}. 개축할 때마다 성문과 성벽이 크게 단단해져요.` },
+          { t: '수리', d: '부서진 성은 달마다 조금씩 고쳐지고, 성벽 보수를 하면 훨씬 빨라요.' },
+        ],
+      },
+      { h: 'AI에게 맡기기', items: d('도시 정보에서 켜면, 턴 종료 때 남은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.', '뒤쪽의 안전한 도시를 맡기고 접경 도시만 직접 다스리면 편해요.') },
+    ],
+  },
+  {
+    id: 'officers', name: '장수', sections: [
+      {
+        h: '능력치', items: [
+          { t: '통솔', d: '부대의 공격력과 훈련, 병종 강화' }, { t: '무력', d: '부대의 공격력과 일기토' }, { t: '지력', d: '전투 계략, 이간·유언비어, 탐색, 병기 제작' },
+          { t: '정치', d: '농업·상업·성벽, 외교' }, { t: '매력', d: '징병, 등용, 탐색, 외교' },
+        ],
+      },
+      {
+        h: '등급과 적성', items: [
+          { t: '등급 S~C', d: '능력치 합계나 가장 뛰어난 능력치(매력 제외)로 정해요.' },
+          { t: '병종 적성', d: `S는 공격 +${pct(APT_MUL.S - 1)}, A는 +${pct(APT_MUL.A - 1)}, C는 −${pct(1 - APT_MUL.C)}예요. 출진할 때 병종 옆에 보여요.` },
+          { t: '필살기', d: '이름난 장수만 갖고 있어요. 전투마다 한 번, 부대를 고르고 ★ 버튼으로 써요.' },
+        ],
+      },
+      {
+        h: '얻고 지키기', items: [
+          { t: '탐색', d: '숨은 인재와 보물, 금, 병량을 찾아요. 새 게임마다 다른 도시에 숨는 가상 장수도 있어요.' },
+          { t: '등용', d: '매력이 높은 장수가 잘해요. 우리 편에 인연 있는 장수가 있으면 더 잘 따라와요.' },
+          { t: '포로', d: '우리 군주의 매력이 높고 옛 주군에 대한 충성이 낮을수록 잘 넘어와요. 한 번 거절하면 다시 권할 수 없어요.' },
+          { t: '충성', d: `${RULES.leaveLoyalty} 아래로 내려가면 떠날 수 있어요. 포상이나 보물 하사로 올려요.` },
+          { t: '보물', d: `한 장수가 ${ITEM_RULES.maxPerOfficer}개까지 가져요. 장수 이름을 누르면 나오는 창에서 하사해요. 명마는 부대 이동을 ${ITEM_RULES.horseMove}칸 늘려요.` },
+        ],
+      },
+      { h: '성장과 나이', items: d(`명령과 전투로 경험치를 얻어요. 레벨이 오르면 많이 쓴 능력치가 자라고, ${GROWTH.skillLevels.join('·')}레벨에 특기를 배울 수 있어요.`, `${LIFE.deathFromAge}세부터는 병으로 세상을 떠날 수 있어요. 젊은 인재는 ${LIFE.debutAge}세가 되면 나타나요.`) },
+      { h: '전투 특기', items: skillRows('battle') },
+      { h: '내정 특기', items: skillRows('domestic') },
+    ],
+  },
+  {
+    id: 'war', name: '출진과 공성', sections: [
+      {
+        h: '출진하기', steps: true, items: d(
+          '적과 맞닿은 우리 도시를 누르고 「출진」을 눌러요.',
+          `목표 도시와 장수를 골라요. 한 번에 ${BATTLE.maxUnits}명까지, 부대마다 병사 ${MIN_UNIT_TROOPS.toLocaleString()}명 이상이에요.`,
+          '장수마다 병종을 정해요. 적성이 높은 병종이 좋아요.',
+          '병사 10명에 병량 1이 들어요. 강화한 병종은 더 먹어요.',
+        ),
+      },
+      { h: '떠나기 전에', items: d('이기면 출진한 장수와 병사는 빼앗은 도시에 머물러요. 떠나온 도시에 지킬 장수와 병사를 남기세요.', '동맹이나 휴전 중인 세력은 칠 수 없어요.', '적이 쳐들어오면 다음 달 초에 방어 전투가 벌어져요. 그 도시에 있는 장수가 나서요.') },
+      {
+        h: '성 뚫기', items: [
+          { t: '충차', d: '성문에 붙어서 크게 부숴요.' }, { t: '발석차', d: '2~4칸 밖에서 성벽과 성문, 적 부대를 쳐요. 옆에 붙은 적은 못 쳐요.' },
+          { t: '병기 없이', d: '토성은 보병으로도 며칠이면 뚫려요. 석성부터는 병기를 데려가세요.' },
+          { t: '병기는 한 번', d: '출진에 데려간 병기는 전투가 끝나면 없어져요.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'battle', name: '전투', sections: [
+      {
+        h: '하루 진행', steps: true, items: d(
+          '아군 부대를 누르고 파란 칸으로 옮겨요. 마음이 바뀌면 행동하기 전에 「이동 취소」를 눌러요.',
+          '빨간 칸의 적이나 성문·성벽을 누르면 공격해요. 계략·일기토·필살기는 버튼을 누르고 보라색 칸을 골라요.',
+          '모두 움직였으면 「하루 끝내기」를 눌러요. 그다음 적이 움직여요.',
+        ),
+      },
+      { h: '승패', items: d(`공격군은 ${BATTLE.maxDays}일 안에 본성에 들어가거나 수비군을 모두 무너뜨리면 이겨요. 그때까지 버티면 수비군이 이겨요.`, '병사나 사기가 0이 되면 부대가 무너지고, 장수가 사로잡힐 수 있어요.') },
+      {
+        h: '병종', table: {
+          head: ['병종', '강한 상대', '이동', '사거리', '특징'],
+          rows: (Object.keys(UNIT_INFO) as UnitType[]).map((u) => [UNIT_INFO[u].name, UNIT_INFO[u].beats ? UNIT_INFO[UNIT_INFO[u].beats!].name : '없음', `${UNIT_INFO[u].move}`, reach(u), UNIT_NOTE[u]]),
+        },
+      },
+      { h: '상성', items: d(`강한 상대를 치면 피해가 ${pct(BATTLE.counterBonus - 1)} 늘고, 약한 상대를 치면 ${pct(1 - BATTLE.counterPenalty)} 줄어요.`, '바로 옆의 적을 치면 반격을 받아요. 궁병과 발석차로 멀리서 치면 받지 않아요.', '적 옆 칸에 닿으면 그 자리에서 멈춰요. 튼튼한 창병으로 길을 막을 수 있어요.') },
+      {
+        h: '지형', table: {
+          head: ['지형', '서 있는 부대', '알아 둘 점'],
+          rows: GROUND.map((t) => [TERRAIN_NAME[t], reduce(TERRAIN_DEFENSE[t]), GROUND_NOTE[t] ?? '']),
+        },
+      },
+      {
+        h: '계략과 일기토', items: [
+          ...Object.values(TACTICS).map((t) => ({ t: t.name, d: `${t.desc}. 지력 ${t.minInt} 이상, ${BATTLE.tacticRange}칸 안` })),
+          { t: '성공 확률', d: '우리 지력이 상대보다 높을수록 잘 통해요. 부대를 누르면 확률이 나와요.' },
+          { t: '일기토', d: '옆 칸의 적 장수와 겨뤄요. 지면 부대가 무너지니 무력이 앞설 때만 거세요. 상대가 피하면 상대의 사기가 떨어져요.' },
+        ],
+      },
+      { h: '편하게 하기', items: [{ t: '적 범위', d: '적이 이번 차례에 칠 수 있는 칸을 보여 줘요. 적 부대를 누르면 그 부대만 보여요.' }, { t: '자동 전투', d: '남은 전투를 AI에게 맡겨요.' }] },
+    ],
+  },
+  {
+    id: 'cliffs', name: '적벽 화공', sections: [
+      {
+        h: '화공으로 배 태우기 (남군)', steps: true, items: d(
+          `처음에는 북서풍이라 「화공」 버튼이 꺼져 있어요. 보통 ${CLIFFS.windDay}일째에 동남풍으로 바뀌니, 그때까지 나루와 본영을 지켜요. 남은 날은 오른쪽 창에 나와요.`,
+          `동남풍이 불면 장수가 이끄는 부대를 북군의 배에서 ${RIVER.fireRange}칸 안으로 옮겨요.`,
+          '「화공」을 누르고, 보라색으로 보이는 배를 눌러요. 버튼 옆 숫자가 성공 확률이에요.',
+          `실패해도 다음 날 다시 할 수 있어요. 배를 ${pct(RIVER.goal)} 태우면 이겨요. ${RIVER.maxDays}일을 버텨도 이겨요.`,
+        ),
+      },
+      {
+        h: '화공과 화계는 달라요', items: [
+          { t: '화공', d: '적벽에만 있어요. 배에 불을 놓고, 동남풍이 불 때만 쓸 수 있어요.' },
+          { t: '화계', d: '어느 전투에서나 쓰는 계략이에요. 적 부대를 태워요. 동남풍일 때 배 위의 적에게 쓰면 배에도 불이 붙어요.' },
+        ],
+      },
+      {
+        h: '더 잘 태우려면', items: d(
+          '불은 왼쪽과 위쪽 배로 잘 번져요. 오른쪽 아래 배에 놓으면 많이 타요.',
+          '지력이 높은 장수, 「화공」 특기가 있는 장수, 물에 익숙한 장수가 잘해요.',
+          '결전 전의 준비에서 「배 묶기」가 성공하면 불이 훨씬 잘 번져요.',
+          `「동남풍 빌기」가 성공하면 바람이 ${CLIFFS.prayedWind}일째에 일찍 바뀌어요.`,
+          `「거짓 항복」이 성공하면 모두의 화공 확률이 15%p 오르고, 항복한 척한 장수는 ${RIVER.defectorRange}칸 밖에서도 불을 놓아요.`,
+          '불타는 배에는 올라가지 마세요. 위에 있는 부대는 날마다 병사와 사기를 크게 잃어요.',
+        ),
+      },
+      { h: '북군이라면', items: d(`${RIVER.maxDays}일 안에 남군의 본영을 빼앗거나 남군을 모두 무너뜨려야 해요. 바람이 바뀌기 전에 서두르세요.`, '배를 묶지 않으면 불이 덜 번지지만, 멀미로 사기가 낮아요.') },
+    ],
+  },
+  {
+    id: 'diplomacy', name: '외교와 계략', sections: [
+      {
+        h: '약속 맺기', items: [
+          { t: '휴전', d: `${DIPLO.truce.months}개월, 금 ${DIPLO.truce.cost}. 맺기 쉬워요.` },
+          { t: '동맹', d: `${DIPLO.alliance.months}개월, 금 ${DIPLO.alliance.cost}. 맺기 어려워요.` },
+          { t: '혼인', d: `${DIPLO.marriage.months / 12}년, 금 ${DIPLO.marriage.cost}. 이미 동맹이나 휴전 중인 세력과 맺어요.` },
+          { t: '성공하려면', d: '정치와 매력이 높은 장수를 보내세요. 우리 병력이 강하거나 함께 맞설 강한 이웃이 있으면 잘 통해요. 거절당해도 금은 돌아오지 않아요.' },
+          { t: '파기', d: `약속을 깨면 아군 장수 모두의 충성이 ${DIPLO.breakLoyaltyLoss} 떨어져요. 혼인 동맹은 ${DIPLO.marriageBreakLoss} 떨어져요.` },
+        ],
+      },
+      { h: '적을 흔들기', items: [{ t: '이간', d: `이웃한 적 도시 장수의 충성을 떨어뜨려요 (금 ${DIPLO.sowCost}). 충성이 낮은 장수에게 잘 통해요.` }, { t: '유언비어', d: `이웃한 적 도시의 훈련도와 금을 깎아요 (금 ${DIPLO.rumorCost}). 치기 전에 쓰면 좋아요.` }] },
+    ],
+  },
+  {
+    id: 'story', name: '이야기와 인연', sections: [
+      { h: '이야기', items: d('조건이 맞으면 삼국지 이야기가 장면으로 나와요. 고른 답과 판세에 따라 역사와 다르게 흘러가고, 조건이 안 맞으면 일어나지 않아요.', '호로관·관도·적벽 같은 결전은 직접 싸워요. 이기는 법은 전투 화면 오른쪽 창에 나와요.') },
+      {
+        h: '결전에서 알아 둘 점', items: [
+          { t: '여포 (호로관)', d: `병사 피해를 절반도 받지 않아요. 유비·관우·장비가 여포 2칸 안에 모이면 함께 일기토를 걸 수 있어요. 여포가 무너지면 그편 모두의 사기가 ${SETPIECE.championFall} 떨어져요.` },
+          { t: '오소 (관도)', d: '조조군은 버티다가 군량 창고의 자리가 알려지면 부대를 들여보내 불태워요. 그 뒤로 원소군의 사기가 날마다 떨어져요.' },
+          { t: '적벽', d: '「적벽 화공」 주제에 따로 있어요.' },
+        ],
+      },
+      { h: '인연', items: d(`의형제·부부·일가가 한 전장에 서면 공격이 ${pct(BOND_RULES.attack - 1)} 올라요. 같은 세력에 있으면 쉽게 떠나지 않아요.`, `함께 ${BOND_RULES.comradeWins}번 이긴 아군 장수 둘은 의형제를 맺겠다고 청하기도 해요.`, '장수 정보의 「인연」에서 볼 수 있어요.') },
+    ],
+  },
+  {
+    id: 'tools', name: '저장과 조작', sections: [
+      { h: '저장', items: d('턴을 끝낼 때마다 자동으로 저장돼요. 직접 저장하는 칸은 10개예요.', '저장 창에서 파일로 내보내면 다른 기기에서 이어 할 수 있어요.') },
+      {
+        h: '조작', items: [
+          { t: '지도', d: '끌어서 옮기고 휠로 확대해요. 휴대폰에서는 두 손가락으로 확대해요.' },
+          { t: '도시', d: '한 번 누르면 정보, 우리 도시를 두 번 누르면 성 안이에요. 바다나 빈 땅을 누르면 전체 정세로 돌아가요.' },
+          { t: '도움말', d: '컴퓨터에서는 F1이나 ? 키로 열고 Esc로 닫아요.' },
+        ],
+      },
+      { h: '느리거나 어지러우면', items: d('설정에서 화면 효과를 「낮음」으로 바꾸세요. 전투 연출도 빠르게 할 수 있어요.') },
+    ],
+  },
+];
+
+export interface HelpHit { topic: HelpTopic; section: HelpSection; items: HelpItem[] }
+
+const squash = (x: string) => x.toLowerCase().replace(/\s+/g, '');
+
+/** 도움말 찾기: 낱말이 모두 들어 있는 줄을 주제별로 모은다. 제목이 맞으면 그 묶음을 통째로 */
+export function searchHelp(query: string): HelpHit[] {
+  const words = query.split(/\s+/).map(squash).filter(Boolean);
+  if (!words.length) return [];
+  const has = (text: string) => { const t = squash(text); return words.every((w) => t.includes(w)); };
+  const hits: (HelpHit & { rank: number })[] = [];
+  for (const topic of HELP) {
+    for (const section of topic.sections) {
+      const all: HelpItem[] = section.items ?? section.table!.rows.map((r) => ({ t: r[0], d: r.slice(1).filter(Boolean).join(' · ') }));
+      const items = has(section.h) ? all : all.filter((x) => has(`${section.h} ${x.t ?? ''} ${x.d}`));
+      if (items.length) hits.push({ topic, section, items, rank: has(section.h) ? 0 : items.some((x) => x.t && has(x.t)) ? 1 : 2 });
+    }
+  }
+  return hits.sort((a, b) => a.rank - b.rank);
+}

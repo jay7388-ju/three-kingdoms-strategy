@@ -21,7 +21,11 @@ import { RelationsDialog, WarNews } from './ui/WarNews';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
 import { SettingsButton } from './ui/SettingsDialog';
-import { HelpDialog, Tutorial } from './ui/Tutorial';
+import { Tutorial, resetTutorial } from './ui/Tutorial';
+import { HelpDialog } from './ui/HelpDialog';
+import { AdvicePanel } from './ui/AdvicePanel';
+import type { Advice } from './game/advice';
+import type { BuildingId } from './ui/CastleScene';
 import './App.css';
 
 
@@ -38,8 +42,9 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [relations, setRelations] = useState(false);
   const [saveMode, setSaveMode] = useState<null | 'save' | 'load'>(null);
-  const [castle, setCastle] = useState<string | null>(null); // 성 안 화면에 들어간 도시
+  const [castle, setCastle] = useState<{ id: string; building?: BuildingId } | null>(null); // 성 안 화면에 들어간 도시 (와 먼저 열 건물)
   const [help, setHelp] = useState(false);
+  const [coach, setCoach] = useState(0); // 처음 안내를 다시 켤 때마다 하나씩 오른다
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
   useEffect(() => {
@@ -51,7 +56,25 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const outcome = state.outcome;
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
   const city = state.cities.find((c) => c.id === selected) ?? null;
-  const castleCity = state.cities.find((c) => c.id === castle && c.forceId === player.id) ?? null; // 빼앗기면 저절로 지도로
+  const castleCity = state.cities.find((c) => c.id === castle?.id && c.forceId === player.id) ?? null; // 빼앗기면 저절로 지도로
+
+  // F1이나 ?로 도움말 열기 (글을 쓰는 중이면 그대로 둔다)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F1' && (e.key !== '?' || (e.target as HTMLElement).closest?.('input, textarea, select'))) return;
+      e.preventDefault();
+      setHelp(true);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
+  const helpTopic = state.battle ? (state.battle.river ? 'cliffs' : 'battle') : solo ? 'cliffs' : castleCity ? 'domestic' : 'start';
+  const follow = (a: Advice) => {
+    if (!a.cityId) return;
+    setSelected(a.cityId);
+    setCastle(a.building ? { id: a.cityId, building: a.building } : null);
+  };
 
   const idle = state.officers.filter((o) => {
     if (o.forceId !== player.id || state.acted.includes(o.id)) return false;
@@ -80,15 +103,15 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   return (
     <div className="game">
       <InkWipe key={state.battle ? 'battle' : 'map'} />
-      {help && <HelpDialog onClose={() => setHelp(false)} />}
-      {!state.outcome && !solo && <Tutorial state={state} selected={selected} />}
+      {help && <HelpDialog topic={helpTopic} onClose={() => setHelp(false)} onTutorial={solo ? undefined : () => { resetTutorial(); setCoach(coach + 1); setHelp(false); }} />}
+      {!state.outcome && !solo && <Tutorial key={coach} state={state} selected={selected} />}
       <header className="topbar">
         <span className="date">{state.year}년 {state.month}월</span>
         <span className="season">{seasonOf(state.month)}</span>
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         {!solo && <span className="idle">명령 대기 장수 {idle}명</span>}
         <span className="spacer" />
-        <button className="ghost" onClick={() => setHelp(true)}>도움말</button>
+        <button className="ghost" onClick={() => setHelp(true)} title="F1이나 ? 키로도 열려요">도움말</button>
         <SettingsButton />
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         {!solo && <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>}
@@ -106,11 +129,11 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
       )}
       {state.cliffs?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(SCENARIOS.find((x) => x.id === state.scenarioId)!, player.id, state.difficulty))} />}
       {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
-        <CastleScreen state={state} city={castleCity} onResult={onResult} onExit={() => setCastle(null)} />
+        <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => setCastle(null)} />
       ) : (
       <main className="body">
         <div className="map-wrap">
-          <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} onEnterCity={(id) => { if (state.cities.find((c) => c.id === id)?.forceId === player.id) setCastle(id); }} />
+          <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} onEnterCity={(id) => { if (state.cities.find((c) => c.id === id)?.forceId === player.id) setCastle({ id }); }} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
           {(state.eventQueue ?? []).length > 0 ? <EventDialog state={state} setState={setState} />
             : !state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
@@ -118,9 +141,10 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         </div>
         <aside className="panel">
           {city ? (
-            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} onEnter={() => setCastle(city.id)} />
+            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} onEnter={() => setCastle({ id: city.id })} />
           ) : (
             <>
+              <AdvicePanel state={state} onFollow={follow} />
               <h2 className="with-btn">천하 정세 <button className="mini-btn" onClick={() => setRelations(true)} title="다른 세력끼리의 동맹·휴전·교전">세력 관계</button></h2>
               <table className="forces">
                 <thead><tr><th>세력</th><th>도시</th><th>장수</th><th>병력</th><th>관계</th></tr></thead>

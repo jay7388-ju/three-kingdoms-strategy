@@ -303,10 +303,74 @@
 .coach-actions .end-turn { padding: 6px 16px; font-size: 14px; }
 .coach-wait { font-size: 13px; color: #6c9a5a; font-weight: 600; }
 .coach-skip { margin-left: auto; background: none; border: none; color: #2b252099; text-decoration: underline; cursor: pointer; font-family: inherit; font-size: 12px; }
-.help-box { width: 560px; max-width: 94%; max-height: 86vh; overflow-y: auto; }
-.help-box h3 { margin: 14px 0 4px; font-family: var(--title-font); font-weight: 400; color: var(--seal); }
-.help-box p, .help-box li { font-size: 14px; line-height: 1.6; margin: 2px 0; }
-.help-box ul { padding-left: 20px; margin: 0; }
+
+/* 도움말 창: 왼쪽 주제, 오른쪽 내용 */
+.help-box { width: min(880px, 94%); height: min(720px, 88vh); padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; word-break: keep-all; }
+.help-head { display: flex; align-items: center; gap: 16px; }
+.duel-box .help-head h2 { margin: 0; font-size: 28px; letter-spacing: .06em; }
+.help-head input { flex: 1; min-width: 0; padding: 8px 12px; font: 15px "Noto Serif KR", serif; color: var(--ink); background: #fffaf0; border: 1px solid #2b252066; border-radius: 3px; }
+.help-head .end-turn { padding: 8px 20px; font-size: 15px; cursor: pointer; }
+.help-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 150px 1fr; gap: 20px; }
+.help-topics { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.help-topics button { flex: none; padding: 9px 12px; text-align: left; font: 15px "Noto Serif KR", serif; color: var(--ink); background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.help-topics button:hover { background: #2b252012; }
+.help-topics button[aria-current=true] { background: var(--seal); color: #fff4e6; }
+.help-topics .help-again { margin-top: auto; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.help-text { overflow-y: auto; padding-right: 10px; }
+.help-text section { margin-bottom: 20px; }
+.help-text h3 { margin: 0 0 6px; font: 400 20px/1.3 var(--title-font); color: var(--seal); }
+.help-text h3 small { font: 13px "Noto Serif KR", serif; color: #2b2520b0; margin-left: 8px; }
+.help-text p, .help-text li, .help-text td, .help-text dd, .help-text dt { font-size: 14.5px; line-height: 1.65; }
+.help-text p { margin: 0 0 4px; }
+.help-text ul, .help-text ol { margin: 0; padding-left: 22px; }
+.help-text li { margin: 3px 0; }
+.help-text dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.help-text dt { font-weight: 700; max-width: 9em; }
+.help-text dd { margin: 0; }
+.help-text table { width: 100%; border-collapse: collapse; }
+.help-text th, .help-text td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #2b252022; }
+.help-text th { font-size: 13px; }
+.help-text td:first-child { font-weight: 700; white-space: nowrap; }
+.help-text mark { background: #f1d48a; color: inherit; }
+
+/* 책사의 조언 */
+.advice { margin: 0 0 16px; }
+.advice-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.advice-head b { flex: 1; font: 400 20px/1.3 var(--title-font); }
+.advice ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #2b252033; }
+.advice li { border-bottom: 1px solid #2b252033; }
+.advice li > * { display: block; width: 100%; padding: 8px 6px; text-align: left; font: 13.5px/1.5 "Noto Serif KR", serif; color: var(--ink); background: none; border: 0; word-break: keep-all; }
+.advice li > button { cursor: pointer; }
+.advice li > button:hover { background: #fffaf0aa; }
+.advice li b { display: block; font-size: 14.5px; }
+.advice li .urgent b { color: var(--seal); }
+.advice-more { margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .help-box { height: 88dvh; padding: 16px; gap: 10px; }
+  .help-head { flex-wrap: wrap; gap: 8px 10px; }
+  .duel-box .help-head h2 { flex: 1; text-align: left; font-size: 23px; }
+  .help-head input { order: 3; flex-basis: 100%; font-size: 16px; }
+  .help-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 10px; }
+  .help-topics { flex-direction: row; flex-wrap: wrap; gap: 6px; overflow: visible; }
+  .help-topics button { padding: 7px 10px; font-size: 14px; border: 1px solid #2b252044; }
+  .help-topics .help-again { margin: 0; border-color: transparent; }
+  .help-text { padding-right: 2px; }
+  .help-text dl { grid-template-columns: 1fr; gap: 0; }
+  .help-text dt { max-width: none; }
+  .help-text dd { margin-bottom: 8px; }
+  /* 좁은 화면의 표: 한 줄을 한 묶음으로 쌓는다 */
+  .help-text thead { display: none; }
+  .help-text tr { display: block; padding: 6px 0; border-bottom: 1px solid #2b252022; }
+  .help-text td { display: block; padding: 0; border: 0; }
+  .help-text td:empty { display: none; }
+  .help-text td:not(:first-child)::before { content: attr(data-h) ' '; color: #2b2520a0; font-size: 13px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .help-head input { order: 0; flex-basis: 0; }
+  .help-body { grid-template-columns: 130px 1fr; grid-template-rows: 1fr; }
+  .help-topics { flex-direction: column; flex-wrap: nowrap; overflow-y: auto; }
+}
 
 /* 8단계: 전황 소식 · 세력 관계표 */
 h2.with-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
