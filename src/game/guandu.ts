@@ -5,6 +5,7 @@ import type { HistEvent } from './events';
 import { WAR_RULES } from './greatWar';
 import type { Difficulty } from './rules';
 import { autoFight, capTroops, muster, settleSetpiece } from './setpiece';
+import { toughen } from './soloScore';
 import { cityById, forceOf, playerForce, type GameState } from './state';
 import { front, wuchao } from './story';
 
@@ -15,6 +16,8 @@ export const GUANDU = {
   guard: 2500, // 오소를 지키는 군사
   /** 원소군은 조조군의 몇 배까지 */
   ratio: { caocao: { easy: 1.22, normal: 1.36, hard: 1.48 }, yuanshao: { easy: 1.48, normal: 1.36, hard: 1.22 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  /** 단판: 양쪽 군사가 꽉 찬 채로 만나므로 따로 맞춘다 */
+  soloRatio: { caocao: { easy: 1, normal: 1.05, hard: 1.1 }, yuanshao: { easy: 1.46, normal: 1.38, hard: 1.32 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
 };
 type Rival = 'caocao' | 'yuanshao';
 
@@ -32,10 +35,10 @@ export function makeGuandu(s: GameState): BattleState | null {
   if (yuan.length < 2 || cao.length < 2) return null;
   const me = playerForce(s).id as Rival;
   const total = (l: typeof cao) => l.reduce((a, p) => a + p.troops, 0);
-  const ratio = (GUANDU.ratio[me] ?? GUANDU.ratio.caocao)[s.difficulty ?? 'normal'];
+  const ratio = (s.solo ? GUANDU.soloRatio : GUANDU.ratio)[me === 'yuanshao' ? 'yuanshao' : 'caocao'][s.difficulty ?? 'normal'];
   cao = capTroops(cao, total(yuan) / (ratio - 0.25));
   yuan = capTroops(yuan, total(cao) * ratio);
-  return createFieldBattle({
+  return toughen(s, createFieldBattle({
     field: guanduField(), attackerForceId: 'yuanshao', defenderForceId: 'caocao', fromCityId: front(s, 'yuanshao')[0].id, cityId: front(s, 'caocao')[0].id,
     maxDays: GUANDU.maxDays, depotTip: GUANDU.tipDay, opening: '관도수를 사이에 두고 원소의 대군과 조조가 마주 섰다',
     setpiece: {
@@ -44,7 +47,7 @@ export function makeGuandu(s: GameState): BattleState | null {
     },
     attackers: [...yuan, { officerId: null, name: '오소 수비대', type: 'spear', troops: GUANDU.guard, leadership: 55, war: 60, intelligence: 35, training: 50, forceId: 'yuanshao', hold: true, at: [2, 10] }],
     defenders: cao.map((p) => ({ ...p, atkMul: GUANDU.elite })),
-  });
+  }));
 }
 
 export const GUANDU_BATTLE: HistEvent = {

@@ -1,4 +1,4 @@
-// 결전 틀: 성을 치는 싸움이 아니라 이야기로 벌어지는 큰 싸움 (적벽대전, 앞으로 관도·호로관)
+// 결전 틀: 성을 치는 싸움이 아니라 이야기로 벌어지는 큰 싸움 (적벽대전·관도대전·호로관)
 // 여러 세력·여러 도시의 장수가 한편으로 나서고, 끝나면 병사를 보낸 도시에서 피해를 뺀다.
 import { endBattleTurn, runAI } from '../battle/battle';
 import { BATTLE } from '../battle/rules';
@@ -9,6 +9,7 @@ import { suggestType } from './war';
 import { afterGuandu } from './guandu';
 import { afterHulao } from './hulao';
 import { afterCliffs } from './redCliffs';
+import { scoreSolo } from './soloScore';
 import { cityById, nearestOwnCity, type GameState } from './state';
 import { holdPrisoners, keepCaptured, plan, releaseTo, reportWar, rewardOfficers } from './war';
 
@@ -74,6 +75,11 @@ function settleLosses(s: GameState, b: BattleState) {
 /** 결전이 끝난 뒤 결과를 반영한다 (s를 바꾼다) */
 export function settleSetpiece(s: GameState) {
   const b = s.battle!;
+  if (s.solo) { // 단판은 점수만 매기고 끝난다
+    s.solo.score = scoreSolo(s, b);
+    s.battle = null;
+    return;
+  }
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = winSide === 'attack' ? b.attackerForceId : b.defenderForceId;
   const news: string[] = [];

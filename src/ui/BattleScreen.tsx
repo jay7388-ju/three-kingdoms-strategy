@@ -221,7 +221,7 @@ export function BattleScreen({ state, setState }: Props) {
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
-            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.cliffs?.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
+            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
           </div>
         )}
       </div>

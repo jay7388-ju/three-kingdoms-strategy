@@ -6,7 +6,8 @@ import { SCENARIOS } from '../data/scenarios';
 import { addPact, pactBetween } from './diplomacy';
 import { resolveNotice, runEvents } from './events';
 import { autoBattleKeepPlayer } from './autoplay';
-import { createSolo, findCliffs, makeCliffsBattle } from './redCliffs';
+import { findCliffs, makeCliffsBattle } from './redCliffs';
+import { createSolo } from './solo';
 import { cityById, createGame, isRuler, officerById, type GameState } from './state';
 import { resolveBattle } from './war';
 
@@ -70,7 +71,7 @@ describe('적벽대전: 준비', () => {
 
 describe('적벽대전: 전장', () => {
   const battle = (o = {}) => {
-    const s = createSolo(s208, 'sunquan', 'normal', 5);
+    const s = createSolo('cliffs', 'sunquan', 'normal', { seed: 5 });
     Object.assign(s.cliffs!, o);
     return makeCliffsBattle(s, s.cliffs!)!;
   };
@@ -117,12 +118,12 @@ describe('적벽대전: 전장', () => {
   });
   it('자동으로 싸워도 끝이 나고, 저장했다 불러와도 이어진다', () => {
     for (const id of ['sunquan', 'liubei', 'caocao']) {
-      let s = upTo(createSolo(s208, id, 'normal', 9), 'cliffs:battle');
+      let s = upTo(createSolo('cliffs', id, 'normal', { seed: 9 }), 'cliffs:battle');
       s = JSON.parse(JSON.stringify(resolveNotice(s, 0))) as GameState;
       s = resolveBattle(autoBattleKeepPlayer(s));
       expect(s.battle).toBeNull();
-      expect(s.cliffs!.score!.total).toBeGreaterThanOrEqual(0);
-      expect(s.cliffs!.score!.total).toBeLessThanOrEqual(100);
+      expect(s.solo!.score!.total).toBeGreaterThanOrEqual(0);
+      expect(s.solo!.score!.total).toBeLessThanOrEqual(100);
     }
   });
 });
