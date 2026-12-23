@@ -25,6 +25,8 @@ export const PHOTOS = new Set([
   'liubei', 'guanyu', 'zhangfei', 'zhugeliang', 'caocao', 'lubu',
   'zhaoyun', 'sunquan', 'zhouyu', 'simayi', 'yuanshao', 'dongzhuo',
   'daqiao', 'xiaoqiao', 'zhurong', 'yuhaneul', 'chaewonbyeol', 'jieunseo',
+  'sunjian', 'liuzhang', 'xiahoudun', 'zhangliao',
+  'machao', 'xuchu', 'huangzhong', 'sunce', 'gaoshun', 'huaxiong',
 ]);
 
 function hash(s: string) {

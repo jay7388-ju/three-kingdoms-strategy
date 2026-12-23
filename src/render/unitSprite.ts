@@ -12,8 +12,8 @@ function shade(hex: string, k: number) {
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join('');
 }
 
-type Head = 'helm' | 'crown' | 'band' | 'cap' | 'hat' | 'scholar';
-type Weapon = 'spear' | 'glaive' | 'sword' | 'bow' | 'fan';
+type Head = 'straw' | 'helm' | 'crown' | 'band' | 'cap' | 'hat' | 'scholar';
+type Weapon = 'pike' | 'halberd' | 'lance' | 'spear' | 'glaive' | 'sword' | 'bow' | 'fan';
 interface Look {
   A: string; // 옷 색
   head: Head;
@@ -36,6 +36,7 @@ export interface SpriteInput {
   color: string; // 세력색
   officer: PortraitInput | null; // 장수가 없으면 수비대
   ruler: boolean;
+  trooper?: boolean; // 장수를 따르는 병졸: 머리가 작고 무기·방패가 커서 병종이 한눈에 보인다
   tier?: number; // 병종 단계 1~3: 2단계는 은빛 장식, 3단계는 금빛 장식·붉은 술·마갑
 }
 
@@ -50,6 +51,14 @@ function lookOf(u: SpriteInput): Look {
   };
   if ((u.tier ?? 1) >= 2) L.trim = '#c9ccd4';
   if ((u.tier ?? 1) >= 3) { L.trim = '#e2b23a'; L.plume = L.head === 'helm' ? '#d83a2a' : null; }
+  if (u.trooper) {
+    const tier = u.tier ?? 1;
+    if (u.type === 'spear') L.wpn = tier >= 3 ? 'halberd' : 'pike';
+    if (u.type === 'cavalry') L.wpn = 'lance';
+    if (u.type === 'archer') { L.head = 'straw'; L.trim = null; }
+    L.plume = u.type === 'cavalry' ? (tier >= 3 ? '#d83a2a' : '#f0e8d0') : null;
+    return L;
+  }
   if (!u.officer) return L;
   const t = portraitTraits(u.officer);
   L.hair = t.hair === '#1c1a1a' ? '#22160e' : t.hair;
@@ -79,7 +88,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 /** frame: 0 서 있기, 1 걷기, 2 공격 */
 export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement {
-  const key = `${u.type}|${u.tier ?? 1}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.female ? 'f' : ''}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
+  const key = `${u.type}|${u.trooper ? 't' : ''}|${u.tier ?? 1}|${u.color}|${u.ruler}|${u.officer ? `${u.officer.id}|${u.officer.female ? 'f' : ''}|${u.officer.age >= 56 ? 2 : u.officer.age >= 30 ? 1 : 0}` : '-'}|${frame}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const lk = lookOf(u);
@@ -121,12 +130,13 @@ export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement 
     }
     if (hd === 'crown') { R(hx, hy - 1, 9, 2, '#2a2228'); R(hx + 1, hy - 3, 7, 2, '#2a2228'); R(hx - 1, hy - 1, 11, 1, gold); R(hx + 2, hy - 4, 5, 1, gold); R(hx + 4, hy - 5, 1, 1, '#d83a2a'); }
     if (hd === 'band') { R(hx - 1, hy, 3, 3, hair); R(hx, hy - 1, 9, 2, hair); R(hx - 1, hy + 1, 10, 2, lk.band); R(hx - 3, hy + 2, 2, 3, lk.band); R(hx + 2, hy - 2, 5, 1, hair); }
+    if (hd === 'straw') { const s = '#d9b566'; R(hx + 3, hy - 4, 3, 1, s); R(hx + 1, hy - 3, 7, 1, s); R(hx - 1, hy - 2, 11, 2, s); R(hx - 4, hy, 17, 2, s); R(hx - 4, hy + 1, 17, 1, shade(s, -0.35)); R(hx + 3, hy - 4, 1, 4, shade(s, 0.4)); R(hx + 7, hy - 3, 1, 3, shade(s, -0.2)); }
     if (hd === 'cap') { R(hx - 1, hy, 10, 3, D); R(hx, hy - 1, 8, 1, L); R(hx + 7, hy + 2, 4, 1, D); }
     if (hd === 'hat') { const hc = lk.hatc; R(hx, hy - 1, 9, 3, hc); R(hx + 2, hy - 4, 5, 3, hc); R(hx + 3, hy - 5, 3, 1, hc); R(hx + 2, hy - 4, 1, 3, shade(hc, 0.3)); R(hx - 1, hy + 1, 11, 1, shade(hc, 0.2)); }
     if (hd === 'scholar') { const hc = '#2a2a3a'; R(hx, hy - 1, 9, 3, hc); R(hx + 1, hy - 4, 7, 3, hc); R(hx + 1, hy - 4, 7, 1, shade(hc, 0.35)); R(hx - 2, hy + 1, 3, 1, hc); R(hx - 3, hy + 2, 2, 3, hc); }
   };
   const head = (hx: number, hy: number) => {
-    HK = 2.5; HX = hx; HY = hy; HA = (hx + 4.5 + OX) * 2 - 4.5 * HK; HB = (hy + 9 + OY) * 2 - 9 * HK;
+    HK = u.trooper ? 1.8 : 2.5; HX = hx; HY = hy; HA = (hx + 4.5 + OX) * 2 - 4.5 * HK; HB = (hy + 9 + OY) * 2 - 9 * HK;
     head0(hx, hy);
     const Fx = (v: number) => Math.round(HA + (v - hx) * HK), Fy = (v: number) => Math.round(HB + (v - hy) * HK);
     c.fillStyle = '#16100c'; c.fillRect(Fx(6), Fy(4), 2, 4);
@@ -135,16 +145,33 @@ export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement 
     c.fillStyle = 'rgba(230,110,100,.45)'; c.fillRect(Fx(6.6), Fy(6), 3, 2);
     HK = 0;
   };
+  const flagC = u.color;
   const weapon = (wx: number, wy: number, ext: boolean) => {
     const w = lk.wpn, e = ext ? 3 : 0;
     if (w === 'spear') { R(wx + e, wy - 12, 1, 22, wood); R(wx + 1 + e, wy - 12, 1, 22, woodL); R(wx + e, wy - 16, 2, 4, steel); R(wx + e, wy - 17, 1, 1, steel); R(wx - 1 + e, wy - 12, 4, 1, '#c83a2a'); }
+    if (w === 'pike' || w === 'halberd') {
+      // 병졸의 긴 창: 단계가 오르면 더 길고, 극은 옆날이 달린다
+      const top = w === 'halberd' || (u.tier ?? 1) >= 2 ? wy - 20 : wy - 16;
+      R(wx + e, top, 1, 26, wood); R(wx + 1 + e, top, 1, 26, woodL);
+      R(wx + e - 1, top - 3, 4, 3, steel); R(wx + e, top - 5, 2, 2, steel); R(wx + e - 1, top, 4, 1, '#c83a2a');
+      if (w === 'halberd') { R(wx + e + 2, top + 2, 3, 1, steelD); R(wx + e + 4, top - 1, 2, 7, steel); }
+    }
+    if (w === 'lance') {
+      if (ext) { R(8, wy + 1, 16, 1, wood); R(8, wy, 16, 1, woodL); R(23, wy - 1, 2, 3, steel); R(25, wy, 2, 1, steel); }
+      else { R(wx, wy - 14, 1, 20, wood); R(wx + 1, wy - 14, 1, 20, woodL); R(wx - 1, wy - 17, 4, 3, steel); R(wx, wy - 18, 2, 1, steel); R(wx + 2, wy - 13, 4, 3, flagC); }
+    }
     if (w === 'glaive') { R(wx + e, wy - 12, 2, 22, wood); R(wx + e, wy - 12, 1, 22, shade(wood, 0.25)); R(wx + e - 1, wy - 17, 4, 6, steel); R(wx + e + 2, wy - 19, 2, 8, steel); R(wx + e + 3, wy - 20, 1, 4, steelD); R(wx + e - 1, wy - 12, 5, 1, gold); }
     if (w === 'sword') { R(wx + 1 + e, wy - 9, 1, 11, steel); R(wx + 2 + e, wy - 9, 1, 10, steelD); R(wx + e, wy + 1, 4, 1, gold); R(wx + 1 + e, wy + 2, 2, 2, wood); }
-    if (w === 'bow') { R(wx + 3, wy - 9, 1, 2, wood); R(wx + 4, wy - 7, 1, 12, wood); R(wx + 5, wy - 6, 1, 10, woodL); R(wx + 3, wy + 5, 1, 2, wood); R(wx + 2, wy - 8, 1, 15, '#e8e4da'); if (ext) { R(wx - 3, wy - 1, 8, 1, '#e8e4da'); R(wx + 5, wy - 1, 2, 1, steel); } }
+    if (w === 'bow') {
+      // 몸보다 큰 활. 시위를 당기면 화살이 뒤로 물러난다
+      R(wx, wy - 13, 2, 2, woodL); R(wx + 2, wy - 11, 2, 3, wood); R(wx + 4, wy - 8, 2, 13, wood); R(wx + 5, wy - 7, 1, 11, woodL); R(wx + 2, wy + 5, 2, 3, wood); R(wx, wy + 8, 2, 2, woodL);
+      const pull = ext ? 3 : 0;
+      R(wx, wy - 11, 1, 9, '#f4f0e6'); R(wx, wy + 1, 1, 7, '#f4f0e6'); R(wx - pull, wy - 2, 1, 3, '#f4f0e6');
+      R(wx - pull, wy - 1, 8, 1, '#f4f0e6'); R(wx + 8 - pull, wy - 2, 2, 3, steel);
+    }
     if (w === 'fan') { R(wx + 1, wy - 1, 1, 4, wood); R(wx - 1, wy - 6, 5, 5, '#f4ecd8'); R(wx - 2, wy - 5, 1, 3, '#f4ecd8'); R(wx + 4, wy - 5, 1, 3, '#f4ecd8'); R(wx, wy - 6, 3, 1, '#d8ccb0'); }
   };
-  const flagC = u.color;
-  const banner = (bx: number, by: number) => { R(bx, by, 1, 15, '#3a2a1a'); R(bx + 1, by, 5, 5, flagC); R(bx + 1, by, 5, 1, shade(flagC, 0.35)); R(bx + 1, by + 5, 4, 1, shade(flagC, -0.3)); R(bx + 2, by + 2, 2, 1, '#f0e8d0'); };
+  const banner = (bx: number, by: number) => { if (u.trooper) return; R(bx, by, 1, 15, '#3a2a1a'); R(bx + 1, by, 5, 5, flagC); R(bx + 1, by, 5, 1, shade(flagC, 0.35)); R(bx + 1, by + 5, 4, 1, shade(flagC, -0.3)); R(bx + 2, by + 2, 2, 1, '#f0e8d0'); };
   const humanoid = (robe: boolean) => {
     if (!robe) {
       const l1 = f ? -1 : 0, l2 = f ? 1 : 0;
@@ -159,7 +186,10 @@ export function unitSprite(u: SpriteInput, frame: 0 | 1 | 2): HTMLCanvasElement 
       R(6, 13, 3, 6, A); R(6, 13, 1, 6, L); R(9, 22, 3, 2, boot); R(14, 22, 3, 2, boot);
     }
     head(8, 3);
-    if (lk.shield && !robe) {
+    if (lk.shield && u.trooper) {
+      // 창병 병졸: 몸을 가리는 네모난 큰 방패
+      const sc = lk.shield; shaded(2, 10, 9, 13, sc); R(3, 11, 7, 1, shade(sc, 0.4)); R(6, 11, 1, 11, shade(sc, 0.25)); R(4, 14, 5, 4, gold); R(5, 15, 3, 2, D);
+    } else if (lk.shield && !robe) {
       const sc = lk.shield, rows = [[2, 5], [1, 7], [0, 9], [0, 9], [0, 9], [0, 9], [1, 7], [2, 5]];
       rows.forEach(([o, w], i) => R(3 + o, 12 + i, w, 1, sc));
       R(4, 13, 2, 5, shade(sc, 0.35)); R(8, 14, 2, 5, shade(sc, -0.3)); R(6, 15, 3, 3, gold); R(7, 16, 1, 1, '#fff4c0'); R(5, 12, 5, 1, shade(sc, 0.2));

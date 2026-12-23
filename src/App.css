@@ -144,6 +144,21 @@
 .skills .targets { margin: 4px 0 6px; }
 .duel-box.officer-box { max-height: 86vh; overflow-y: auto; }
 
+/* 천하통일·멸망 */
+.ending { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0e0a08; animation: ending-in 1.6s ease both; }
+.ending img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ending.won img { object-position: 30% 50%; }
+.ending.lost img { object-position: 74% 50%; }
+.ending::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #0e0a08f2, #0e0a08a8 26%, transparent 56%); }
+.ending-text { position: absolute; z-index: 1; inset: auto 20px max(5vh, 20px); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #f6ead0; text-shadow: 0 2px 8px #000; }
+.ending-text h2 { margin: 0; font: 400 clamp(54px, 9vw, 104px)/1 "East Sea Dokdo", "Song Myung", serif; color: #fbeecb; }
+.ending.lost .ending-text h2 { color: #cfd3d8; }
+.ending-text p { margin: 0; font-size: clamp(17px, 2vw, 23px); word-break: keep-all; }
+.ending-text small { font-size: 15px; color: #dcc9a2; }
+.ending-text .end-turn { margin-top: 10px; }
+@keyframes ending-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ending { animation: none; } }
+
 /* ===== 7단계: 화풍 통일 (종이·비단 틀·붓글씨 제목·인장 버튼) ===== */
 :root {
   --ink: #2b2520;
@@ -658,3 +673,6 @@ html, body { overflow-x: clip; }
   .ng-diff p { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tb-air { display: none; } .tb img, .ng { animation: none; } }
+
+/* 병종 표지 */
+.unit-badge { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
