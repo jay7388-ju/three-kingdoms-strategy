@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CastlePicture } from './CastlePicture';
 import { getSettings, onSettings } from '../audio/sound';
+import { BUILDINGS } from './buildings';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, costOf, runCommand, type CommandId, type CommandResult } from '../game/commands';
@@ -21,17 +22,6 @@ import { commandTargets, TARGET_PROMPT } from './commandTargets';
  */
 
 
-interface Building { name: string; desc: string; cmds: CommandId[] }
-const BUILDINGS: Record<BuildingId, Building> = {
-  office: { name: '관청', desc: '외교·계략과 장수 이동, 포상을 맡아요', cmds: ['alliance', 'truce', 'marriage', 'sow', 'rumor', 'move'] },
-  fields: { name: '논밭', desc: '농업을 올리면 7월에 병량을 더 거둬요', cmds: ['farm'] },
-  market: { name: '시장', desc: '상업을 올리면 매달 금이 더 들어와요', cmds: ['trade'] },
-  barracks: { name: '병영', desc: '병사를 모으고 훈련하고, 병종을 강화해요', cmds: ['draft', 'train', 'upgrade'] },
-  workshop: { name: '공방', desc: '충차·발석차 같은 공성 병기를 만들어요', cmds: ['forge'] },
-  wall: { name: '성벽', desc: '성을 보수하고, 한 단계 높게 다시 쌓아요', cmds: ['wall', 'fortify'] },
-  inn: { name: '주막', desc: '사람이 모이는 곳. 인재와 보물을 찾고 재야 장수를 등용해요', cmds: ['search', 'recruit'] },
-};
-
 /** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
 const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
   farm: (o) => o.stats.politics, trade: (o) => o.stats.politics, wall: (o) => o.stats.politics, fortify: (o) => o.stats.politics,
@@ -45,8 +35,8 @@ const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
 // 게임의 계절(1~3월 봄, 4~6월 여름, 7~9월 가을, 10~12월 겨울)과 맞춘다
 const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' }) as const)[seasonOf(m)];
 
-export function CastleScreen({ state, city, onResult, onExit }: { state: GameState; city: City; onResult: (r: CommandResult) => void; onExit: () => void }) {
-  const [bld, setBld] = useState<BuildingId | null>(null);
+export function CastleScreen({ state, city, building, onResult, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onExit: () => void }) {
+  const [bld, setBld] = useState<BuildingId | null>(building ?? null);
   const [cmd, setCmd] = useState<CommandId | null>(null);
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
