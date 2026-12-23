@@ -26,6 +26,10 @@ SHEETS = {
         [('daqiao', 206, 168, 350), ('xiaoqiao', 218, 166, 350), ('zhurong', 208, 164, 350)],
         [('yuhaneul', 215, 168, 350), ('chaewonbyeol', 205, 172, 350), ('jieunseo', 201, 166, 350)],
     ],
+    'heroes-4': [
+        [('sunjian', 230, 170, 350), ('liuzhang', 211, 172, 356), ('diaochan', 188, 172, 350)],
+        [('sunshangxiang', 230, 168, 350), ('xiahoudun', 206, 166, 356), ('zhangliao', 190, 166, 350)],
+    ],
 }
 
 
