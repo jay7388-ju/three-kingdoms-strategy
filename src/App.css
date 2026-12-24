@@ -439,9 +439,17 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .battle-actions button.ult.on { box-shadow: 0 0 0 2px #fff, 0 0 10px #e0b24a; }
 
 /* 10단계: 도시 위임 */
-.delegate { margin-left: 12px; font-size: 13px; color: #2b2520; cursor: pointer; white-space: nowrap; }
-.delegate input { vertical-align: -2px; }
-.delegate-note { color: #4a6a8a; margin-top: -4px; }
+.delegate { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #cbbd9e; border-radius: 4px; font-size: 13px; color: #2b2520; }
+.delegate.on { border: 1px dashed #7d8b96; background: #e9edf0; }
+.delegate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.delegate-row + .delegate-row { margin-top: 6px; }
+.delegate-row b { flex: 1; }
+.delegate button { padding: 4px 6px; font-family: inherit; font-size: 13px; color: #2b2520; background: #fbf5e6; border: 1px solid #a89a7c; border-radius: 4px; cursor: pointer; }
+.delegate button:hover:not(:disabled) { background: #efe3c6; }
+.delegate button:disabled { opacity: .5; cursor: default; }
+.delegate button.on { color: #f1e6cf; background: #4a6a8a; border-color: #34506b; }
+.delegate-row span { min-width: 26px; color: #6b6153; }
+.delegate p { margin: 6px 0 0; }
 
 /* 10단계: 저장 칸 */
 .save-box h2 { letter-spacing: 4px; }
@@ -468,7 +476,7 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
   .panel { width: 100%; flex: 1; min-height: 0; padding: 10px 14px 24px; -webkit-overflow-scrolling: touch; }
   .panel h2 { font-size: 22px; }
   .officers li { font-size: 13px; }
-  .commands button, .battle-actions button, .targets button { min-height: 38px; }
+  .commands button, .battle-actions button, .targets button, .delegate button { min-height: 38px; }
   .duel-box { width: 94%; max-height: 88dvh; overflow-y: auto; padding: 14px 16px; }
   .duel-box h2 { font-size: 24px; letter-spacing: 4px; }
   .officer-head { gap: 10px; }

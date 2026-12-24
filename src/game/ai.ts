@@ -1,7 +1,7 @@
 import { endBattleTurn, runAI } from '../battle/battle';
 import { BATTLE } from '../battle/rules';
 import type { City, Officer } from '../data/types';
-import { canCommand, runCommand, type CommandId } from './commands';
+import { canCommand, costOf, runCommand, type CommandId } from './commands';
 import { j } from './josa';
 import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
@@ -10,6 +10,9 @@ import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
 import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
+
+const DELEGATE_FOCUS = 0.75; // 맡긴 도시에서 중점에 맞는 명령을 내릴 확률
+const DELEGATE_RICH = 2600; // 맡긴 도시의 금이 이보다 많으면 비싼 일(병종 강화·성 개축)도 한다
 
 export const isBorder = (s: GameState, c: City) => c.neighbors.some((n) => cityById(s, n).forceId !== c.forceId);
 
@@ -53,6 +56,43 @@ function chooseCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; tar
   for (const cmd of order) if (ok(cmd)) return { cmd };
   if (ok('train')) return { cmd: 'train' };
   return null;
+}
+
+/** 맡긴 도시의 중점에 맞는 명령. 지금 할 만한 것이 없으면 null */
+function focusCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; target?: string } | null {
+  const ok = (cmd: CommandId, target?: string) => canCommand(s, o.id, cmd, target) === null;
+  const months = c.food / Math.max(1, c.troops / RULES.troopsPerFood); // 병량으로 버티는 달
+  switch (c.delegateFocus) {
+    case 'farm':
+    case 'trade':
+      if (ok(c.delegateFocus)) return { cmd: c.delegateFocus };
+      return ok('promote') ? { cmd: 'promote' } : null; // 상한에 이르렀으면 승격해야 더 올린다
+    case 'troops': {
+      if (c.training < 70 && ok('train')) return { cmd: 'train' };
+      // 병량이 모자라거나 인구에 비해 병사가 많으면 더 모으지 않는다
+      if (c.troops < 15000 + c.population / 10 && months >= 12 && ok('draft')) return { cmd: 'draft' };
+      const arm = c.gold > DELEGATE_RICH ? [suggestType(o), ...ARMS].find((a) => ok('upgrade', a)) : undefined;
+      if (arm) return { cmd: 'upgrade', target: arm };
+      return ok('train') ? { cmd: 'train' } : null;
+    }
+    case 'wall':
+      if (fortDamage(c) === 0 && c.gold - costOf(c, 'fortify') > DELEGATE_RICH / 2 && ok('fortify')) return { cmd: 'fortify' };
+      return ok('wall') ? { cmd: 'wall' } : null;
+    case 'talent': {
+      const free = s.officers.find((x) => x.cityId === c.id && !x.forceId && !x.hidden && !x.captiveOf);
+      if (free && o.stats.charisma >= 60) return { cmd: 'recruit', target: free.id };
+      return ok('search') ? { cmd: 'search' } : null;
+    }
+    default: return null;
+  }
+}
+
+/** 맡긴 도시의 명령: 넷 중 셋은 중점에 맞게, 나머지는 도시 형편에 맞게. 병량이 급하면 농업이 먼저다 */
+function chooseDelegated(s: GameState, o: Officer, c: City) {
+  if (!c.delegateFocus) return chooseCommand(s, o, c);
+  const hungry = c.food < (c.troops / RULES.troopsPerFood) * 8;
+  if (hungry || nextRandom(s) >= DELEGATE_FOCUS) return chooseCommand(s, o, c);
+  return focusCommand(s, o, c) ?? chooseCommand(s, o, c);
 }
 
 /** 공격 전력 추정 */
@@ -204,7 +244,7 @@ export function runDelegated(state: GameState): GameState {
       if (o.loyalty < 70 && cityById(s, c0.id).gold > 600 && canCommand(s, o.id, 'reward', o.id) === null) { s = runCommand(s, o.id, 'reward', o.id).state; done++; }
     }
     for (const o of here()) {
-      const pick = chooseCommand(s, o, cityById(s, c0.id));
+      const pick = chooseDelegated(s, o, cityById(s, c0.id));
       if (pick) { s = runCommand(s, o.id, pick.cmd, pick.target).state; done++; }
     }
   }

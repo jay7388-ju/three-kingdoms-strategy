@@ -8,6 +8,7 @@ import { expirePacts } from './diplomacy';
 import { initialSkills } from './growth';
 import { BOND_RULES, hasPartnerIn } from './bonds';
 import { initItems } from './items';
+import { passDelegatedMonth } from './delegation';
 import { LEVEL_RULES, cityLevel, levelGrowth, levelIncome, startLevel } from './cityLevel';
 
 export interface GameState {
@@ -156,6 +157,7 @@ export function endTurn(state: GameState): GameState {
     // 부서진 성문·성벽은 달마다 조금씩 저절로 고쳐진다
     if (c.fortDamage) c.fortDamage = Math.max(0, Math.round((c.fortDamage - 0.08) * 100) / 100) || undefined;
     if (c.delegated && c.forceId !== me.id) delete c.delegated; // 빼앗긴 도시는 위임이 풀린다
+    if (passDelegatedMonth(c)) news.push(`${c.name}: 맡긴 기간이 끝나 직접 통치로 돌아왔다`);
     if (!c.forceId) continue;
     c.gold += goldIncome(c);
     if (s.month === RULES.harvestMonth) c.food += foodHarvest(c);

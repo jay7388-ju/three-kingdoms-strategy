@@ -7,6 +7,7 @@ import { CastleScreen } from './ui/CastleScreen';
 import { TitleScreen } from './ui/TitleScreen';
 import { createGame, playerForce, seasonOf, type GameState } from './game/state';
 import { advanceMonth } from './game/turn';
+import { delegationEndedMessage } from './game/delegation';
 import { Ending } from './ui/Ending';
 import { MapView } from './render/MapView';
 import { CityPanel } from './ui/CityPanel';
@@ -116,7 +117,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         {!solo && <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>}
         {!solo && <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>}
-        {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); setToast(null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>}
+        {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); const ended = delegationEndedMessage(state, next); setToast(ended ? { text: ended, ok: true } : null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>}
       </header>
       {state.outcome && (
         <Ending state={state} onQuit={onQuit} />
@@ -169,7 +170,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
           )}
           {relations && <RelationsDialog state={state} onClose={() => setRelations(false)} />}
           <h3>기록</h3>
-          <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : /점령|멸망|공격해 왔다|떠났다|달아났다/.test(l) ? 'news' : ''}>{l}</li>)}</ul>
+          <ul className="log">{state.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : /점령|멸망|공격해 왔다|떠났다|달아났다|직접 통치로/.test(l) ? 'news' : ''}>{l}</li>)}</ul>
         </aside>
       </main>
       )}
