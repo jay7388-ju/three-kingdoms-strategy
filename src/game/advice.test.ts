@@ -84,35 +84,34 @@ describe('책사의 조언', () => {
 });
 
 describe('성 안의 조언', () => {
-  it('모든 이야기에서 3년 동안 추천이 그대로 실행되고, 장수와 금이 겹치지 않으며, 상태를 바꾸지 않는다', () => {
-    for (let i = 0; i < SCENARIOS.length; i++) {
-      let s = start(i);
-      for (let m = 0; m < 36 && !s.outcome; m++) {
-        for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
-          const before = JSON.stringify(s);
-          const list = cityAdvice(s, c);
-          expect(JSON.stringify(s)).toBe(before);
-          const work = list.filter((t) => t.cmd !== 'reward');
-          expect(new Set(work.map((t) => t.officerId)).size).toBe(work.length);
-          expect(list.reduce((a, t) => a + (t.cmd === 'reward' ? RULES.rewardCost : costOf(c, t.cmd, t.target)), 0)).toBeLessThanOrEqual(c.gold);
-          for (const t of list) {
-            expect(t.title + t.why).not.toMatch(/undefined|NaN|null|Infinity/);
-            expect(runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).ok, t.title).toBe(true);
-          }
-        }
-        // 첫 추천을 하나씩 따라 하며 한 달을 보낸다
-        for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
-          const t = cityAdvice(s, c)[0];
-          if (t) s = runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).state;
-        }
-        s = advanceMonth(s);
-        while (s.battle) {
-          s = checkOutcome(resolveBattle(autoBattleKeepPlayer(s)));
-          if (!s.outcome) s = startNextPending(s);
+  // 추천을 하나하나 실행해 보느라 오래 걸려서 이야기마다 나누고 시간을 넉넉히 준다
+  it.each(SCENARIOS.map((x, i) => [x.title, i] as const))('%s: 3년 동안 추천이 그대로 실행되고, 장수와 금이 겹치지 않으며, 상태를 바꾸지 않는다', (_name, i) => {
+    let s = start(i);
+    for (let m = 0; m < 36 && !s.outcome; m++) {
+      for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
+        const before = JSON.stringify(s);
+        const list = cityAdvice(s, c);
+        expect(JSON.stringify(s)).toBe(before);
+        const work = list.filter((t) => t.cmd !== 'reward');
+        expect(new Set(work.map((t) => t.officerId)).size).toBe(work.length);
+        expect(list.reduce((a, t) => a + (t.cmd === 'reward' ? RULES.rewardCost : costOf(c, t.cmd, t.target)), 0)).toBeLessThanOrEqual(c.gold);
+        for (const t of list) {
+          expect(t.title + t.why).not.toMatch(/undefined|NaN|null|Infinity/);
+          expect(runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).ok, t.title).toBe(true);
         }
       }
+      // 첫 추천을 하나씩 따라 하며 한 달을 보낸다
+      for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
+        const t = cityAdvice(s, c)[0];
+        if (t) s = runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).state;
+      }
+      s = advanceMonth(s);
+      while (s.battle) {
+        s = checkOutcome(resolveBattle(autoBattleKeepPlayer(s)));
+        if (!s.outcome) s = startNextPending(s);
+      }
     }
-  });
+  }, 30000);
 
   it('명령을 다 내린 성에서는 할 일을 권하지 않는다', () => {
     const s = start();
