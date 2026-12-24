@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CastleAdvice } from './CastleAdvice';
 import { CastlePicture } from './CastlePicture';
 import { getSettings, onSettings } from '../audio/sound';
 import { BUILDINGS } from './buildings';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
-import { COMMANDS, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { COMMANDS, KEY_STAT, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import type { CityTask } from '../game/cityAdvice';
 import { cityCaps, promotion } from '../game/cityLevel';
 import { RULES } from '../game/rules';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
@@ -27,16 +29,6 @@ import './castle.css';
 /** 단추 대신 그림 카드로 고르는 명령 */
 const CARD_CMDS: CommandId[] = ['forge', 'upgrade', 'promote'];
 
-/** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
-const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
-  farm: (o) => o.stats.politics, trade: (o) => o.stats.politics, wall: (o) => o.stats.politics, fortify: (o) => o.stats.politics, promote: (o) => o.stats.politics,
-  forge: (o) => o.stats.intelligence, upgrade: (o) => o.stats.leadership, train: (o) => o.stats.leadership, draft: (o) => o.stats.charisma,
-  search: (o) => (o.stats.intelligence + o.stats.charisma) / 2, recruit: (o) => o.stats.charisma,
-  alliance: (o) => (o.stats.politics + o.stats.charisma) / 2, truce: (o) => (o.stats.politics + o.stats.charisma) / 2,
-  marriage: (o) => (o.stats.politics + o.stats.charisma) / 2,
-  sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence,
-};
-
 // 게임의 계절(1~3월 봄, 4~6월 여름, 7~9월 가을, 10~12월 겨울)과 맞춘다
 const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' }) as const)[seasonOf(m)];
 
@@ -46,6 +38,9 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [advised, setAdvised] = useState<string | null>(null); // 책사의 조언을 따라왔으면 추천받은 장수
+  const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
+  const panelRef = useRef<HTMLElement>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [mode, setMode] = useState(getSettings().castle);
   useEffect(() => onSettings((x) => setMode(x.castle)), []);
@@ -60,11 +55,26 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const dmg = fortDamage(city);
   const selected = ours.find((o) => o.id === officerId) ?? null;
 
-  const choose = (c: CommandId | null, t: string | null = null) => { setCmd(c); setTarget(t); setOfficerId(null); };
+  const choose = (c: CommandId | null, t: string | null = null) => { setCmd(c); setTarget(t); setOfficerId(null); setAdvised(null); };
+  // 조언을 누르면 그 건물의 명령을 열고 고를 칸까지 내려 준다
+  const follow = (a: CityTask) => {
+    setBld((Object.keys(BUILDINGS) as BuildingId[]).find((id) => a.cmd !== 'reward' && BUILDINGS[id].cmds.includes(a.cmd)) ?? 'office');
+    setMsg(null);
+    play('click');
+    if (a.cmd === 'reward') { choose(null); setAdvised(a.officerId); return; }
+    // 병기·병종은 대상을 먼저, 등용·휴전은 장수를 먼저 골라 둔다 (성공 확률을 보고 대상을 누르게)
+    const byCard = CARD_CMDS.includes(a.cmd);
+    choose(a.cmd, byCard ? a.target ?? null : null);
+    if (!byCard && NEEDS_TARGET.includes(a.cmd)) setOfficerId(a.officerId);
+    setAdvised(a.officerId);
+  };
+  useEffect(() => { if (advised) pickRef.current?.scrollIntoView({ block: 'center' }); }, [advised]);
   const pickBuilding = (b: BuildingId) => { setBld(b); choose(null); setMsg(null); play('click'); };
   const finish = (r: CommandResult) => {
     onResult(r);
     setMsg({ text: r.message, ok: r.ok });
+    // 조언을 따라 마쳤으면 다음 조언이 보이게 처음으로 돌아간다
+    if (advised && r.ok) { setBld(null); panelRef.current?.scrollTo({ top: 0 }); }
     choose(null);
   };
   const run = (o: Officer, c: CommandId, target?: string) => finish(runCommand(state, o.id, c, target));
@@ -117,7 +127,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
         <button className="castle-exit" onClick={onExit}>← 지도로</button>
         {msg && <div className={`toast ${msg.ok ? '' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div>}
       </div>
-      <aside className="panel">
+      <aside className="panel" ref={panelRef}>
         <header className="castle-title">
           <span className="castle-flag" style={{ background: color }} aria-hidden>{force?.name.slice(0, 1)}</span>
           <h2>{city.name}</h2>
@@ -125,6 +135,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
           <small>{force?.name} · {WALL_LEVELS[lv - 1].name} · 성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
           {bld && <button className="mini-btn castle-back" onClick={() => { setBld(null); choose(null); }}>건물 목록</button>}
         </header>
+        {!b && <CastleAdvice state={state} city={city} onFollow={follow} />}
         <div className="res-grid">
           <StatTile icon="gold" label="금" value={city.gold} sub={<>매달 <span className="plus">+{goldIncome(city).toLocaleString()}</span></>} />
           <StatTile icon="food" label="병량" value={city.food} sub={<>매달 <span className="minus">−{foodUpkeep(city).toLocaleString()}</span> · 7월 <span className="plus">+{foodHarvest(city).toLocaleString()}</span></>} />
@@ -198,30 +209,31 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
               </div>
             )}
             {cmd && !selected && (
-              <div className="targets">
+              <div className="targets" ref={pickRef}>
                 <p>누구에게 맡길까요? <small>{COMMANDS.find((x) => x.id === cmd)!.stat} 높은 순</small></p>
                 {able.length === 0 && <p className="small">이 명령을 할 수 있는 장수가 없어요</p>}
                 {able.map((o) => (
-                  <button key={o.id} className="pick-officer" onClick={() => chooseOfficer(o)}>
+                  <button key={o.id} className={`pick-officer ${o.id === advised ? 'advised' : ''}`} onClick={() => chooseOfficer(o)}>
                     <Portrait state={state} officer={o} head={26} />
                     <b>{o.name}</b><span className={`grade gmini grade-${officerGrade(o)}`}>{officerGrade(o)}</span>
+                    {o.id === advised && <em>추천</em>}
                     <small>{COMMANDS.find((x) => x.id === cmd)!.stat} {keyStat ? Math.round(keyStat(o)) : ''}</small>
                   </button>
                 ))}
               </div>
             )}
             {cmd && selected && (
-              <div className="targets">
+              <div className="targets" ref={pickRef}>
                 <p>{selected.name}: {TARGET_PROMPT[cmd]}</p>
                 {targets.map((tg) => <button key={tg.id} disabled={!!tg.off} onClick={() => run(selected, cmd, tg.id)}>{tg.label}</button>)}
                 <button className="ghost-dark" onClick={() => setOfficerId(null)}>다른 장수</button>
               </div>
             )}
             {bld === 'office' && (
-              <div className="targets rewards">
+              <div className="targets rewards" ref={cmd ? undefined : pickRef}>
                 <p>포상 <small>금 {RULES.rewardCost}으로 충성을 올려요</small></p>
                 {ours.filter((o) => !isRuler(state, o.id) && o.loyalty < 100).sort((x, y) => x.loyalty - y.loyalty).map((o) => (
-                  <button key={o.id} disabled={city.gold < RULES.rewardCost} onClick={() => finish(runCommand(state, o.id, 'reward', o.id))}><b>{o.name}</b><small>충성 {o.loyalty}</small></button>
+                  <button key={o.id} className={o.id === advised ? 'advised' : ''} disabled={city.gold < RULES.rewardCost} onClick={() => finish(runCommand(state, o.id, 'reward', o.id))}><b>{o.name}</b><small>충성 {o.loyalty}</small></button>
                 ))}
               </div>
             )}

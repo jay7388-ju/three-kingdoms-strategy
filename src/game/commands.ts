@@ -45,6 +45,16 @@ export const COMMANDS: CommandInfo[] = [
 /** 대상을 골라야 하는 명령 */
 export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'marriage', 'sow', 'rumor', 'forge', 'upgrade'];
 
+/** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
+export const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
+  farm: (o) => o.stats.politics, trade: (o) => o.stats.politics, wall: (o) => o.stats.politics, fortify: (o) => o.stats.politics, promote: (o) => o.stats.politics,
+  forge: (o) => o.stats.intelligence, upgrade: (o) => o.stats.leadership, train: (o) => o.stats.leadership, draft: (o) => o.stats.charisma,
+  search: (o) => (o.stats.intelligence + o.stats.charisma) / 2, recruit: (o) => o.stats.charisma,
+  alliance: (o) => (o.stats.politics + o.stats.charisma) / 2, truce: (o) => (o.stats.politics + o.stats.charisma) / 2,
+  marriage: (o) => (o.stats.politics + o.stats.charisma) / 2,
+  sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence,
+};
+
 /** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
 export function costOf(c: City, cmd: CommandId, target?: string): number {
   if (cmd === 'fortify') return WALL_UPGRADE_COST[wallLevel(c)] ?? 0;
