@@ -31,7 +31,7 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'draft', label: '징병', stat: '매력', cost: RULES.draftCost, desc: '병사를 모은다. 인구가 줄고 훈련도가 내려간다' },
   { id: 'train', label: '훈련', stat: '통솔', cost: 0, desc: '병사 훈련도를 올린다' },
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
-  { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시의 재야 장수를 영입한다' },
+  { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시나 이웃 도시의 재야 장수를 영입한다. 이웃 도시면 성공률이 조금 낮다' },
   { id: 'move', label: '이동', stat: '-', cost: 0, desc: '이웃한 아군 도시로 옮긴다' },
   { id: 'alliance', label: '동맹', stat: '정치·매력', cost: DIPLO.alliance.cost, desc: `${DIPLO.alliance.months}개월 동안 서로 공격하지 않는다. 맺기 어렵다` },
   { id: 'truce', label: '휴전', stat: '정치·매력', cost: DIPLO.truce.cost, desc: `${DIPLO.truce.months}개월 동안 서로 공격하지 않는다` },
@@ -49,6 +49,21 @@ export function costOf(c: City, cmd: CommandId, target?: string): number {
   if (cmd === 'forge') return target ? ENGINE_INFO[target as Engine]?.cost ?? 0 : Math.min(...ENGINES.map((e) => ENGINE_INFO[e].cost));
   if (cmd === 'upgrade') return target ? TIER_COST[tiersOf(c)[target as Arm]] ?? 0 : Math.min(...ARMS.map((a) => TIER_COST[tiersOf(c)[a]] ?? Infinity));
   return COMMANDS.find((x) => x.id === cmd)?.cost ?? 0;
+}
+
+/** 이 도시에서 등용할 수 있는 찾아낸 재야 장수. 이 도시 사람이 먼저, 그다음이 이웃 도시(주인은 상관없다) */
+export function recruitTargets(s: GameState, c: City): Officer[] {
+  const free = s.officers.filter((o) => !o.forceId && !o.hidden && !o.captiveOf);
+  return [c.id, ...c.neighbors].flatMap((id) => free.filter((o) => o.cityId === id));
+}
+
+/** 등용 성공 확률. 다른 도시에 있는 장수는 조금 어렵다 */
+export function recruitChance(s: GameState, o: Officer, t: Officer): number {
+  const ruler = rulerOf(s, o.forceId!);
+  const p = 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300
+    + (hasSkill(o, 'virtue') ? 0.1 : 0) + (hasPartnerIn(s, t.id, o.forceId) ? BOND_RULES.persuadeTo : 0)
+    - (t.cityId === o.cityId ? 0 : RULES.recruitFarPenalty);
+  return Math.max(0.05, Math.min(0.95, p));
 }
 
 export interface CommandResult {
@@ -161,16 +176,16 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       return finish(s, o, `${c.name}: ${o.name}의 탐색은 성과가 없었다`, { intelligence: 1 });
     }
     case 'recruit': {
-      const t = targetId ? s.officers.find((x) => x.id === targetId) : undefined;
-      if (!t || t.forceId || t.hidden || t.captiveOf || t.cityId !== c.id) return { state, ok: false, message: '등용할 재야 장수를 골라야 한다' };
-      const ruler = rulerOf(s, o.forceId!);
-      const p = Math.max(0.05, Math.min(0.95, 0.25 + (o.stats.charisma - 50) / 100 + ruler.stats.charisma / 500 - (t.stats.charisma - 50) / 300 + (hasSkill(o, 'virtue') ? 0.1 : 0) + (hasPartnerIn(s, t.id, o.forceId) ? BOND_RULES.persuadeTo : 0)));
-      if (nextRandom(s) < p) {
+      const t = recruitTargets(s, c).find((x) => x.id === targetId);
+      if (!t) return { state, ok: false, message: '이 도시나 이웃 도시의 재야 장수를 골라야 한다' };
+      const from = t.cityId === c.id ? '' : `${cityById(s, t.cityId).name}의 `;
+      if (nextRandom(s) < recruitChance(s, o, t)) {
         t.forceId = o.forceId;
+        t.cityId = c.id; // 이웃 도시에 있었으면 설득한 장수의 도시로 온다
         t.loyalty = 70 + randInt(s, 0, 15);
-        return finish(s, o, `${c.name}: ${j(t.name, '이가')} ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`, { charisma: 1 });
+        return finish(s, o, `${c.name}: ${from}${j(t.name, '이가')} ${o.name}의 설득에 응해 합류했다! (충성 ${t.loyalty})`, { charisma: 1 });
       }
-      return finish(s, o, `${c.name}: ${j(t.name, '은는')} ${o.name}의 권유를 거절했다`, { charisma: 1 });
+      return finish(s, o, `${c.name}: ${from}${j(t.name, '은는')} ${o.name}의 권유를 거절했다`, { charisma: 1 });
     }
     case 'move': {
       const dest = targetId ? s.cities.find((x) => x.id === targetId) : undefined;

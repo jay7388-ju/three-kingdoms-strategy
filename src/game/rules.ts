@@ -15,6 +15,7 @@ export const RULES = {
   starvationLoss: 0.1, // 병량이 바닥나면 병사 10% 이탈
   popGrowth: 0.004, // 월 인구 증가율 (농업 500 기준)
   maxPopulation: 800000,
+  recruitFarPenalty: 0.15, // 이웃 도시의 재야 장수를 등용할 때 깎이는 성공 확률
   leaveLoyalty: 40, // 충성도가 이보다 낮으면 떠날 수 있다
   // AI
   aiAttackRatio: 0.92, // AI끼리: 상대 전력보다 이만큼 강해야 공격한다 (8단계: 1.25 → 1.12, 9단계 2차: 장수가 늘어 수비가 단단해져서 → 0.92. 공성 승률이 9할이라 조금 대담해도 된다)

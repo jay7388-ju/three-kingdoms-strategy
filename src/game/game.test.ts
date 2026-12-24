@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import scenarioData from '../data/scenario-189.json';
 import type { Scenario } from '../data/types';
-import { canCommand, runCommand } from './commands';
+import { canCommand, recruitChance, recruitTargets, runCommand } from './commands';
 import { RULES } from './rules';
 import { cityById, createGame, endTurn, officerById } from './state';
 
@@ -69,6 +69,30 @@ describe('인사', () => {
       s = endTurn(runCommand(s, 'caocao', 'recruit', 'xunyu').state);
     }
     expect(officerById(s, 'xunyu').forceId).toBe('caocao');
+  });
+  it('이웃 도시의 재야 장수도 등용할 수 있고, 성공률은 조금 낮으며, 합류하면 설득한 장수의 도시로 온다', () => {
+    let s = fresh(3);
+    const caocao = officerById(s, 'caocao');
+    const xunyu = officerById(s, 'xunyu'); // 주인이 다른 이웃 허창에 숨어 있다
+    expect(cityById(s, 'chenliu').neighbors).toContain(xunyu.cityId);
+    expect(runCommand(s, 'caocao', 'recruit', 'xunyu').ok).toBe(false); // 아직 못 찾은 사람
+    xunyu.hidden = false;
+    expect(recruitTargets(s, cityById(s, 'chenliu')).map((o) => o.id)).toContain('xunyu');
+    const far = recruitChance(s, caocao, xunyu);
+    expect(recruitChance(s, caocao, { ...xunyu, cityId: 'chenliu' }) - far).toBeCloseTo(RULES.recruitFarPenalty);
+    for (let i = 0; i < 30 && !officerById(s, 'xunyu').forceId; i++) {
+      s = { ...runCommand(s, 'caocao', 'recruit', 'xunyu').state, acted: [] };
+    }
+    expect(officerById(s, 'xunyu')).toMatchObject({ forceId: 'caocao', cityId: 'chenliu' });
+  });
+  it('이웃하지 않은 도시의 재야 장수는 등용할 수 없다', () => {
+    const s = fresh();
+    const t = officerById(s, 'xunyu');
+    t.hidden = false;
+    t.cityId = s.cities.find((c) => c.id !== 'chenliu' && !c.neighbors.includes('chenliu'))!.id;
+    const r = runCommand(s, 'caocao', 'recruit', 'xunyu');
+    expect(r.ok).toBe(false);
+    expect(r.state).toBe(s);
   });
   it('이동은 이웃한 아군 도시로만 된다', () => {
     const s = fresh();
