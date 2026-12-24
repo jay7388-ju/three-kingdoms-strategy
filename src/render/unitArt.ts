@@ -1,7 +1,7 @@
 // 병종 그림 (jay가 제미나이로 만든 그림, scripts/battle/units.py로 다듬음).
 // 파란 옷·술 장식을 세력색으로 물들이고, 장수는 둥근 초상화 메달로 만든다.
 import type { UnitType } from '../battle/types';
-import { portraitUrl, type PortraitInput } from './portrait';
+import { headCrop, portraitUrl, type PortraitInput } from './portrait';
 
 const CELL = { w: 216, h: 180 }; // scripts/battle/units.py와 같아야 한다
 /** 병종이 놓인 [줄, 칸]. 병사 줄은 단계만큼 오른쪽 칸을 쓴다 */
@@ -24,21 +24,21 @@ export async function loadUnitArt(faces: PortraitInput[]) {
     atlas ? null : loadImage(`${import.meta.env.BASE_URL}battle/units.webp`).then((im) => { atlas = im; }),
     ...faces.filter((f) => !medals.has(f.id)).map(async (f) => {
       const im = await loadImage(portraitUrl(f));
-      if (im) medals.set(f.id, medal(im));
+      if (im) medals.set(f.id, medal(im, f.id));
     }),
   ]);
 }
 
 /** 초상화의 얼굴 부분만 둥글게 자른다 (Portrait의 head와 같은 자리) */
-function medal(im: HTMLImageElement): HTMLCanvasElement {
-  const size = 96, w = size / 0.44;
+function medal(im: HTMLImageElement, id: string): HTMLCanvasElement {
+  const size = 96, crop = headCrop(id), w = size / crop.size;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
   g.beginPath();
   g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
   g.clip();
-  g.drawImage(im, -0.28 * w, -0.3 * w * 1.25, w, w * 1.25);
+  g.drawImage(im, -crop.x * w, -crop.y * w * 1.25, w, w * 1.25);
   return c;
 }
 

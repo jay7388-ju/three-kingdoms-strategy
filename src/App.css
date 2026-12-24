@@ -623,9 +623,6 @@ html, body { overflow-x: clip; }
 .ng-lords.short .ng-lord img { height: clamp(84px, 14vh, 230px); } /* 아래에 보상 고르기가 들어갈 자리 */
 .ng-lord:hover img { opacity: 1; }
 .ng-face { display: block; flex: none; }
-/* 아직 그림이 없는 군주: 코드 초상화의 밝은 종이를 다른 그림처럼 어두운 갈색으로 눌러 준다 */
-.ng-face.drawn { background: radial-gradient(circle at 50% 45%, #8a6a45, #2e2117 85%); }
-.ng-face.drawn img { mix-blend-mode: multiply; }
 .ng-lord-text { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; padding: 9px 12px 11px; }
 .ng-lord b { font: 400 22px/1.3 var(--title-font); }
 .ng-lord small { font-size: 13px; color: #e3cfa4; }
