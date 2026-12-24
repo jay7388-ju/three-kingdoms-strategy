@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Application, Assets, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
+import { cityLevel } from '../game/cityLevel';
 import { isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
-import { SEASON_TINT, castleKind, castleSize, drawCastle, drawOwnGround, drawOwnPlate, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
+import { SEASON_TINT, castleSize, drawCastle, drawOwnGround, drawOwnPlate, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -516,6 +517,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       stroke: { color: INK, width: 3.5, join: 'round' },
     });
     const lentLabel = new TextStyle({ fontFamily: FONT, fontSize: 15, fill: INK, fontWeight: '700' });
+    const levelText = new TextStyle({ fontFamily: 'system-ui, sans-serif', fontSize: 11, fill: 0xffffff, fontWeight: '800' });
     const meId = playerForce(state).id;
     const capitals = new Set(state.officers.filter((o) => isRuler(state, o.id)).map((o) => o.cityId));
     // 내 성은 맨 나중에 그려 이웃 성의 그림이나 이름표에 가리지 않게 한다
@@ -535,13 +537,17 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
         if (twice) propsRef.current.onEnterCity?.(c.id);
       });
       const g = new Graphics();
-      const kind = castleKind(c, capitals.has(c.id));
-      const s = castleSize(kind);
-      if (mine) drawOwnGround(g, kind, !!c.delegated);
+      const lv = cityLevel(c);
+      const s = castleSize(lv);
+      if (mine) drawOwnGround(g, lv, !!c.delegated);
       if (c.id === selectedCityId) g.circle(0, -2, s + 9).fill({ color: 0xfff6dc, alpha: 0.6 }).stroke({ width: 3, color: 0xa8322d });
-      drawCastle(g, kind, colorOf(c.forceId));
+      drawCastle(g, lv, capitals.has(c.id), colorOf(c.forceId));
       g.hitArea = new Rectangle(-s - 4, -s - 14, s * 2 + 8, s * 2 + 22);
       node.addChild(g);
+      const badge = new Text({ text: String(lv), style: levelText, resolution: 4 });
+      badge.anchor.set(0.5);
+      badge.position.set(0, 7.5);
+      node.addChild(badge);
       // 이름표 자리: 가까운 도시와 겹치지 않게 아래·오른쪽·왼쪽·위 중에서 고른다
       const spot = labelSpots(state.cities).get(c.id) ?? LABEL_SPOTS[0];
       const lx = spot.x + (mine ? Math.sign(spot.x) * 8 : 0); // 명패는 테두리만큼 성에서 더 떨어뜨린다
@@ -572,6 +578,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       <div className="map-legend">
         <span><i className="own" />직접 통치 {mine.length - lent}</span>
         {lent > 0 && <span><i className="lent" />AI에게 맡김 {lent}</span>}
+        <span><i className="lv">3</i>도시 레벨</span>
       </div>
     </>
   );

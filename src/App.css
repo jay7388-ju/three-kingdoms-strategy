@@ -708,4 +708,5 @@ html, body { overflow-x: clip; }
 .map-legend { position: absolute; left: 10px; top: 10px; display: flex; gap: 12px; padding: 5px 10px; font-size: 13px; font-weight: 700; color: #2b2520; background: rgba(243, 233, 210, 0.88); border: 1px solid #8a7452; border-radius: 4px; pointer-events: none; }
 .map-legend i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: 50%; }
 .map-legend .own { background: #ffe08a; border: 2.5px solid #ffcf3f; outline: 1px solid #2b2520; }
+.map-legend .lv { width: 15px; height: 15px; font: 800 11px/15px system-ui, sans-serif; text-align: center; color: #fff; background: #2b2520; border-radius: 3px; }
 .map-legend .lent { background: #eef2f5; border: 2px dashed #6f8292; }

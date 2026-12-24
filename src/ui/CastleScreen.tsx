@@ -5,14 +5,14 @@ import { BUILDINGS } from './buildings';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
-import { devCaps } from '../data/terrain';
+import { cityCaps, promotion } from '../game/cityLevel';
 import { RULES } from '../game/rules';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
-import { BuildingCrop, Meter, OfficerRow, StatTile, UnitCard } from './castleParts';
+import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
 import { OfficerDialog } from './OfficerDialog';
 import { commandTargets, TARGET_PROMPT } from './commandTargets';
 import './castle.css';
@@ -25,11 +25,11 @@ import './castle.css';
 
 
 /** 단추 대신 그림 카드로 고르는 명령 */
-const CARD_CMDS: CommandId[] = ['forge', 'upgrade'];
+const CARD_CMDS: CommandId[] = ['forge', 'upgrade', 'promote'];
 
 /** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
 const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
-  farm: (o) => o.stats.politics, trade: (o) => o.stats.politics, wall: (o) => o.stats.politics, fortify: (o) => o.stats.politics,
+  farm: (o) => o.stats.politics, trade: (o) => o.stats.politics, wall: (o) => o.stats.politics, fortify: (o) => o.stats.politics, promote: (o) => o.stats.politics,
   forge: (o) => o.stats.intelligence, upgrade: (o) => o.stats.leadership, train: (o) => o.stats.leadership, draft: (o) => o.stats.charisma,
   search: (o) => (o.stats.intelligence + o.stats.charisma) / 2, recruit: (o) => o.stats.charisma,
   alliance: (o) => (o.stats.politics + o.stats.charisma) / 2, truce: (o) => (o.stats.politics + o.stats.charisma) / 2,
@@ -55,7 +55,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const ours = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !o.captiveOf);
   const free = ours.filter((o) => !state.acted.includes(o.id));
   const season = seasonKey(state.month);
-  const caps = devCaps(city);
+  const caps = cityCaps(city);
   const lv = wallLevel(city);
   const dmg = fortDamage(city);
   const selected = ours.find((o) => o.id === officerId) ?? null;
@@ -121,7 +121,8 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
         <header className="castle-title">
           <span className="castle-flag" style={{ background: color }} aria-hidden>{force?.name.slice(0, 1)}</span>
           <h2>{city.name}</h2>
-          <small>{force?.name} · {WALL_LEVELS[lv - 1].name}<br />성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
+          <LevelBadge city={city} />
+          <small>{force?.name} · {WALL_LEVELS[lv - 1].name} · 성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
           {bld && <button className="mini-btn castle-back" onClick={() => { setBld(null); choose(null); }}>건물 목록</button>}
         </header>
         <div className="res-grid">
@@ -148,6 +149,14 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
             {mode === 'code'
               ? <div className="bld-banner plain"><div className="bld-name"><h3>{b.name}</h3><p>{b.desc}</p></div></div>
               : <div className="bld-banner"><BuildingCrop id={bld!} ratio={3.3} span={470} season={season}><div className="bld-name"><h3>{b.name}</h3><p>{b.desc}</p></div></BuildingCrop></div>}
+            {bld === 'office' && (
+              <PromotionBox city={city}>
+                <button className={`promo-btn ${cmd === 'promote' ? 'on' : ''}`} disabled={!!whyCmd('promote')} onClick={() => choose(cmd === 'promote' ? null : 'promote')}>
+                  승격 <small>금 {(promotion(city)?.info.cost ?? 0).toLocaleString()}</small>
+                </button>
+                {whyCmd('promote') && <p className="promo-why">{whyCmd('promote')}</p>}
+              </PromotionBox>
+            )}
             {bld === 'fields' && <Meter label="농업" value={city.agriculture} cap={caps.agriculture} note={`7월에 병량 +${foodHarvest(city).toLocaleString()}`} />}
             {bld === 'market' && <Meter label="상업" value={city.commerce} cap={caps.commerce} note={`매달 금 +${goldIncome(city).toLocaleString()}`} />}
             {bld === 'barracks' && <Meter label="훈련" value={city.training} cap={100} note={`병력 ${city.troops.toLocaleString()}`} />}

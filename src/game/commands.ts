@@ -5,13 +5,14 @@ import { cityById, isRuler, officerById, rulerOf, type GameState } from './state
 import { j } from './josa';
 import { DIPLO, rumor, sendEnvoy, sow } from './diplomacy';
 import { devCaps } from '../data/terrain';
+import { CITY_LEVELS, LEVEL_FOR_STAGE, cityCaps, cityLevel, levelDraft, maxCityLevel, promotion } from './cityLevel';
 import { BOND_RULES, hasPartnerIn } from './bonds';
 import { isRecluse } from './story';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote';
 
 export interface CommandInfo {
   id: CommandId;
@@ -28,6 +29,7 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'fortify', label: '성 개축', stat: '정치', cost: 0, desc: '성을 한 단계 높인다 (토성 → 석성 → 견고한 성). 성문·성벽 내구도가 크게 오른다' },
   { id: 'forge', label: '병기 제작', stat: '지력', cost: 0, desc: '공성 병기를 만든다. 충차는 성문을, 발석차는 멀리서 성벽과 적을 친다' },
   { id: 'upgrade', label: '병종 강화', stat: '통솔', cost: 0, desc: '이 도시의 창병·기병·궁병 중 하나를 한 단계 높인다. 높은 단계는 출진 병량이 더 든다' },
+  { id: 'promote', label: '승격', stat: '정치', cost: 0, desc: '도시 레벨을 하나 올린다. 농업·상업·인구가 기준을 넘어야 한다' },
   { id: 'draft', label: '징병', stat: '매력', cost: RULES.draftCost, desc: '병사를 모은다. 인구가 줄고 훈련도가 내려간다' },
   { id: 'train', label: '훈련', stat: '통솔', cost: 0, desc: '병사 훈련도를 올린다' },
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
@@ -46,6 +48,7 @@ export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce'
 /** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
 export function costOf(c: City, cmd: CommandId, target?: string): number {
   if (cmd === 'fortify') return WALL_UPGRADE_COST[wallLevel(c)] ?? 0;
+  if (cmd === 'promote') return promotion(c)?.info.cost ?? 0;
   if (cmd === 'forge') return target ? ENGINE_INFO[target as Engine]?.cost ?? 0 : Math.min(...ENGINES.map((e) => ENGINE_INFO[e].cost));
   if (cmd === 'upgrade') return target ? TIER_COST[tiersOf(c)[target as Arm]] ?? 0 : Math.min(...ARMS.map((a) => TIER_COST[tiersOf(c)[a]] ?? Infinity));
   return COMMANDS.find((x) => x.id === cmd)?.cost ?? 0;
@@ -72,6 +75,12 @@ export interface CommandResult {
   message: string;
 }
 
+/** 도시 레벨이 낮아 아직 올릴 수 없는 단계면 그 까닭 (stage = 올라갈 병종·성 단계) */
+export function stageLock(c: City, stage: number): string | null {
+  const need = LEVEL_FOR_STAGE[stage - 1] ?? 1;
+  return cityLevel(c) < need ? `도시 레벨 ${need}(${CITY_LEVELS[need - 1].name})부터 할 수 있다` : null;
+}
+
 /** 명령을 내릴 수 있는지 확인. 안 되면 이유를 돌려준다. */
 export function canCommand(s: GameState, officerId: string, cmd: CommandId, target?: string): string | null {
   const o = officerById(s, officerId);
@@ -80,13 +89,25 @@ export function canCommand(s: GameState, officerId: string, cmd: CommandId, targ
   if (cmd !== 'reward' && s.acted.includes(o.id)) return '이번 달에 이미 명령을 받았다';
   const cost = cmd === 'reward' ? RULES.rewardCost : costOf(c, cmd, target);
   if (cmd === 'fortify' && wallLevel(c) >= 3) return '이미 가장 높은 성이다';
+  if (cmd === 'fortify' && stageLock(c, wallLevel(c) + 1)) return stageLock(c, wallLevel(c) + 1);
+  if (cmd === 'promote') {
+    const p = promotion(c);
+    if (!p) return `${j(c.name, '은는')} 이미 가장 높은 레벨이다 (최고 ${maxCityLevel(c)})`;
+    const lack = p.needs.filter((n) => !n.ok);
+    if (lack.length) return `${lack.map((n) => `${n.label} ${n.need.toLocaleString()}`).join(', ')} 이상이어야 한다`;
+  }
   if (cmd === 'upgrade' && ARMS.every((a) => tiersOf(c)[a] >= 3)) return '모든 병종이 이미 최고 단계다';
   if (cmd === 'upgrade' && target && tiersOf(c)[target as Arm] >= 3) return `${TIER_NAMES[target as Arm][2]}는 이미 최고 단계다`;
+  if (cmd === 'upgrade') {
+    const locks = (target ? [target as Arm] : ARMS.filter((a) => tiersOf(c)[a] < 3)).map((a) => stageLock(c, tiersOf(c)[a] + 1));
+    if (locks.every((x) => x)) return locks[0];
+  }
   if (cmd === 'forge' && ENGINES.reduce((a, e) => a + enginesOf(c)[e], 0) >= 6) return '병기를 더 둘 곳이 없다 (최대 6대)';
   if (c.gold < cost) return `금이 부족하다 (${cost} 필요)`;
-  const caps = devCaps(c);
-  if (cmd === 'farm' && c.agriculture >= caps.agriculture) return `이 땅의 농업 상한(${caps.agriculture})에 이르렀다`;
-  if (cmd === 'trade' && c.commerce >= caps.commerce) return `이 땅의 상업 상한(${caps.commerce})에 이르렀다`;
+  const caps = cityCaps(c), land = devCaps(c);
+  const capWhy = (name: string, cap: number, top: number) => (cap < top && cityLevel(c) < maxCityLevel(c) ? `지금 레벨의 ${name} 상한(${cap})에 이르렀다. 승격하면 더 올릴 수 있다` : cap < top ? `이 도시의 ${name} 상한(${cap})에 이르렀다` : `이 땅의 ${name} 상한(${cap})에 이르렀다`);
+  if (cmd === 'farm' && c.agriculture >= caps.agriculture) return capWhy('농업', caps.agriculture, land.agriculture);
+  if (cmd === 'trade' && c.commerce >= caps.commerce) return capWhy('상업', caps.commerce, land.commerce);
   if (cmd === 'wall' && c.defense >= caps.defense && !c.fortDamage) return '방어가 이미 최대이고 부서진 곳도 없다';
   if (cmd === 'train' && c.training >= 100) return '훈련도가 이미 최대다';
   if (cmd === 'draft' && c.population < 20000) return '인구가 너무 적다';
@@ -126,9 +147,9 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       c.gold -= RULES.devCost;
       const key = cmd === 'farm' ? 'agriculture' : cmd === 'trade' ? 'commerce' : 'defense';
       const before = c[key];
-      const cap = devCaps(c)[key];
+      const cap = cityCaps(c)[key];
       const skill = cmd === 'farm' ? 'farming' : cmd === 'trade' ? 'commerce' : 'builder';
-      const gain = Math.round(devGain(s, o, before, cap) * (hasSkill(o, skill) ? 1.3 : 1));
+      const gain = Math.round(devGain(s, o, before, devCaps(c)[key]) * (hasSkill(o, skill) ? 1.3 : 1));
       c[key] = Math.min(cap, before + gain);
       const name = cmd === 'farm' ? '농업' : cmd === 'trade' ? '상업' : '방어';
       let fixed = '';
@@ -140,7 +161,7 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
     }
     case 'draft': {
       c.gold -= RULES.draftCost;
-      const want = Math.round((RULES.draftBase + o.stats.charisma * RULES.draftPerCharisma) * (hasSkill(o, 'fame') ? 1.25 : 1));
+      const want = Math.round((RULES.draftBase + o.stats.charisma * RULES.draftPerCharisma) * (hasSkill(o, 'fame') ? 1.25 : 1) * levelDraft(c));
       const got = Math.min(want, Math.floor(c.population * RULES.draftMaxPopShare));
       c.training = Math.floor((c.training * c.troops) / (c.troops + got));
       c.troops += got;
@@ -209,6 +230,12 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       c.wallLevel = lv + 1;
       c.fortDamage = undefined;
       return finish(s, o, `${c.name}: ${o.name}의 감독으로 성을 ${j(WALL_LEVELS[lv].name, '으로')} 개축했다!`, { politics: 1 });
+    }
+    case 'promote': {
+      const p = promotion(c)!;
+      c.gold -= p.info.cost;
+      c.level = p.level;
+      return finish(s, o, `${j(c.name, '이가')} 레벨 ${p.level} ${j(p.info.name, '으로')} 승격했다! ${p.info.perk}`, { politics: 1 });
     }
     case 'forge': {
       const e = targetId as Engine;

@@ -10,31 +10,53 @@ const WALL_SHADE = 0xbfae8a;
 const ROOF = 0x3a332d;
 const GOLD = 0xc9a24a;
 
-export type CastleKind = 'small' | 'big' | 'capital';
-
-export const castleKind = (c: City, capital: boolean): CastleKind =>
-  capital ? 'capital' : c.population >= 300000 ? 'big' : 'small';
-
 /** 내 성 표시 색: 직접 다스리는 성은 금빛, AI에게 맡긴 성은 은빛 */
 const OWN_GOLD = 0xffcf3f;
 const OWN_SILVER = 0x9fb0be;
 
+/** 레벨 1~5의 성벽 반너비 */
+const HALF = [10, 12, 14, 15, 17];
 /** 성 아이콘의 반지름 (선택 고리·이름 위치에 쓴다) */
-export const castleSize = (k: CastleKind) => (k === 'capital' ? 17 : k === 'big' ? 15 : 12);
+export const castleSize = (level: number) => HALF[level - 1] + 1;
 
-/** 성 아이콘을 (0,0) 기준으로 그린다. color = 세력색 (공백지는 null) */
-export function drawCastle(g: Graphics, kind: CastleKind, color: number | null) {
-  const flag = color ?? 0xa8a096;
-  const w = kind === 'small' ? 11 : kind === 'big' ? 14 : 16;
+/** 겹지붕 전각. 군주가 있으면 붉은 기둥, 아니면 흰 벽 */
+function drawHall(g: Graphics, tiers: number, red: boolean, gold: boolean) {
+  const wall = red ? 0xa8322d : WALL;
+  let y = -4;
+  for (let i = 0; i < tiers; i++) {
+    const w = 7 - i * 1.8, h = i === 0 ? 8 : 5;
+    g.rect(-w, y - h, w * 2, h).fill(wall).stroke({ width: 1.1, color: INK });
+    y -= h;
+    g.moveTo(-w - 5, y + 1).quadraticCurveTo(0, y - 3, w + 5, y + 1).lineTo(w + 1, y - 4).lineTo(-w - 1, y - 4).closePath().fill(ROOF);
+    y -= 4;
+  }
+  if (gold) g.moveTo(-5, y).lineTo(5, y).stroke({ width: 1.8, color: GOLD });
+  return y;
+}
+
+/**
+ * 성 아이콘을 (0,0) 기준으로 그린다. color = 세력색 (공백지는 null).
+ * 레벨이 오르면 모양이 자란다: 1 낮은 담 / 2 귀퉁이 치 / 3 망루 / 4 이층 전각 / 5 겹성벽과 삼층 전각.
+ * 군주가 머무는 성은 레벨과 상관없이 전각이 붉고 용마루가 금빛이다. 문 앞의 먹빛 팻말이 레벨이다
+ */
+export function drawCastle(g: Graphics, level: number, capital: boolean, color: number | null) {
+  const w = HALF[level - 1];
   // 땅에 번진 세력색 그림자
   g.ellipse(0, 9, w + 7, 6).fill({ color: color ?? INK, alpha: color === null ? 0.18 : 0.45 });
+  const tiers = level >= 5 ? 3 : level === 4 || capital ? 2 : 0;
+  const top = level === 1 ? 0 : -3; // 고을은 담이 낮다
+  // 뒤쪽 성벽 (도성의 겹성벽)
+  if (level >= 5) {
+    g.rect(-w + 3, -9, w * 2 - 6, 8).fill(WALL_SHADE).stroke({ width: 1.2, color: INK });
+    for (let x = -w + 3; x < w - 5; x += 5) g.rect(x, -11, 3, 2.5).fill(WALL_SHADE).stroke({ width: 0.8, color: INK });
+  }
+  const peak = tiers ? drawHall(g, tiers, capital, capital || level >= 5) : -13;
   // 성벽
-  g.rect(-w, -3, w * 2, 11).fill(WALL).stroke({ width: 1.6, color: INK });
+  g.rect(-w, top, w * 2, 8 - top).fill(WALL).stroke({ width: 1.6, color: INK });
   g.rect(-w, 5, w * 2, 3).fill(WALL_SHADE);
-  for (let x = -w; x < w - 1; x += 5) g.rect(x, -6, 3, 3).fill(WALL).stroke({ width: 1, color: INK });
-  // 성문
-  g.moveTo(-3, 8).lineTo(-3, 3).arc(0, 3, 3, Math.PI, 0).lineTo(3, 8).closePath().fill(INK);
-  if (kind === 'big' || kind === 'capital') {
+  if (level > 1) for (let x = -w; x < w - 1; x += 5) g.rect(x, -6, 3, 3).fill(WALL).stroke({ width: 1, color: INK });
+  if (level === 2) for (const sx of [-1, 1]) g.rect(sx * (w - 2) - 3, -8, 6, 16).fill(WALL).stroke({ width: 1.3, color: INK });
+  if (level >= 3) {
     // 양쪽 망루
     for (const sx of [-1, 1]) {
       const x = sx * (w - 2);
@@ -42,34 +64,28 @@ export function drawCastle(g: Graphics, kind: CastleKind, color: number | null) 
       g.moveTo(x - 6, -12).lineTo(x, -17).lineTo(x + 6, -12).closePath().fill(ROOF);
     }
   }
-  if (kind === 'capital') {
-    // 가운데 궁궐: 두 겹 지붕, 금빛 용마루
-    g.rect(-7, -12, 14, 9).fill(0xa8322d).stroke({ width: 1.2, color: INK });
-    g.moveTo(-12, -11).quadraticCurveTo(0, -15, 12, -11).lineTo(8, -16).lineTo(-8, -16).closePath().fill(ROOF);
-    g.rect(-5, -21, 10, 5).fill(0xa8322d).stroke({ width: 1, color: INK });
-    g.moveTo(-9, -20).quadraticCurveTo(0, -23, 9, -20).lineTo(5, -25).lineTo(-5, -25).closePath().fill(ROOF);
-    g.moveTo(-5, -25).lineTo(5, -25).stroke({ width: 1.6, color: GOLD });
-  } else {
+  if (!tiers) {
     // 문루
-    g.rect(-5, -9, 10, 6).fill(WALL).stroke({ width: 1.2, color: INK });
-    g.moveTo(-8, -9).quadraticCurveTo(0, -12, 8, -9).lineTo(5, -13).lineTo(-5, -13).closePath().fill(ROOF);
+    g.rect(-5, top - 6, 10, 6).fill(WALL).stroke({ width: 1.2, color: INK });
+    g.moveTo(-8, top - 6).quadraticCurveTo(0, top - 9, 8, top - 6).lineTo(5, top - 10).lineTo(-5, top - 10).closePath().fill(ROOF);
   }
-  // 깃발
+  // 깃발: 전각이 있으면 그 위에, 없으면 오른쪽 끝에
   if (color !== null) {
-    const fx = kind === 'capital' ? 0 : w - 2, top = kind === 'capital' ? -42 : kind === 'big' ? -34 : -28;
-    const base = kind === 'capital' ? -25 : kind === 'big' ? -17 : -12;
-    g.moveTo(fx, base).lineTo(fx, top).stroke({ width: 1.6, color: INK });
-    g.moveTo(fx, top).quadraticCurveTo(fx + 8, top + 1, fx + 15, top + 3).lineTo(fx + 13, top + 7).quadraticCurveTo(fx + 7, top + 9, fx, top + 10).closePath()
-      .fill(flag).stroke({ width: 1, color: INK });
+    const fx = tiers ? 0 : w - 2, base = tiers ? peak : level === 3 ? -17 : level === 2 ? -8 : 0, head = base - (tiers ? 16 : 17);
+    g.moveTo(fx, base).lineTo(fx, head).stroke({ width: 1.6, color: INK });
+    g.moveTo(fx, head).quadraticCurveTo(fx + 8, head + 1, fx + 15, head + 3).lineTo(fx + 13, head + 7).quadraticCurveTo(fx + 7, head + 9, fx, head + 10).closePath()
+      .fill(color).stroke({ width: 1, color: INK });
   }
+  // 레벨 팻말 (숫자는 MapView가 얹는다)
+  g.roundRect(-6, 1.5, 12, 12, 2.5).fill(INK).stroke({ width: 1.2, color: 0xf3e9d2 });
 }
 
 /**
  * 내 성의 바닥 표시 (성 그림보다 먼저 그린다). 세력색은 이웃과 비슷할 수 있어 금빛은 내 성에만 쓴다.
  * 직접 다스리는 성: 금빛 후광과 굵은 금테 / AI에게 맡긴 성: 후광 없이 가는 은빛 점선 테
  */
-export function drawOwnGround(g: Graphics, kind: CastleKind, delegated: boolean) {
-  const rx = castleSize(kind) + 13, ry = rx * 0.5, cy = 5;
+export function drawOwnGround(g: Graphics, level: number, delegated: boolean) {
+  const rx = castleSize(level) + 13, ry = rx * 0.5, cy = 5;
   if (delegated) {
     g.ellipse(0, cy, rx, ry).fill({ color: 0xeef2f5, alpha: 0.3 });
     const n = 14;

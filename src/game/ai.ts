@@ -22,6 +22,8 @@ function chooseCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; tar
   if (free && o.stats.charisma >= 60) return { cmd: 'recruit', target: free.id };
   // 병량이 1년을 못 버티면 농업
   if (c.food < (c.troops / RULES.troopsPerFood) * 8 && ok('farm')) return { cmd: 'farm' };
+  // 조건과 금이 되면 도시를 승격한다
+  if (ok('promote') && nextRandom(s) < 0.5) return { cmd: 'promote' };
   // 접경이면 병력과 훈련
   const wantTroops = border ? 15000 + c.population / 20 : 6000;
   if (c.troops < wantTroops && ok('draft') && o.stats.charisma >= 50) return { cmd: 'draft' };
@@ -34,8 +36,8 @@ function chooseCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; tar
     if (roll < 0.15 && wallLevel(c) < 3 && c.gold > 4000 && okT('fortify')) return { cmd: 'fortify' };
     if (roll < 0.55) {
       const arm = suggestType(o);
-      const pick = tiersOf(c)[arm] < 3 ? arm : ARMS.find((a) => tiersOf(c)[a] < 3);
-      if (pick && okT('upgrade', pick)) return { cmd: 'upgrade', target: pick };
+      const pick = [arm, ...ARMS].find((a) => okT('upgrade', a));
+      if (pick) return { cmd: 'upgrade', target: pick };
     }
     // 이웃 적 도시가 석성 이상이면 병기를 갖춘다
     const hard = c.neighbors.some((n) => { const x = cityById(s, n); return x.forceId !== c.forceId && wallLevel(x) >= 2; });

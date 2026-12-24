@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { UnitType } from '../battle/types';
-import type { Officer } from '../data/types';
+import type { City, Officer } from '../data/types';
+import { capsAt, cityCaps, cityLevel, levelInfo, maxCityLevel, promotion, LEVEL_RULES } from '../game/cityLevel';
 import { officerGrade } from '../game/officers';
 import { isRuler, type GameState } from '../game/state';
 import { loadUnitArt, troopArt } from '../render/unitArt';
@@ -77,6 +78,35 @@ export function Meter({ label, value, cap, note }: { label: string; value: numbe
     <div className="meter">
       <span>{label} <b>{value}</b> / {cap}</span><small>{note}</small>
       <i><u style={{ width: `${Math.min(100, (value / Math.max(1, cap)) * 100)}%` }} /></i>
+    </div>
+  );
+}
+
+/** 도시 레벨 표지 */
+export function LevelBadge({ city }: { city: City }) {
+  return <span className="lv-badge"><b>{cityLevel(city)}</b>{levelInfo(city).name}</span>;
+}
+
+/** 다음 레벨: 조건을 얼마나 채웠는지와 승격하면 좋아지는 점. children은 승격 단추 */
+export function PromotionBox({ city, children }: { city: City; children?: ReactNode }) {
+  const p = promotion(city);
+  if (!p) return <div className="promo"><p className="promo-head"><LevelBadge city={city} /><small>이 도시의 최고 레벨이에요</small></p></div>;
+  const now = cityCaps(city), next = capsAt(city, p.level);
+  const more = (['agriculture', 'commerce'] as const).filter((k) => next[k] > now[k]).map((k) => `${k === 'agriculture' ? '농업' : '상업'} 상한 ${now[k]} → ${next[k]}`);
+  return (
+    <div className="promo">
+      <p className="promo-head"><LevelBadge city={city} /><span aria-hidden>→</span><b>{p.level} {p.info.name}</b><small>최고 {maxCityLevel(city)}</small></p>
+      <ul className="promo-needs">
+        {p.needs.map((n) => (
+          <li key={n.label} className={n.ok ? 'ok' : ''}>
+            <span>{n.ok ? '✓ ' : ''}{n.label}</span>
+            <i><u style={{ width: `${Math.min(100, (n.now / n.need) * 100)}%` }} /></i>
+            <small>{n.now.toLocaleString()} / {n.need.toLocaleString()}</small>
+          </li>
+        ))}
+      </ul>
+      <p className="promo-gain">승격하면 {[...more, `수입·수확 +${Math.round(LEVEL_RULES.income * 100)}%p`, p.info.perk].join(' · ')}</p>
+      {children}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // 전체 점검: 두 시나리오 × 난이도 × 여러 세력으로 오래 돌리며 상태가 어긋나지 않는지 본다
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../data/scenarios';
-import { devCaps } from '../data/terrain';
+import { cityCaps, maxCityLevel } from './cityLevel';
 import { startNextPending } from './ai';
 import { autoBattleKeepPlayer } from './autoplay';
 import { ITEM_RULES } from './items';
@@ -54,10 +54,11 @@ function check(s: GameState, tag: string) {
     for (const k of ['gold', 'food', 'troops', 'population', 'agriculture', 'commerce', 'defense', 'training'] as const) {
       expect(Number.isFinite(c[k]) && c[k] >= 0, `${at} ${c.name} ${k}=${c[k]}`).toBe(true);
     }
-    const cap = devCaps(c);
+    const cap = cityCaps(c);
     expect(c.agriculture <= cap.agriculture && c.commerce <= cap.commerce, `${at} ${c.name} 개발 상한`).toBe(true);
     expect(c.training <= 100, `${at} ${c.name} 훈련`).toBe(true);
     if (c.forceId) expect(forceIds.has(c.forceId), `${at} ${c.name} 주인`).toBe(true);
+    expect(c.level! >= 1 && c.level! <= maxCityLevel(c), `${at} ${c.name} 도시 레벨 ${c.level}`).toBe(true);
     // 9~10단계: 성 단계·파손·병종·병기·위임
     const lv = c.wallLevel ?? 1;
     expect(lv >= 1 && lv <= 3, `${at} ${c.name} 성 단계 ${lv}`).toBe(true);
