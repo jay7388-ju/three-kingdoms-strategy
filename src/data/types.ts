@@ -61,7 +61,8 @@ export interface City {
   engines?: Partial<Record<'ram' | 'catapult', number>>; // 공성 병기 보유 수
   level?: number; // 도시 레벨 1~5 (src/game/cityLevel.ts)
   levelLostAt?: number; // 함락되어 레벨이 떨어진 때의 monthsPlayed
-  delegated?: boolean; // 플레이어가 AI에게 맡긴 도시 (내정·징병·방어를 매달 AI가 한다)
+  delegated?: number | true; // 플레이어가 AI에게 맡긴 도시. 숫자는 남은 개월 수, true는 풀 때까지 계속 (src/game/delegation.ts)
+  delegateFocus?: 'farm' | 'trade' | 'troops' | 'wall' | 'talent'; // 맡길 때 중점. 없으면 골고루
 }
 
 export interface Force {

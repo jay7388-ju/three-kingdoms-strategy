@@ -7,6 +7,8 @@ import { Portrait } from './Portrait';
 import { LevelBadge } from './castleParts';
 import { grantItem, itemsOf } from '../game/items';
 import type { City } from '../data/types';
+import { DELEGATE_TERMS, FOCUSES, focusOf, setDelegation, setFocus, termName, type Delegation } from '../game/delegation';
+import { j } from '../game/josa';
 import { runCommand, type CommandResult } from '../game/commands';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_NAMES, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { RULES } from '../game/rules';
@@ -41,18 +43,8 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
     <>
       <h2>{city.name} <LevelBadge city={city} /></h2>
       <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}
-        {mine && (
-          <label className="delegate" title="맡기면 턴 종료 때 아직 명령하지 않은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.">
-            <input type="checkbox" checked={!!city.delegated} onChange={(e) => {
-              const s = structuredClone(state);
-              const c = s.cities.find((x) => x.id === city.id)!;
-              if (e.target.checked) c.delegated = true; else delete c.delegated;
-              onResult({ state: s, ok: true, message: e.target.checked ? `${city.name}을(를) AI에게 맡겼어요. 턴 종료 때 남은 장수에게 명령을 내려요` : `${city.name} 위임을 풀었어요` });
-            }} /> AI에게 맡기기
-          </label>
-        )}
       </p>
-      {mine && city.delegated && <p className="small delegate-note">맡긴 도시예요. 직접 명령한 장수는 그대로 두고, 남은 장수만 AI가 명령해요.</p>}
+      {mine && <DelegateRow state={state} city={city} onResult={onResult} />}
       <table>
         <tbody>
           <tr><th>레벨</th><td>{cityLevel(city)} {levelInfo(city).name} <small>(이 도시의 최고 {maxCityLevel(city)})</small></td></tr>
@@ -125,5 +117,38 @@ function Bar({ v, cap }: { v: number; cap: number }) {
       {cap < RULES.maxStat && <u style={{ left: `${(cap / RULES.maxStat) * 100}%` }} />}
       <b>{v}</b>
     </span>
+  );
+}
+
+/** AI에게 맡기기: 중점과 기간을 골라 맡기고, 맡긴 동안에는 남은 달 수를 보여 준다 */
+function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | 'onResult'>) {
+  const now = city.delegated;
+  const focus = focusOf(city);
+  const pick = (term: Delegation | null) => onResult({
+    state: setDelegation(state, city.id, term), ok: true,
+    message: term === null ? `${city.name} 위임을 풀었어요`
+      : `${j(city.name, '을를')} ${term === true ? '직접 풀 때까지' : `${term}개월 동안`} AI에게 맡겼어요`,
+  });
+  return (
+    <div className={`delegate ${now ? 'on' : ''}`}>
+      <div className="delegate-row">
+        <b>{now ? `AI에게 맡김 · ${now === true ? '계속' : `${now}개월 남음`}` : 'AI에게 맡기기'}</b>
+        {now && <button onClick={() => pick(null)}>직접 통치</button>}
+      </div>
+      <div className="delegate-row">
+        <span>중점</span>
+        {FOCUSES.map((f) => (
+          <button key={f.name} className={f === focus ? 'on' : ''} aria-pressed={f === focus} title={f.desc}
+            onClick={() => onResult({ state: setFocus(state, city.id, f.id), ok: true, message: `${city.name}의 중점을 「${f.name}」${f.name === '골고루' ? '로' : '으로'} 정했어요${now ? '' : '. 기간을 고르면 맡겨요'}` })}>{f.name}</button>
+        ))}
+      </div>
+      <div className="delegate-row">
+        <span>기간</span>
+        {DELEGATE_TERMS.map((t) => (
+          <button key={String(t)} disabled={now === t} onClick={() => pick(t)}>{termName(t)}</button>
+        ))}
+      </div>
+      <p className="small">{focus.desc} {now ? '직접 명령한 장수는 그대로 두고, 남은 장수만 AI가 명령해요.' : '턴 종료 때 남은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.'}</p>
+    </div>
   );
 }
