@@ -250,6 +250,28 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
   return best;
 }
 
+/** 그 자리에서 공격이 닿는 칸들 (사거리 고리, 맵 밖은 뺀다) */
+export function rangeCells(b: BattleState, u: BattleUnit, x = u.x, y = u.y): string[] {
+  const { range, minRange } = UNIT_INFO[u.type];
+  const out: string[] = [];
+  for (let ty = Math.max(0, y - range); ty <= Math.min(b.height - 1, y + range); ty++)
+    for (let tx = Math.max(0, x - range); tx <= Math.min(b.width - 1, x + range); tx++) {
+      const d = dist({ x: tx, y: ty }, { x, y });
+      if (d >= minRange && d <= range) out.push(`${tx},${ty}`);
+    }
+  return out;
+}
+
+/** 이동한 다음 공격까지 했을 때 닿는 칸들. 이미 움직였으면 지금 자리의 사거리와 같다 */
+export function strikeCells(b: BattleState, u: BattleUnit): Set<string> {
+  const out = new Set<string>();
+  for (const key of reachable(b, u).keys()) {
+    const [x, y] = key.split(',').map(Number);
+    for (const c of rangeCells(b, u, x, y)) out.add(c);
+  }
+  return out;
+}
+
 /** 지금 자리에서 공격할 수 있는 적 */
 export function targetsFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): BattleUnit[] {
   const { range, minRange } = UNIT_INFO[u.type];

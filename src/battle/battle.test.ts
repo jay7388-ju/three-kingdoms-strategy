@@ -3,7 +3,7 @@ import scenarioData from '../data/scenario-189.json';
 import type { Scenario } from '../data/types';
 import { cityById, createGame, officerById } from '../game/state';
 import { canExpedition, resolveBattle, startExpedition } from '../game/war';
-import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, reachable, runAI, tileAt } from './battle';
+import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, strikeCells, targetsFrom, tileAt } from './battle';
 import { BATTLE } from './rules';
 import type { UnitType } from './types';
 
@@ -99,5 +99,31 @@ describe('출진과 점령', () => {
     t.battle!.result = 'attackerWin';
     t = resolveBattle(t);
     expect(cityById(t, 'beihai').forceId).toBe('liubei');
+  });
+});
+
+describe('공격 범위 표시', () => {
+  const field = (type: UnitType) => createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'xuchang', cityDefense: 0, attackers: [unit('아', type)], defenders: [unit('적', 'spear')] });
+  it('표시한 칸과 실제로 칠 수 있는 칸이 같다', () => {
+    for (const type of ['spear', 'cavalry', 'archer', 'ram', 'catapult'] as UnitType[]) {
+      const bt = field(type);
+      const [u, foe] = bt.units;
+      u.x = 6; u.y = 4;
+      const cells = new Set(rangeCells(bt, u));
+      for (let y = 0; y < bt.height; y++) for (let x = 0; x < bt.width; x++) {
+        foe.x = x; foe.y = y;
+        expect(cells.has(`${x},${y}`)).toBe(targetsFrom(bt, u).length > 0);
+      }
+    }
+  });
+  it('맵 밖은 빼고, 움직인 뒤에는 지금 자리의 사거리만 남는다', () => {
+    const bt = field('archer');
+    const u = bt.units[0];
+    for (const key of rangeCells(bt, u, 0, 0)) expect(key).not.toContain('-');
+    const to = [...reachable(bt, u).keys()].find((k) => k !== `${u.x},${u.y}`)!;
+    expect(strikeCells(bt, u).size).toBeGreaterThan(rangeCells(bt, u).length);
+    const [x, y] = to.split(',').map(Number);
+    const after = moveUnit(bt, u.id, x, y);
+    expect([...strikeCells(after, after.units[0])].sort()).toEqual(rangeCells(after, after.units[0]).sort());
   });
 });

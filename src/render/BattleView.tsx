@@ -19,6 +19,8 @@ export interface Highlight {
   attack: Set<string>; // 공격할 수 있는 적 위치
   special: Set<string>; // 계략·일기토 대상 위치
   threat?: Set<string>; // 적이 이번 차례에 닿을 수 있는 칸 (이동 + 공격 사거리)
+  strike?: Set<string>; // 고른 부대가 이동해서 칠 수 있는 칸
+  rangeFrom?: (x: number, y: number) => string[]; // 고른 부대가 그 자리에서 칠 수 있는 칸
   selected: string | null; // 선택한 부대 id
 }
 
@@ -500,9 +502,10 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; works: Container; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string; fort?: Record<number, number> } | null>(null);
+  const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
   useEffect(() => {
@@ -537,10 +540,11 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const fort = new Graphics();
       world.addChild(works, fort);
       const over = new Graphics();
+      const ring = new Graphics();
       const units = new Container();
       units.sortableChildren = true;
       const fx = new Container();
-      world.addChild(over, units, fx);
+      world.addChild(over, ring, units, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
         const p = world.toLocal(e.global);
@@ -556,7 +560,19 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       };
       fit();
       app.renderer.on('resize', fit);
-      layersRef.current = { world, over, works, fort, units, fx, app };
+      // 파란 칸에 마우스를 올리면 거기서 칠 수 있는 범위를 미리 보여 준다 (손가락은 올릴 수 없으니 뺀다)
+      const hover = (key: string | null) => {
+        if (hoverRef.current === key) return;
+        hoverRef.current = key;
+        drawRange();
+      };
+      world.on('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        const p = world.toLocal(e.global);
+        hover(`${Math.floor(p.x / T)},${Math.floor(p.y / T)}`);
+      });
+      world.on('pointerleave', () => hover(null));
+      layersRef.current = { world, over, ring, works, fort, units, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
@@ -724,6 +740,37 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     return false;
   }
 
+  /** 고른 부대의 사거리 테두리. 움직일 수 있는 칸에 마우스가 있으면 그 자리 기준으로 그린다 */
+  function drawRange() {
+    const L = layersRef.current;
+    if (!L) return;
+    L.ring.clear();
+    const { battle: b, highlight: h } = propsRef.current;
+    const u = b.units.find((v) => v.id === h.selected);
+    if (!u || !h.rangeFrom) return;
+    const at = hoverRef.current && h.move.has(hoverRef.current) ? hoverRef.current : `${u.x},${u.y}`;
+    const [cx, cy] = at.split(',').map(Number);
+    const cells = new Set(h.rangeFrom(cx, cy));
+    // 바로 옆부터 칠 수 있으면 가운데 칸에는 선을 긋지 않는다 (발석차는 못 치는 안쪽을 비워 보여 준다)
+    const inside = new Set(cells);
+    if (UNIT_INFO[u.type].minRange <= 1) inside.add(at);
+    for (const key of cells) {
+      const [x, y] = key.split(',').map(Number);
+      L.ring.rect(x * T, y * T, T, T).fill({ color: 0xd8372c, alpha: 0.16 });
+    }
+    for (const [width, color] of [[5, 0xfff1dc], [2.5, 0xc4261d]]) {
+      for (const key of inside) {
+        const [x, y] = key.split(',').map(Number);
+        const l = x * T, t = y * T;
+        if (!inside.has(`${x},${y - 1}`)) L.ring.moveTo(l, t).lineTo(l + T, t);
+        if (!inside.has(`${x},${y + 1}`)) L.ring.moveTo(l, t + T).lineTo(l + T, t + T);
+        if (!inside.has(`${x - 1},${y}`)) L.ring.moveTo(l, t).lineTo(l, t + T);
+        if (!inside.has(`${x + 1},${y}`)) L.ring.moveTo(l + T, t).lineTo(l + T, t + T);
+      }
+      L.ring.stroke({ width, color, alpha: 0.9, cap: 'round' });
+    }
+  }
+
   function draw() {
     const L = layersRef.current;
     if (!L) return;
@@ -740,6 +787,11 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const [x, y] = key.split(',').map(Number);
       L.over.rect(x * T + 1, y * T + 1, T - 2, T - 2).fill({ color: 0xe0612a, alpha: 0.3 }).stroke({ width: 1, color: 0xb8401a, alpha: 0.5 });
     }
+    if (highlight.strike) for (const key of highlight.strike) if (!highlight.move.has(key)) {
+      const [x, y] = key.split(',').map(Number);
+      L.over.rect(x * T + 2, y * T + 2, T - 4, T - 4).fill({ color: 0xe0483c, alpha: 0.24 }).stroke({ width: 1, color: 0xc4261d, alpha: 0.4 });
+    }
+    drawRange();
     for (const key of highlight.move) box(key, getSettings().units !== 'token' ? 0x6fd0ff : 0x2e86c1, getSettings().units !== 'token' ? 0.27 : 0.2, 1.5);
     for (const key of highlight.attack) box(key, 0xa8322d, 0.25, 2.5);
     for (const key of highlight.special) box(key, 0x7d3c98, 0.25, 2.5);
