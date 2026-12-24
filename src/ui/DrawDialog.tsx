@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { play } from '../audio/sound';
 import { DRAW, drawCount, drawnOfficer, drawOfficers, newDraw, type Draw } from '../game/draw';
-import { APT_NAME, aptitudeOf, FICTIONAL, ultimateOf, type AptKey, type Grade } from '../game/officers';
+import { APT_NAME, aptitudeOf, FICTIONAL, ultimateOf, type AptKey } from '../game/officers';
 import { STAT_NAME, type StatKey } from '../game/growth';
 import { j } from '../game/josa';
 import { portraitUrl } from '../render/portrait';
@@ -11,7 +11,7 @@ const STICKS = [0, 1, 2];
 const odds = (rows: [string, number][]) => rows.map(([k, v]) => `${k} ${v}%`).join(' · ');
 
 export const drawnFace = (id: string, color: string) =>
-  portraitUrl({ id, age: 22, ...drawnOfficer(id).stats, color, ruler: false, female: true });
+  portraitUrl({ id, age: 22, ...drawnOfficer(id).stats, color, ruler: false, female: drawnOfficer(id).female });
 
 /** 새 게임 장수 뽑기 창: 산가지로 인원수를 정하고, 그 수만큼 카드를 뒤집는다 */
 export function DrawDialog({ draw, color, onDraw, onClose }: { draw: Draw; color: string; onDraw: (d: Draw) => void; onClose: () => void }) {
@@ -36,7 +36,7 @@ export function DrawDialog({ draw, color, onDraw, onClose }: { draw: Draw; color
     setStick(i);
   };
   const flip = (ids: string[]) => {
-    if (ids.some((id) => drawnOfficer(id).grade === 'S')) play('victory');
+    if (ids.some((id) => ['SS', 'S'].includes(drawnOfficer(id).grade))) play('victory');
     onDraw({ ...draw, shown: [...draw.shown, ...ids] });
   };
 
@@ -82,7 +82,7 @@ function Card({ id, color, open, onFlip }: { id: string; color: string; open: bo
   const top = (Object.keys(o.stats) as StatKey[]).reduce((a, k) => (o.stats[k] > o.stats[a] ? k : a));
   const ult = ultimateOf(id);
   return (
-    <button className={`draw-card g-${o.grade satisfies Grade} ${open ? 'open' : ''}`} disabled={open} onClick={onFlip} aria-label={open ? `${o.name} ${o.grade}급` : '뒤집지 않은 카드'}>
+    <button className={`draw-card g-${o.grade} ${open ? 'open' : ''}`} disabled={open} onClick={onFlip} aria-label={open ? `${o.name} ${o.grade}급` : '뒤집지 않은 카드'}>
       <span className="draw-turn">
         <span className="draw-back" aria-hidden="true">將</span>
         {open && (

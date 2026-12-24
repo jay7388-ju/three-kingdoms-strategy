@@ -24,18 +24,18 @@ describe('장수 등급·적성', () => {
     expect(grade('xiahoudun')).toBe('A');
   });
 
-  it('가상 장수는 S 3 · A 4 · B 7 · C 6명이고 합계가 등급 범위 안이다', () => {
+  it('가상 장수는 SS 2 · S 3 · A 4 · B 7 · C 6명이고 합계가 등급 범위 안이다', () => {
     const counts: Record<string, number> = {};
     for (const f of FICTIONAL) {
       const [leadership, war, intelligence, politics, charisma] = f.stats;
-      const gr = officerGrade({ stats: { leadership, war, intelligence, politics, charisma } });
+      const gr = officerGrade({ id: f.id, stats: { leadership, war, intelligence, politics, charisma } });
       counts[gr] = (counts[gr] ?? 0) + 1;
       const t = f.stats.reduce((a, b) => a + b, 0);
-      const [lo, hi] = { S: [400, 430], A: [360, 395], B: [310, 355], C: [260, 305] }[gr]!;
+      const [lo, hi] = { SS: [443, 450], S: [400, 430], A: [360, 395], B: [310, 355], C: [260, 305] }[gr]!;
       expect(t, f.name).toBeGreaterThanOrEqual(lo);
       expect(t, f.name).toBeLessThanOrEqual(hi);
     }
-    expect(counts).toEqual({ S: 3, A: 4, B: 7, C: 6 });
+    expect(counts).toEqual({ SS: 2, S: 3, A: 4, B: 7, C: 6 });
   });
 
   it('S 적성은 정해 둔 장수만, 적성이 높은 병종을 고른다', () => {
@@ -47,6 +47,19 @@ describe('장수 등급·적성', () => {
     for (const o of g.officers) {
       const a = aptitudeOf(o);
       if (Object.values(a).includes('S')) expect(o.apt || ['guanyu', 'zhangfei', 'zhaoyun', 'machao', 'lubu', 'zhangliao', 'gongsunzan', 'xiahouyuan', 'huangzhong', 'taishici', 'xuchu', 'dianwei', 'caoren', 'zhugeliang', 'gaoshun'].includes(o.id), o.name).toBeTruthy();
+    }
+  });
+});
+
+describe('SS급', () => {
+  it('책사 주(여)와 무장 재(남) 둘뿐이고, 어느 이야기의 누구보다 합계가 높다', () => {
+    for (const sc of scenarios) {
+      const g = createGame(sc, 1);
+      const all = [...g.officers, ...g.reserve!];
+      const total = (o: (typeof all)[number]) => [...Object.values(o.stats), ...Object.values(o.itemBonus ?? {}).map((v) => -v)].reduce((a, b) => a + b, 0); // 보물은 뺀다
+      const ss = all.filter((o) => officerGrade(o) === 'SS');
+      expect(ss.map((o) => [o.name, !!o.female]).sort()).toEqual([['재', false], ['주', true]]);
+      for (const o of all) if (!ss.includes(o)) expect(total(o), o.name).toBeLessThan(Math.min(...ss.map(total)));
     }
   });
 });
@@ -71,7 +84,8 @@ describe('장수 수와 배치', () => {
       const now = g.officers.filter((o) => o.fictional);
       const later = (g.reserve ?? []).filter((o) => o.fictional);
       expect(now.length).toBe(10);
-      expect(later.length).toBe(10);
+      expect(later.length).toBe(12);
+      expect(later.filter((o) => officerGrade(o) === 'SS').length).toBe(2); // SS급은 처음부터 있지 않다
       expect(now.every((o) => o.hidden && !o.forceId)).toBe(true);
       expect(now.filter((o) => officerGrade(o) === 'S').length).toBe(1);
       for (const o of later) { expect(o.debutYear).toBeGreaterThan(189); expect(o.debutYear).toBeLessThanOrEqual(193); expect(189 + (o.debutYear! - 189) - o.birthYear).toBeGreaterThanOrEqual(18); }

@@ -423,6 +423,7 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 
 /* 9단계 2차: 장수 등급·적성·필살기 */
 .grade { display: inline-block; font-size: 13px; padding: 1px 7px; border-radius: 3px; vertical-align: middle; font-family: inherit; color: #fff; }
+.grade-SS { background: linear-gradient(100deg, #6a3fb5, #d0579a 50%, #e8b04a); box-shadow: 0 0 8px #c66be0b0; }
 .grade-S { background: linear-gradient(#e0b24a, #a8741c); box-shadow: 0 0 6px rgba(224, 178, 74, 0.7); }
 .grade-A { background: #a8322d; }
 .grade-B { background: #4a6a8a; }
@@ -763,8 +764,11 @@ html, body { overflow-x: clip; }
 .draw-stats b { color: #fbeecb; }
 .draw-info small { font-size: 13px; color: #f1d48a; }
 .draw-card.g-B { --edge: #7b9cc0; } .draw-card.g-C { --edge: #a59b8e; } .draw-card.g-A { --edge: #d8584f; } .draw-card.g-S { --edge: #f6cf6a; }
+.draw-card.g-SS { --edge: #e79cf0; }
 .draw-card:not(.open) { --edge: #c9a24a; }
 .draw-card.open.g-A .draw-front { box-shadow: 0 0 22px #d8584f88; }
+.draw-card.open.g-SS .draw-front { background: linear-gradient(#1c1612 55%, #3b2058); animation: draw-star 1.8s ease-in-out infinite alternate; }
+@keyframes draw-star { from { box-shadow: 0 0 24px #b46be0aa; } to { box-shadow: 0 0 60px #f0a3e8, 0 0 14px #ffe9a8; } }
 .draw-card.open.g-S .draw-front { box-shadow: 0 0 36px #f6cf6acc; }
 @media (max-width: 700px) {
   .draw h2 { font-size: 25px; }
@@ -779,5 +783,6 @@ html, body { overflow-x: clip; }
   .draw-sticks { height: 180px; } .draw-stick { height: 140px; } .draw-stick span { height: 105px; margin-top: 6px; font-size: 22px; }
   .draw-step { margin-bottom: 8px; } .draw-odds { margin: 10px 0; }
 }
+:root[data-fx=low] .draw-card.open.g-SS .draw-front { animation: none !important; box-shadow: 0 0 36px #d98be0cc; }
 :root[data-fx=low] .draw-turn, :root[data-fx=low] .draw-stick { transition: none; }
-@media (prefers-reduced-motion: reduce) { .draw { animation: none; } .draw-turn, .draw-stick { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .draw, .draw-card.open.g-SS .draw-front { animation: none; } .draw-turn, .draw-stick { transition: none; } }

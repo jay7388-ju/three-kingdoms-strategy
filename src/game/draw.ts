@@ -1,13 +1,13 @@
 // 새 게임 장수 뽑기: 1단계로 몇 명이 올지, 2단계로 누가 올지 정한다. 뽑힌 가상 장수는 처음부터 우리 편이다
 import type { Officer } from '../data/types';
-import { FICTIONAL, officerGrade, type Grade } from './officers';
+import { FICTIONAL, officerGrade, type OfficerGrade } from './officers';
 import { playerForce, type GameState } from './state';
 
 export const DRAW = {
   /** 인원수마다 나올 확률(%) */
   count: { 1: 35, 2: 40, 3: 25 } as Record<number, number>,
   /** 카드 한 장의 등급 확률(%) */
-  grade: { S: 5, A: 20, B: 40, C: 35 } as Record<Grade, number>,
+  grade: { SS: 2, S: 5, A: 20, B: 40, C: 33 } as Record<OfficerGrade, number>,
   /** 처음부터 다시 뽑을 수 있는 횟수 */
   redraws: 2,
   loyalty: 85,
@@ -20,10 +20,10 @@ export interface Draw {
 }
 export const newDraw = (left = DRAW.redraws): Draw => ({ ids: [], shown: [], left });
 
-export interface DrawnOfficer { id: string; name: string; stats: Officer['stats']; grade: Grade }
-const POOL: DrawnOfficer[] = FICTIONAL.map(({ id, name, stats: [leadership, war, intelligence, politics, charisma] }) => {
+export interface DrawnOfficer { id: string; name: string; female: boolean; stats: Officer['stats']; grade: OfficerGrade }
+const POOL: DrawnOfficer[] = FICTIONAL.map(({ id, name, male, stats: [leadership, war, intelligence, politics, charisma] }) => {
   const stats = { leadership, war, intelligence, politics, charisma };
-  return { id, name, stats, grade: officerGrade({ stats }) };
+  return { id, name, female: !male, stats, grade: officerGrade({ id, stats }) };
 });
 export const drawnOfficer = (id: string) => POOL.find((o) => o.id === id)!;
 
@@ -41,7 +41,7 @@ export const drawCount = (rnd: () => number = Math.random) =>
 export function drawOfficers(count: number, rnd: () => number = Math.random): string[] {
   const rest = [...POOL], out: string[] = [];
   while (out.length < count && rest.length) {
-    const grades = (Object.keys(DRAW.grade) as Grade[]).filter((g) => rest.some((o) => o.grade === g));
+    const grades = (Object.keys(DRAW.grade) as OfficerGrade[]).filter((g) => rest.some((o) => o.grade === g));
     const grade = weighted(grades.map((g) => [g, DRAW.grade[g]]), rnd);
     const same = rest.filter((o) => o.grade === grade);
     const o = same[Math.floor(rnd() * same.length)];
