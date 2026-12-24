@@ -7,13 +7,15 @@ import type { City, Officer } from '../data/types';
 import { COMMANDS, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import { devCaps } from '../data/terrain';
 import { RULES } from '../game/rules';
-import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, TIER_NAMES, ARMS, wallLevel } from '../game/siege';
+import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
+import { BuildingCrop, Meter, OfficerRow, StatTile, UnitCard } from './castleParts';
 import { OfficerDialog } from './OfficerDialog';
 import { commandTargets, TARGET_PROMPT } from './commandTargets';
+import './castle.css';
 
 /**
  * 성 안 화면 (10단계 2차, jay 요청 "내정은 성에 들어가서"):
@@ -21,6 +23,9 @@ import { commandTargets, TARGET_PROMPT } from './commandTargets';
  * 개발 수치·성 단계·병력·계절에 따라 그림이 달라진다.
  */
 
+
+/** 단추 대신 그림 카드로 고르는 명령 */
+const CARD_CMDS: CommandId[] = ['forge', 'upgrade'];
 
 /** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
 const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
@@ -38,6 +43,7 @@ const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'a
 export function CastleScreen({ state, city, building, onResult, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onExit: () => void }) {
   const [bld, setBld] = useState<BuildingId | null>(building ?? null);
   const [cmd, setCmd] = useState<CommandId | null>(null);
+  const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종
   const [officerId, setOfficerId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -54,22 +60,23 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const dmg = fortDamage(city);
   const selected = ours.find((o) => o.id === officerId) ?? null;
 
-  const pickBuilding = (b: BuildingId) => { setBld(b); setCmd(null); setOfficerId(null); play('click'); };
+  const choose = (c: CommandId | null, t: string | null = null) => { setCmd(c); setTarget(t); setOfficerId(null); };
+  const pickBuilding = (b: BuildingId) => { setBld(b); choose(null); setMsg(null); play('click'); };
   const finish = (r: CommandResult) => {
     onResult(r);
     setMsg({ text: r.message, ok: r.ok });
-    setCmd(null);
-    setOfficerId(null);
+    choose(null);
   };
   const run = (o: Officer, c: CommandId, target?: string) => finish(runCommand(state, o.id, c, target));
   const chooseOfficer = (o: Officer) => {
     if (!cmd) return;
+    if (target) { run(o, cmd, target); return; }
     if (NEEDS_TARGET.includes(cmd)) { setOfficerId(o.id); return; }
     run(o, cmd);
   };
-  const whyCmd = (c: CommandId): string | null => {
+  const whyCmd = (c: CommandId, t?: string): string | null => {
     if (!free.length) return '이번 달에 명령할 수 있는 장수가 없어요';
-    const reasons = free.map((o) => canCommand(state, o.id, c));
+    const reasons = free.map((o) => canCommand(state, o.id, c, t));
     if (reasons.every((x) => x)) return reasons[0];
     if (NEEDS_TARGET.includes(c) && commandTargets(state, city, free[0], c).length === 0)
       return c === 'recruit' ? '이 도시와 이웃 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
@@ -100,7 +107,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   // ── 오른쪽 창 ──
   const b = bld ? BUILDINGS[bld] : null;
   const keyStat = cmd ? KEY_STAT[cmd] : undefined;
-  const able = cmd ? free.filter((o) => canCommand(state, o.id, cmd) === null).sort((x, y) => (keyStat ? keyStat(y) - keyStat(x) : 0)) : [];
+  const able = cmd ? free.filter((o) => canCommand(state, o.id, cmd, target ?? undefined) === null).sort((x, y) => (keyStat ? keyStat(y) - keyStat(x) : 0)) : [];
   const targets = cmd && selected ? commandTargets(state, city, selected, cmd) : [];
 
   return (
@@ -111,30 +118,76 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
         {msg && <div className={`toast ${msg.ok ? '' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div>}
       </div>
       <aside className="panel">
-        <h2>{city.name} <small>성 안</small></h2>
-        <p className="small castle-stats">
-          금 {city.gold.toLocaleString()} (+{goldIncome(city)}) · 병량 {city.food.toLocaleString()} (−{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})<br />
-          병력 {city.troops.toLocaleString()} · 인구 {city.population.toLocaleString()} · 성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}<br />
-          병종 {ARMS.map((a) => TIER_NAMES[a][tiersOf(city)[a] - 1]).join(' · ')}
-        </p>
-        {!b && <p className="hint">성 안의 건물을 눌러 명령을 내려요. 논밭은 성 밖 서쪽, 성벽은 성문을 눌러도 돼요.</p>}
+        <header className="castle-title">
+          <span className="castle-flag" style={{ background: color }} aria-hidden>{force?.name.slice(0, 1)}</span>
+          <h2>{city.name}</h2>
+          <small>{force?.name} · {WALL_LEVELS[lv - 1].name}<br />성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
+          {bld && <button className="mini-btn castle-back" onClick={() => { setBld(null); choose(null); }}>건물 목록</button>}
+        </header>
+        <div className="res-grid">
+          <StatTile icon="gold" label="금" value={city.gold} sub={<>매달 <span className="plus">+{goldIncome(city).toLocaleString()}</span></>} />
+          <StatTile icon="food" label="병량" value={city.food} sub={<>매달 <span className="minus">−{foodUpkeep(city).toLocaleString()}</span> · 7월 <span className="plus">+{foodHarvest(city).toLocaleString()}</span></>} />
+          <StatTile icon="troops" label="병력" value={city.troops} sub={`훈련 ${city.training}`} />
+          <StatTile icon="people" label="인구" value={city.population} sub={`농업 ${city.agriculture} · 상업 ${city.commerce}`} />
+        </div>
+        {!b && (
+          <>
+            <h3>어디로 갈까요? <small>그림의 건물을 눌러도 돼요</small></h3>
+            <div className="bld-list">
+              {(Object.keys(BUILDINGS) as BuildingId[]).map((id) => (
+                <button key={id} className={mode === 'code' ? 'no-pic' : ''} title={BUILDINGS[id].desc} onClick={() => pickBuilding(id)}>
+                  {mode !== 'code' && <BuildingCrop id={id} ratio={1.35} span={270} season={season} />}
+                  {BUILDINGS[id].name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {b && (
           <div className="bld-box">
-            <h3>{b.name} <small>{b.desc}</small></h3>
-            <div className="grid commands">
-              {b.cmds.map((c) => {
+            {mode === 'code'
+              ? <div className="bld-banner plain"><div className="bld-name"><h3>{b.name}</h3><p>{b.desc}</p></div></div>
+              : <div className="bld-banner"><BuildingCrop id={bld!} ratio={3.3} span={470} season={season}><div className="bld-name"><h3>{b.name}</h3><p>{b.desc}</p></div></BuildingCrop></div>}
+            {bld === 'fields' && <Meter label="농업" value={city.agriculture} cap={caps.agriculture} note={`7월에 병량 +${foodHarvest(city).toLocaleString()}`} />}
+            {bld === 'market' && <Meter label="상업" value={city.commerce} cap={caps.commerce} note={`매달 금 +${goldIncome(city).toLocaleString()}`} />}
+            {bld === 'barracks' && <Meter label="훈련" value={city.training} cap={100} note={`병력 ${city.troops.toLocaleString()}`} />}
+            {bld === 'wall' && <Meter label="방어" value={city.defense} cap={caps.defense} note={dmg > 0 ? `파손 ${Math.round(dmg * 100)}%` : '부서진 곳 없음'} />}
+            {bld === 'workshop' && (
+              <div className="unit-choices">
+                {ENGINES.map((e) => (
+                  <UnitCard key={e} type={e} tier={1} color={color} name={ENGINE_INFO[e].name} count={`보유 ${eng[e]}대`} desc={ENGINE_INFO[e].desc}
+                    action={`만들기 · 금 ${ENGINE_INFO[e].cost.toLocaleString()}`} off={whyCmd('forge', e)} on={cmd === 'forge' && target === e}
+                    onClick={() => (target === e ? choose(null) : choose('forge', e))} />
+                ))}
+              </div>
+            )}
+            <div className="commands grid">
+              {b.cmds.filter((c) => !CARD_CMDS.includes(c)).map((c) => {
                 const info = COMMANDS.find((x) => x.id === c)!;
                 const why = whyCmd(c);
                 const cost = costOf(city, c);
                 return (
                   <button key={c} disabled={!!why} className={cmd === c ? 'on' : ''} title={why ?? info.desc}
-                    onClick={() => { setCmd(cmd === c ? null : c); setOfficerId(null); }}>
+                    onClick={() => choose(cmd === c ? null : c)}>
                     {info.label}
-                    <small>{cost ? `금 ${cost}${c === 'forge' || c === 'upgrade' ? '~' : ''}` : info.stat}</small>
+                    <small>{cost ? `금 ${cost.toLocaleString()}` : info.stat === '-' ? '무료' : info.stat}</small>
                   </button>
                 );
               })}
             </div>
+            {bld === 'barracks' && (
+              <div className="unit-choices">
+                {ARMS.map((a) => {
+                  const t = tiersOf(city)[a];
+                  return (
+                    <UnitCard key={a} type={a} tier={t} color={color} name={TIER_NAMES[a][t - 1]} count={`${t}단계`}
+                      desc={t < 3 ? `다음은 ${TIER_NAMES[a][t]}: ${TIER_PERK[a][t]}` : TIER_PERK[a][2]}
+                      action={`강화 · 금 ${(TIER_COST[t] ?? 0).toLocaleString()}`} off={t >= 3 ? '최고 단계' : whyCmd('upgrade', a)} on={cmd === 'upgrade' && target === a}
+                      onClick={() => (target === a ? choose(null) : choose('upgrade', a))} />
+                  );
+                })}
+              </div>
+            )}
             {cmd && !selected && (
               <div className="targets">
                 <p>누구에게 맡길까요? <small>{COMMANDS.find((x) => x.id === cmd)!.stat} 높은 순</small></p>
@@ -156,26 +209,18 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
               </div>
             )}
             {bld === 'office' && (
-              <div className="targets">
+              <div className="targets rewards">
                 <p>포상 <small>금 {RULES.rewardCost}으로 충성을 올려요</small></p>
                 {ours.filter((o) => !isRuler(state, o.id) && o.loyalty < 100).sort((x, y) => x.loyalty - y.loyalty).map((o) => (
-                  <button key={o.id} disabled={city.gold < RULES.rewardCost} onClick={() => finish(runCommand(state, o.id, 'reward', o.id))}>{o.name} · 충성 {o.loyalty}</button>
+                  <button key={o.id} disabled={city.gold < RULES.rewardCost} onClick={() => finish(runCommand(state, o.id, 'reward', o.id))}><b>{o.name}</b><small>충성 {o.loyalty}</small></button>
                 ))}
               </div>
             )}
-            {bld === 'workshop' && (ENGINE_INFO.ram && <p className="small">{ENGINE_INFO.ram.name}: {ENGINE_INFO.ram.desc}<br />{ENGINE_INFO.catapult.name}: {ENGINE_INFO.catapult.desc}</p>)}
           </div>
         )}
         <h3>이 성의 장수 <small>이번 달 명령 {ours.length - free.length}/{ours.length}</small></h3>
-        <ul className="officers">
-          {ours.map((o) => (
-            <li key={o.id} className={state.acted.includes(o.id) ? 'done' : ''}>
-              <Portrait state={state} officer={o} head={30} />
-              <b className="oname" onClick={() => setInfo(o.id)}>{o.name}<span className={`grade gmini grade-${officerGrade(o)}`}>{officerGrade(o)}</span>{isRuler(state, o.id) && <span className="tag">군주</span>}</b>
-              <span className="st">통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence} 정{o.stats.politics} 매{o.stats.charisma}</span>
-              {state.acted.includes(o.id) && <span className="tag gray">완료</span>}
-            </li>
-          ))}
+        <ul className="officer-list">
+          {ours.map((o) => <OfficerRow key={o.id} state={state} officer={o} onClick={() => setInfo(o.id)} />)}
         </ul>
         {info && state.officers.find((x) => x.id === info) && <OfficerDialog state={state} officer={state.officers.find((x) => x.id === info)!} onClose={() => setInfo(null)} />}
       </aside>
