@@ -1,6 +1,6 @@
 // 장수 초상화를 SVG 부품 조합으로 그린다.
 // 같은 장수는 늘 같은 얼굴이 나오도록 id로 씨앗을 정하고, 능력치·나이·세력으로 차림을 고른다.
-// 실존 인물이나 다른 게임의 그림을 닮게 하지 않고, 수묵 배경 + 채색 인물이라는 우리 화풍만 따른다.
+// 실존 인물이나 다른 게임의 그림을 닮게 하지 않고, 어두운 갈색 바탕 + 채색 인물로 그림 초상화와 어울리게 한다.
 
 export interface PortraitInput {
   id: string;
@@ -28,6 +28,14 @@ export const PHOTOS = new Set([
   'sunjian', 'liuzhang', 'xiahoudun', 'zhangliao',
   'machao', 'xuchu', 'huangzhong', 'sunce', 'gaoshun', 'huaxiong',
 ]);
+
+/**
+ * 얼굴만 동그랗게 잘라 보일 때의 자리 (초상화 가로·세로에 대한 비율, size는 가로에 대한 비율).
+ * 코드로 그린 얼굴은 크게 그려져 있어 넓게 잘라야 투구·수염까지 보여 서로 구별된다.
+ */
+export function headCrop(id: string): { x: number; y: number; size: number } {
+  return PHOTOS.has(id) || PAINTED.has(id) ? { x: 0.28, y: 0.3, size: 0.44 } : { x: 0.15, y: 0.2, size: 0.7 };
+}
 
 function hash(s: string) {
   let h = 2166136261;
@@ -113,7 +121,9 @@ export function portraitSvg(p: PortraitInput): string {
   const hairHi = mix(t.hair, '#ffffff', 0.18);
 
   const defs = `<defs>
-<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f0e2"/><stop offset="1" stop-color="#e6dbc2"/></linearGradient>
+<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a2b"/><stop offset="1" stop-color="#1f1812"/></linearGradient>
+<linearGradient id="light" x1="0" y1="0.2" x2="1" y2="0.5"><stop offset="0" stop-color="#ffe2b0" stop-opacity="0.16"/><stop offset="0.42" stop-color="#c07a40" stop-opacity="0.16"/><stop offset="1" stop-color="#4a200c" stop-opacity="0.5"/></linearGradient>
+<radialGradient id="vignette" cx="0.47" cy="0.48" r="0.62"><stop offset="0.45" stop-color="#140d08" stop-opacity="0"/><stop offset="1" stop-color="#140d08" stop-opacity="0.72"/></radialGradient>
 <filter id="ink" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="4" seed="${t.seed}"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="2.2"/></filter>
 <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
 <filter id="soft2"><feGaussianBlur stdDeviation="1.6"/></filter>
@@ -125,7 +135,7 @@ export function portraitSvg(p: PortraitInput): string {
 <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d48a"/><stop offset="1" stop-color="#a87a2c"/></linearGradient>
 </defs>`;
 
-  // 배경: 종이, 세력색 해, 먹 산
+  // 배경: 그림 초상화와 어울리는 어두운 갈색 바탕, 세력색 빛, 흐린 산
   const sunX = 80 + r() * 240, sunY = 70 + r() * 60;
   const ridge = (y: number, amp: number) => {
     let d = `M-20 ${y}`;
@@ -134,8 +144,8 @@ export function portraitSvg(p: PortraitInput): string {
   };
   const bg = `<rect width="400" height="500" fill="url(#paper)"/>
 <circle cx="${sunX}" cy="${sunY}" r="54" fill="${p.color}" opacity="0.35" filter="url(#soft)"/>
-<path d="${ridge(330, 120)}" fill="#7a7670" opacity="0.22" filter="url(#ink)"/>
-<path d="${ridge(400, 80)}" fill="#5e5a55" opacity="0.28" filter="url(#ink)"/>`;
+<path d="${ridge(330, 120)}" fill="#8a7458" opacity="0.2" filter="url(#ink)"/>
+<path d="${ridge(400, 80)}" fill="#120d09" opacity="0.4" filter="url(#ink)"/>`;
 
   // 몸: 어깨와 옷
   const shoulders = `M20 520 C30 430 100 392 162 380 L238 380 C300 392 370 430 380 520 Z`;
@@ -291,8 +301,8 @@ ${p.age >= 50 ? `<path d="M${ex - 12} ${ey + 9} Q${ex} ${ey + 13} ${ex + 12} ${e
     }
   }
 
-  // 인물을 조금 키워 얼굴이 화면 가운데에 오게 한다
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">${defs}${bg}<g transform="translate(200 270) scale(1.24) translate(-200 -262)">${femBack}${body}${helmetBack}${ears}${face}${wrinkles}${eyes}${nose}${mouth}${beard}${head}</g></svg>`;
+  // 인물을 조금 키워 얼굴이 화면 가운데에 오게 하고, 왼쪽 위에서 비추는 빛의 명암을 얹는다
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">${defs}${bg}<g transform="translate(200 270) scale(1.24) translate(-200 -262)">${femBack}${body}${helmetBack}${ears}${face}${wrinkles}${eyes}${nose}${mouth}${beard}${head}</g><rect width="400" height="500" fill="url(#light)" style="mix-blend-mode:multiply"/><rect width="400" height="500" fill="url(#vignette)"/></svg>`;
 }
 
 const cache = new Map<string, string>();
