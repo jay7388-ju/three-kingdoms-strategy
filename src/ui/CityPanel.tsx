@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import { OfficerDialog } from './OfficerDialog';
 import { Portrait } from './Portrait';
+import { LevelBadge } from './castleParts';
 import { grantItem, itemsOf } from '../game/items';
 import type { City } from '../data/types';
 import { runCommand, type CommandResult } from '../game/commands';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_NAMES, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { RULES } from '../game/rules';
-import { describeProfile, devCaps, terrainProfile } from '../data/terrain';
+import { cityCaps, cityLevel, levelInfo, maxCityLevel } from '../game/cityLevel';
+import { describeProfile, terrainProfile } from '../data/terrain';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, type GameState } from '../game/state';
 
 interface Props {
@@ -26,7 +28,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
   const [info, setInfo] = useState<string | null>(null);
   const infoOfficer = info ? state.officers.find((x) => x.id === info) : undefined;
   const me = playerForce(state);
-  const caps = devCaps(city);
+  const caps = cityCaps(city);
   const owner = forceOf(state, city.forceId);
   const mine = city.forceId === me.id;
   const here = state.officers.filter((o) => o.cityId === city.id && !o.hidden);
@@ -37,7 +39,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
 
   return (
     <>
-      <h2>{city.name}</h2>
+      <h2>{city.name} <LevelBadge city={city} /></h2>
       <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}
         {mine && (
           <label className="delegate" title="맡기면 턴 종료 때 아직 명령하지 않은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.">
@@ -53,6 +55,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
       {mine && city.delegated && <p className="small delegate-note">맡긴 도시예요. 직접 명령한 장수는 그대로 두고, 남은 장수만 AI가 명령해요.</p>}
       <table>
         <tbody>
+          <tr><th>레벨</th><td>{cityLevel(city)} {levelInfo(city).name} <small>(이 도시의 최고 {maxCityLevel(city)})</small></td></tr>
           <tr><th>금</th><td>{city.gold.toLocaleString()} {city.forceId && <small>(매달 +{goldIncome(city)})</small>}</td></tr>
           <tr><th>병량</th><td>{city.food.toLocaleString()} {city.forceId && <small>(매달 -{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})</small>}</td></tr>
           <tr><th>병력</th><td>{city.troops.toLocaleString()} <small>(훈련 {city.training})</small></td></tr>
@@ -117,7 +120,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
 
 function Bar({ v, cap }: { v: number; cap: number }) {
   return (
-    <span className="bar" title={`이 땅의 상한 ${cap}`}>
+    <span className="bar" title={`지금 상한 ${cap}`}>
       <i style={{ width: `${(v / RULES.maxStat) * 100}%` }} />
       {cap < RULES.maxStat && <u style={{ left: `${(cap / RULES.maxStat) * 100}%` }} />}
       <b>{v}</b>

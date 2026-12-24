@@ -1,3 +1,4 @@
+import { legacyLevel } from './cityLevel';
 import type { GameState } from './state';
 
 /** 저장 칸: 턴이 끝날 때마다 덮어쓰는 자동 저장과, 직접 저장 1~10칸 ('manual'은 예전 이름으로 1칸과 같다) */
@@ -37,16 +38,22 @@ function read(slot: SaveSlot): SaveData | null {
   }
 }
 
+/** 도시 레벨이 없던 예전 저장에는 개발한 만큼의 레벨을 붙인다 */
+const withLevels = (s: GameState): GameState => {
+  const year = s.scenarioId.startsWith('189') ? 189 : 207;
+  return { ...s, cities: s.cities.map((c) => (c.level ? c : { ...c, level: legacyLevel(c, year) })) };
+};
+
 /** 저장 형식을 지금 판에 맞게 읽는다. 맞지 않으면 null */
 function unpack(data: SaveData | null): GameState | null {
   if (!data || typeof data !== 'object' || !data.state) return null;
   // 예전(3판) 저장은 난이도 보통, 유예 기간이 끝난 것으로 읽는다
-  if (data.version === 3) return { ...data.state, scenarioId: '189-anti-dongzhuo', difficulty: 'normal', monthsPlayed: 99 };
+  if (data.version === 3) return withLevels({ ...data.state, scenarioId: '189-anti-dongzhuo', difficulty: 'normal', monthsPlayed: 99 });
   // 5단계 이전 저장에는 시나리오 id가 없다
   if (data.version !== VERSION) return null;
   const s = data.state;
   if (!Array.isArray(s.cities) || !Array.isArray(s.officers) || !Array.isArray(s.forces)) return null;
-  return { ...s, scenarioId: s.scenarioId ?? '189-anti-dongzhuo' };
+  return withLevels({ ...s, scenarioId: s.scenarioId ?? '189-anti-dongzhuo' });
 }
 
 export function loadGame(slot: SaveSlot = '1'): GameState | null {

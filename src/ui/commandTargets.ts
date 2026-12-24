@@ -1,5 +1,5 @@
 import type { City, Officer } from '../data/types';
-import { recruitChance, recruitTargets, type CommandId } from '../game/commands';
+import { recruitChance, recruitTargets, stageLock, type CommandId } from '../game/commands';
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, enginesOf, tiersOf } from '../game/siege';
 import { forceOf, playerForce, type GameState } from '../game/state';
@@ -30,7 +30,7 @@ export function commandTargets(state: GameState, city: City, selected: Officer |
   if (cmd === 'upgrade')
     return ARMS.filter((a) => tiersOf(city)[a] < 3).map((a) => {
       const t = tiersOf(city)[a];
-      return { id: a, label: `${TIER_NAMES[a][t - 1]} → ${TIER_NAMES[a][t]} · 금 ${TIER_COST[t]} (${TIER_PERK[a][t]})`, off: city.gold < TIER_COST[t] };
+      return { id: a, label: `${TIER_NAMES[a][t - 1]} → ${TIER_NAMES[a][t]} · 금 ${TIER_COST[t]} (${TIER_PERK[a][t]})`, off: city.gold < TIER_COST[t] || !!stageLock(city, t + 1) };
     });
   if (cmd === 'rumor')
     return rumorTargets(state, selected).map((c) => ({ id: c.id, label: `${c.name} (${forceOf(state, c.forceId)?.name}) · 성공 ${pct(rumorChance(state, selected, c))}` }));

@@ -8,6 +8,7 @@ import { expirePacts } from './diplomacy';
 import { initialSkills } from './growth';
 import { BOND_RULES, hasPartnerIn } from './bonds';
 import { initItems } from './items';
+import { LEVEL_RULES, cityLevel, levelGrowth, levelIncome, startLevel } from './cityLevel';
 
 export interface GameState {
   scenarioId: string;
@@ -85,7 +86,7 @@ export function createGame(scenario: Scenario, seed = Date.now() >>> 0, difficul
     year: scenario.startYear,
     month: scenario.startMonth,
     forces,
-    cities: structuredClone(scenario.cities),
+    cities: structuredClone(scenario.cities).map((c) => ({ ...c, level: c.level ?? startLevel(c, scenario.startYear) })),
     officers: structuredClone(scenario.officers).map((o) => (o.skills.length ? o : { ...o, skills: initialSkills(o) })),
     acted: [],
     seed,
@@ -139,9 +140,9 @@ export const seasonOf = (month: number) =>
 const popFactor = (c: City) => 0.5 + c.population / 400000;
 
 /** 이번 달 예상 금 수입 */
-export const goldIncome = (c: City) => Math.floor(c.commerce * RULES.goldPerCommerce * popFactor(c));
+export const goldIncome = (c: City) => Math.floor(c.commerce * RULES.goldPerCommerce * popFactor(c) * levelIncome(c));
 /** 7월 예상 수확량 */
-export const foodHarvest = (c: City) => Math.floor(c.agriculture * RULES.foodPerAgriculture * popFactor(c));
+export const foodHarvest = (c: City) => Math.floor(c.agriculture * RULES.foodPerAgriculture * popFactor(c) * levelIncome(c));
 /** 이번 달 병량 소모 */
 export const foodUpkeep = (c: City) => Math.floor(c.troops / RULES.troopsPerFood);
 
@@ -165,9 +166,13 @@ export function endTurn(state: GameState): GameState {
       c.food = 0;
       if (c.forceId === me.id) news.push(`${c.name}: 병량이 떨어져 병사 ${lost.toLocaleString()}명이 달아났다`);
     }
-    c.population = Math.min(RULES.maxPopulation, Math.floor(c.population * (1 + RULES.popGrowth * (c.agriculture / 500))));
+    c.population = Math.min(RULES.maxPopulation, Math.floor(c.population * (1 + RULES.popGrowth * levelGrowth(c) * (c.agriculture / 500))));
   }
   if (s.month === RULES.harvestMonth) news.push('가을 수확으로 병량이 들어왔다');
+
+  // 도성에 머무는 장수는 마음이 조금씩 굳어진다
+  const courts = new Set(s.cities.filter((c) => c.forceId && cityLevel(c) >= 5).map((c) => c.id));
+  for (const o of s.officers) if (o.forceId && !o.captiveOf && courts.has(o.cityId)) o.loyalty = Math.max(o.loyalty, Math.min(100, o.loyalty + LEVEL_RULES.loyalty));
 
   // 충성도가 낮은 장수는 떠날 수 있다
   for (const o of s.officers) {

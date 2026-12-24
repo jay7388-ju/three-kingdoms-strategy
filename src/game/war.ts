@@ -13,6 +13,7 @@ import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
+import { dropLevel } from './cityLevel';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
 export interface ExpeditionPick {
@@ -247,12 +248,14 @@ export function resolveBattle(state: GameState): GameState {
       releaseTo(s, o);
       news.push(`갇혀 있던 ${j(o.name, '이가')} 성이 무너진 틈에 풀려났다`);
     }
+    const lost = city.forceId ? dropLevel(city, s.monthsPlayed) : null; // 주인 없던 도시는 그대로
     city.forceId = atkForce.id;
     delete city.delegated; // 빼앗긴 도시는 위임이 풀린다 (다시 찾아도 내가 다시 맡겨야 한다)
     city.troops = atkTroops;
     city.training = Math.min(city.training, from.training);
     for (const u of b.units) if (u.side === 'attack' && u.officerId) officerById(s, u.officerId).cityId = city.id;
     news.push(`${j(atkForce.name, '이가')} ${j(city.name, '을를')} 점령했다!`);
+    if (lost && (atkForce.isPlayer || defForce?.isPlayer)) news.push(`${city.name}: 싸움에 상해 도시 레벨 ${lost + 1} → ${lost}`);
     if (defForce && !s.cities.some((c) => c.forceId === defForce.id)) {
       for (const o of s.officers.filter((x) => x.forceId === defForce.id)) { o.forceId = null; o.loyalty = 0; }
       news.push(`${j(defForce.name, '이가')} 멸망했다`);

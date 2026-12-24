@@ -1,9 +1,9 @@
 // 책사의 조언: 지금 상태를 보고 이번 달에 챙길 일을 급한 순서로 골라 준다 (상태는 바꾸지 않는다)
 import type { City, Officer } from '../data/types';
 import { BATTLE } from '../battle/rules';
-import { devCaps } from '../data/terrain';
 import { attackRatio, isBorder } from './ai';
-import { recruitTargets } from './commands';
+import { canCommand, recruitTargets, stageLock } from './commands';
+import { cityCaps, promotion } from './cityLevel';
 import { DIPLO, atWar, borders, pactBetween, pactName } from './diplomacy';
 import { j } from './josa';
 import { DIFFICULTY, RULES } from './rules';
@@ -159,9 +159,17 @@ export function adviceFor(s: GameState): Advice[] {
     id: `train-${c.id}`, cityId: c.id, building: 'barracks' as const,
     title: `${c.name} 병사들의 훈련이 모자라요`, text: `적과 맞닿은 도시인데 훈련도가 ${c.training}이에요. 훈련은 금이 들지 않고, 통솔이 높은 장수가 잘해요.`,
   })));
+  add(9.5, manual.flatMap((c) => {
+    const p = promotion(c), o = ready(c)[0];
+    return p && canCommand(s, o.id, 'promote') === null ? [{
+      id: `promote-${c.id}`, cityId: c.id, building: 'office' as const,
+      title: `${j(c.name, '을를')} 승격할 수 있어요`,
+      text: `금 ${p.info.cost.toLocaleString()}이 들어요. 레벨 ${p.level} ${j(p.info.name, '이가')} 되면 개발 상한과 수입이 오르고, 새 혜택도 생겨요: ${p.info.perk}.`,
+    }] : [];
+  }));
   add(10, manual.filter((c) => c.gold >= ADVICE.spareGold).flatMap((c) => {
-    const arm = ARMS.some((a) => tiersOf(c)[a] < 3 && TIER_COST[tiersOf(c)[a]] <= c.gold);
-    const wall = wallLevel(c) < 3 && WALL_UPGRADE_COST[wallLevel(c)] <= c.gold;
+    const arm = ARMS.some((a) => tiersOf(c)[a] < 3 && !stageLock(c, tiersOf(c)[a] + 1) && TIER_COST[tiersOf(c)[a]] <= c.gold);
+    const wall = wallLevel(c) < 3 && !stageLock(c, wallLevel(c) + 1) && WALL_UPGRADE_COST[wallLevel(c)] <= c.gold;
     return arm || wall ? [{
       id: `gold-${c.id}`, cityId: c.id, building: arm ? 'barracks' as const : 'wall' as const,
       title: `${c.name}에 금이 넉넉해요`, text: `금 ${j(c.gold.toLocaleString(), '이가')} 쌓여 있어요. ${[arm && '병영의 병종 강화', wall && '성벽의 성 개축'].filter(Boolean).join('나 ')}에 써 보세요.`,
@@ -172,13 +180,13 @@ export function adviceFor(s: GameState): Advice[] {
   const waiting = manual.reduce((a, c) => a + ready(c).length, 0);
   if (waiting) {
     const c = [...manual].sort((a, b) => ready(b).length - ready(a).length)[0];
-    const caps = devCaps(c);
+    const caps = cityCaps(c);
     const farm = c.agriculture / caps.agriculture <= c.commerce / caps.commerce;
     const grown = c.agriculture >= caps.agriculture && c.commerce >= caps.commerce;
     add(11, [{
       id: 'idle', cityId: c.id, building: grown ? 'barracks' : farm ? 'fields' : 'market',
       title: `명령을 기다리는 장수가 ${waiting}명 있어요`,
-      text: `${c.name}에 ${ready(c).length}명이 있어요. ${grown ? '개발은 끝났으니 훈련이나 탐색을 맡기세요.' : farm ? `농업(${c.agriculture}/${caps.agriculture})부터 올려 보세요. 정치가 높은 장수가 잘해요.` : `상업(${c.commerce}/${caps.commerce})부터 올려 보세요. 정치가 높은 장수가 잘해요.`}`,
+      text: `${c.name}에 ${ready(c).length}명이 있어요. ${grown ? `${promotion(c) ? '이 레벨의 개발은 다 했어요. 승격 조건은 관청에서 볼 수 있어요. 그동안' : '개발은 끝났으니'} 훈련이나 탐색을 맡기세요.` : farm ? `농업(${c.agriculture}/${caps.agriculture})부터 올려 보세요. 정치가 높은 장수가 잘해요.` : `상업(${c.commerce}/${caps.commerce})부터 올려 보세요. 정치가 높은 장수가 잘해요.`}`,
     }]);
   } else add(11, [{ id: 'turn', title: '이번 달 명령을 다 내렸어요', text: '위쪽의 붉은 「턴 종료」를 누르면 다음 달로 넘어가요.' }]);
 

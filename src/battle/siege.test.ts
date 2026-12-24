@@ -89,7 +89,7 @@ describe('성벽·성문', () => {
     let s = createGame(scenario, 2);
     const me = s.forces.find((f) => f.isPlayer)!.id;
     const c = s.cities.find((x) => x.forceId === me)!;
-    s = structuredClone(s); cityById(s, c.id).gold = 20000;
+    s = structuredClone(s); Object.assign(cityById(s, c.id), { gold: 20000, level: 3 });
     const os = s.officers.filter((o) => o.cityId === c.id && o.forceId === me);
     const lv = wallLevel(c);
     const before = structureMax(cityById(s, c.id), 'gate');

@@ -1,10 +1,10 @@
 /* 성 안 화면의 오른쪽 창 */
 .castle .panel { padding-top: 14px; }
-.castle-title { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.castle .castle-title h2 { margin: 0; line-height: 1.2; }
+.castle-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+.castle .castle-title h2 { margin: 0; line-height: 1.2; white-space: nowrap; }
 .castle-flag { flex: none; display: grid; place-items: center; width: 34px; height: 40px; padding-bottom: 6px; color: #fff; font: 20px/1 var(--title-font); text-shadow: 0 1px 2px #0009;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
-.castle-title small { display: block; font-size: 13px; opacity: .75; }
+.castle-title small { order: 1; flex-basis: 100%; font-size: 13px; opacity: .75; }
 .castle-title .castle-back { margin-left: auto; font-family: inherit; font-size: 13px; white-space: nowrap; }
 
 .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -80,6 +80,28 @@
 .or-stats .top b { font-weight: 700; color: var(--seal); }
 .or-stats .low b { font-weight: 400; color: #7a6f60; }
 .castle button:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+
+/* 도시 레벨 */
+.lv-badge { display: inline-flex; align-items: center; gap: 6px; padding-right: 7px; overflow: hidden; vertical-align: middle; font: 600 13px/20px "Noto Serif KR", serif; letter-spacing: 0; color: var(--ink); background: #fbf4e3; border: 1px solid #2b2520; border-radius: 4px; white-space: nowrap; }
+.lv-badge b { padding: 0 6px; font: 800 13px/20px system-ui, sans-serif; color: #fff; background: #2b2520; }
+.promo { margin-top: 10px; padding: 9px 11px 10px; background: #fbf4e3b8; border: 1px solid #2b25202e; border-radius: 4px; }
+.promo p { margin: 0; }
+.promo-head { display: flex; align-items: center; gap: 7px; }
+.castle .promo-head small { margin-left: auto; font-size: 12.5px; opacity: 1; color: #6b5b45; }
+.promo-needs { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.promo-needs li { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; }
+.promo-needs i { height: 8px; background: #2b25201f; border: 1px solid #2b252055; border-radius: 5px; overflow: hidden; }
+.promo-needs u { display: block; height: 100%; background: linear-gradient(#c39a4e, #94702f); }
+.promo-needs .ok span { font-weight: 700; color: #1e6b3a; }
+.promo-needs .ok u { background: linear-gradient(#5f9a6c, #2f6b41); }
+.castle .promo-needs small { min-width: 116px; text-align: right; font-size: 12.5px; opacity: 1; color: #6b5b45; font-variant-numeric: tabular-nums; }
+.promo-gain { font-size: 12.5px; line-height: 1.5; color: #5a4e40; word-break: keep-all; }
+.promo-btn { width: 100%; margin-top: 8px; padding: 8px; font: 600 15px "Noto Serif KR", serif; color: #fff4e6; background: #8f2a25; border: 1px solid #2b2520; border-radius: 4px; cursor: pointer; }
+.castle .promo-btn small { opacity: 1; font-size: 13px; }
+.promo-btn:hover:not(:disabled), .promo-btn.on { background: var(--seal); }
+.promo-btn.on { box-shadow: 0 0 0 2px var(--gold); }
+.promo-btn:disabled { color: #5a5048; background: #2b25201f; border-color: #2b252055; cursor: default; }
+.promo .promo-why { margin-top: 6px; font-size: 12.5px; color: var(--seal); word-break: keep-all; }
 
 @media (max-width: 900px) {
   .bld-list button { font-size: 13px; }
