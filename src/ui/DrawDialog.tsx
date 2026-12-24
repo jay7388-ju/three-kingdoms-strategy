@@ -6,8 +6,8 @@ import { STAT_NAME, type StatKey } from '../game/growth';
 import { j } from '../game/josa';
 import { portraitUrl } from '../render/portrait';
 
-const COUNT_NAME = ['', '한 명', '두 명', '세 명', '네 명', '다섯 명'];
-const STICKS = [0, 1, 2, 3, 4];
+const COUNT_NAME = ['', '한 명', '두 명', '세 명'];
+const STICKS = [0, 1, 2];
 const odds = (rows: [string, number][]) => rows.map(([k, v]) => `${k} ${v}%`).join(' · ');
 
 export const drawnFace = (id: string, color: string) =>

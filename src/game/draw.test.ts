@@ -18,7 +18,7 @@ describe('새 게임 장수 뽑기', () => {
     }
     for (const [k, v] of Object.entries(DRAW.count)) expect(Math.abs(counts[k] - v), `${k}명`).toBeLessThan(1.5);
     for (const [k, v] of Object.entries(DRAW.grade)) expect(Math.abs(grades[k] - v), k).toBeLessThan(1.5);
-    expect(Object.keys(counts)).toHaveLength(5);
+    expect(Object.keys(counts)).toEqual(['1', '2', '3']); // 다섯은 많다 (jay)
   });
 
   it('뽑은 수만큼 나오고 같은 장수는 두 번 나오지 않는다', () => {

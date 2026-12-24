@@ -5,7 +5,7 @@ import { playerForce, type GameState } from './state';
 
 export const DRAW = {
   /** 인원수마다 나올 확률(%) */
-  count: { 1: 25, 2: 35, 3: 25, 4: 10, 5: 5 } as Record<number, number>,
+  count: { 1: 35, 2: 40, 3: 25 } as Record<number, number>,
   /** 카드 한 장의 등급 확률(%) */
   grade: { S: 5, A: 20, B: 40, C: 35 } as Record<Grade, number>,
   /** 처음부터 다시 뽑을 수 있는 횟수 */
