@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HOME_BACKDROP, STORY_CARDS } from '../data/titleCards';
 import type { Scenario } from '../data/types';
+import { newDraw } from '../game/draw';
 import { loadGame, latestSave } from '../game/save';
 import type { GameState } from '../game/state';
 import { medalCount, readRecords, titlesOf } from '../game/soloRecords';
@@ -21,6 +22,7 @@ interface Props {
 export function TitleScreen({ scenarios, onStart }: Props) {
   const [page, setPage] = useState<'home' | 'new'>('home');
   const [card, setCard] = useState(STORY_CARDS[0]);
+  const [draw, setDraw] = useState(() => newDraw()); // 처음으로 나갔다 와도 뽑은 것과 남은 횟수는 그대로
   const [dialog, setDialog] = useState<null | 'load' | 'settings' | 'records' | 'help'>(null);
   const [ready, setReady] = useState(false); // 첫 화면이 뜬 뒤에 나머지 배경을 미리 받는다
   useEffect(() => { const t = setTimeout(() => setReady(true), 1200); return () => clearTimeout(t); }, []);
@@ -64,7 +66,7 @@ export function TitleScreen({ scenarios, onStart }: Props) {
           </nav>
         </main>
       ) : (
-        <NewGame scenarios={scenarios} card={card} onCard={setCard} onStart={onStart} onBack={() => setPage('home')} />
+        <NewGame scenarios={scenarios} card={card} draw={draw} onDraw={setDraw} onCard={setCard} onStart={onStart} onBack={() => setPage('home')} />
       )}
       {dialog === 'load' && <SaveDialog mode="load" onLoad={onStart} onClose={() => setDialog(null)} />}
       {dialog === 'records' && <RecordsDialog records={records} onClose={() => setDialog(null)} />}

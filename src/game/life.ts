@@ -72,7 +72,8 @@ export function newYear(state: GameState): GameState {
       s.officers.push({ ...rest, forceId: null, loyalty: 0, hidden: true });
       const city = s.cities.find((c) => c.id === o.cityId);
       const name = city?.name ?? '어딘가';
-      if (o.fictional && officerGrade(o) === 'S') news.push(`${name}에 천하를 뒤흔들 기재가 숨어 있다는 소문이 돈다!`);
+      if (officerGrade(o) === 'SS') news.push(`${name}에 하늘의 별이 내려왔다는 소문이 천하에 퍼진다!`);
+      else if (o.fictional && officerGrade(o) === 'S') news.push(`${name}에 천하를 뒤흔들 기재가 숨어 있다는 소문이 돈다!`);
       else if (o.fictional) news.push(`${name} 근처에 재주 있는 인재가 숨어 있다는 소문이 돈다`);
       else news.push(`${name} 근처에 뛰어난 젊은이가 있다는 소문이 돈다`);
     }

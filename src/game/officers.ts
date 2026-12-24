@@ -2,6 +2,9 @@
 import type { Officer, Stats } from '../data/types';
 
 export type Grade = 'S' | 'A' | 'B' | 'C';
+/** 장수 등급. SS는 능력치로 오를 수 없고 정해 둔 장수만 받는다 */
+export type OfficerGrade = 'SS' | Grade;
+export const SS_OFFICERS = new Set(['ju', 'jae']);
 export type AptKey = 'spear' | 'cavalry' | 'archer' | 'siege';
 export type Aptitude = Record<AptKey, Grade>;
 export const APT_NAME: Record<AptKey, string> = { spear: '창', cavalry: '기', archer: '궁', siege: '병기' };
@@ -20,7 +23,8 @@ const baseStats = (o: Pick<Officer, 'stats' | 'itemBonus'>): Stats => {
  * 장수 등급. 다섯 능력치 합계(S 400·A 360·B 310 이상)와, 한 분야에서 빼어난 정도(가장 높은 능력치 97·92·85 이상) 중 높은 쪽.
  * 그래서 무력만 뛰어난 장비·여포도 S급이 된다 (가장 높은 능력치에서 매력은 뺀다). 보물로 오른 능력치는 빼고 본다.
  */
-export function officerGrade(o: Pick<Officer, 'stats' | 'itemBonus'>): Grade {
+export function officerGrade(o: Pick<Officer, 'stats' | 'itemBonus'> & { id?: string }): OfficerGrade {
+  if (o.id && SS_OFFICERS.has(o.id)) return 'SS';
   const s = baseStats(o);
   // 매력은 '빼어난 분야'로 치지 않는다 (합계에는 들어간다)
   const t = sum(s), top = Math.max(s.leadership, s.war, s.intelligence, s.politics);
@@ -85,18 +89,22 @@ export const ULTIMATES: Record<string, Ultimate> = {
   gongsunzan: { name: '백마의종', kind: 'charge' }, pangtong: { name: '연환계', kind: 'roar' }, jiaxu: { name: '난세 독계', kind: 'roar' },
   guojia: { name: '귀재의 계책', kind: 'fire' }, diaochan: { name: '경국지색', kind: 'roar' }, sunshangxiang: { name: '궁요희', kind: 'volley' },
   gaoshun: { name: '함진영', kind: 'smash' }, yanliang: { name: '하북 일격', kind: 'smash' },
-  // 가상 S급
+  // 가상 SS·S급
+  ju: { name: '주작천화', kind: 'fire' }, jae: { name: '파천무', kind: 'sweep' },
   yuhaneul: { name: '천뢰일섬', kind: 'smash' }, chaewonbyeol: { name: '유성 화살', kind: 'volley' }, jieunseo: { name: '봉화 연환', kind: 'fire' },
 };
 export const ultimateOf = (id: string): Ultimate | null => ULTIMATES[id] ?? null;
 
 // ── 가상 장수 (jay 허락으로 받은 이름. 두 시나리오에 똑같이 나온다) ──
 // 자리와 시기는 새 게임마다 무작위 (jay 결정 2026-12-22): 절반은 시작부터 어느 도시에 숨어 있고, 나머지는 몇 년에 걸쳐 나타난다.
-// S급 셋은 서로 멀리 떨어진 곳에 두고, 처음부터 있는 건 한 명뿐. 나머지 둘은 소문과 함께 나온다.
+// S급 셋은 서로 멀리 떨어진 곳에 두고, 처음부터 있는 건 한 명뿐. 나머지 둘은 소문과 함께 나온다. SS급은 늘 나중에 나온다.
 type S5 = [number, number, number, number, number];
-interface Fictional { id: string; name: string; stats: S5; apt?: Partial<Aptitude>; skills?: string[] }
+interface Fictional { id: string; name: string; stats: S5; apt?: Partial<Aptitude>; skills?: string[]; male?: true }
 const F = (id: string, name: string, stats: S5, apt: Partial<Aptitude> = {}, skills?: string[]): Fictional => ({ id, name, stats, apt, skills });
 export const FICTIONAL: Fictional[] = [
+  // SS급 2명: 책사 하나, 무장 하나 (이름과 성별은 jay가 정했다). 역사 장수 가운데 합계가 가장 높은 주유(442)보다 높다
+  F('ju', '주', [94, 58, 100, 98, 96], { siege: 'S', archer: 'A' }, ['fireMaster', 'strategist', 'insight']),
+  { ...F('jae', '재', [98, 100, 80, 74, 94], { spear: 'S', cavalry: 'S' }, ['charge', 'duelist', 'ironwall']), male: true },
   // S급 3명
   F('yuhaneul', '유하늘', [92, 96, 70, 60, 86], { spear: 'S', cavalry: 'A' }, ['duelist', 'charge']),
   F('chaewonbyeol', '채원별', [93, 86, 84, 60, 85], { archer: 'S' }, ['archery', 'ironwall']),
@@ -123,7 +131,7 @@ export const FICTIONAL: Fictional[] = [
   F('nahyeonji', '나현지', [62, 64, 52, 46, 54]),
 ];
 /** 처음부터 숨어 있는 수 (등급별): S 1 · A 2 · B 4 · C 3 = 10명 */
-const START_COUNT: Record<Grade, number> = { S: 1, A: 2, B: 4, C: 3 };
+const START_COUNT: Record<OfficerGrade, number> = { SS: 0, S: 1, A: 2, B: 4, C: 3 };
 
 /**
  * 가상 장수를 놓는다. rnd는 0~1 난수. 처음부터 있는 장수(숨은 재야)와, 나중에 나올 장수(debutYear가 있는 예비)로 나눠 돌려준다.
@@ -132,27 +140,27 @@ export function placeFictional(startYear: number, cities: { id: string; x: numbe
   const pick = <T,>(arr: T[]) => arr[Math.floor(rnd() * arr.length)];
   const shuffle = <T,>(arr: T[]) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
   const d2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-  // S급 셋: 첫 자리는 무작위, 다음은 이미 고른 자리에서 가장 먼 도시 5곳 중 하나
+  // S급 셋과 SS급 둘: 첫 자리는 무작위, 다음은 이미 고른 자리에서 가장 먼 도시 5곳 중 하나
   const sCities: typeof cities = [pick(cities)];
-  while (sCities.length < 3) {
+  while (sCities.length < 5) {
     const far = [...cities].filter((c) => !sCities.includes(c))
       .sort((a, b) => Math.min(...sCities.map((x) => d2(x, b))) - Math.min(...sCities.map((x) => d2(x, a))));
     sCities.push(pick(far.slice(0, 5)));
   }
   const now: Officer[] = [], later: Officer[] = [];
-  const byGrade: Record<Grade, Fictional[]> = { S: [], A: [], B: [], C: [] };
+  const byGrade: Record<OfficerGrade, Fictional[]> = { SS: [], S: [], A: [], B: [], C: [] };
   for (const f of FICTIONAL) {
     const [leadership, war, intelligence, politics, charisma] = f.stats;
-    byGrade[officerGrade({ stats: { leadership, war, intelligence, politics, charisma } })].push(f);
+    byGrade[officerGrade({ id: f.id, stats: { leadership, war, intelligence, politics, charisma } })].push(f);
   }
   let si = 0;
-  for (const g of ['S', 'A', 'B', 'C'] as Grade[]) {
+  for (const g of ['S', 'SS', 'A', 'B', 'C'] as OfficerGrade[]) {
     shuffle(byGrade[g]).forEach((f, i) => {
-      const city = g === 'S' ? sCities[si++] : pick(cities);
+      const city = g === 'S' || g === 'SS' ? sCities[si++] : pick(cities);
       const [leadership, war, intelligence, politics, charisma] = f.stats;
       const debut = i < START_COUNT[g] ? 0 : 1 + Math.floor(rnd() * 4); // 1~4년 뒤
       const o: Officer = {
-        id: f.id, name: f.name, birthYear: startYear + debut - 18 - Math.floor(rnd() * 9), female: true, fictional: true,
+        id: f.id, name: f.name, birthYear: startYear + debut - 18 - Math.floor(rnd() * 9), female: !f.male, fictional: true,
         stats: { leadership, war, intelligence, politics, charisma },
         forceId: null, cityId: city.id, loyalty: 0, level: 1, exp: 0, skills: f.skills ?? [], apt: f.apt, hidden: true,
       };
