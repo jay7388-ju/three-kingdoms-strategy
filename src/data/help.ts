@@ -9,6 +9,7 @@ import { ITEM_RULES } from '../game/items';
 import { LIFE } from '../game/life';
 import { APT_MUL } from '../game/officers';
 import { CLIFFS } from '../game/redCliffs';
+import { DRAW } from '../game/draw';
 import { DIFFICULTY, RULES } from '../game/rules';
 import { REWARDS } from '../game/soloRecords';
 import { GRADE_AT } from '../game/soloScore';
@@ -138,6 +139,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         h: '얻고 지키기', items: [
+          { t: '장수 뽑기', d: `새 게임을 고르는 화면에서 산가지로 인원수(1~${Object.keys(DRAW.count).length}명)를, 카드로 장수를 뽑아요. 뽑힌 가상 장수는 처음부터 군주 곁에 있어요. 마음에 들지 않으면 ${DRAW.redraws}번까지 처음부터 다시 뽑을 수 있어요.` },
           { t: '탐색', d: '숨은 인재와 보물, 금, 병량을 찾아요. 새 게임마다 다른 도시에 숨는 가상 장수도 있어요.' },
           { t: '등용', d: `매력이 높은 장수가 잘해요. 이웃 도시에 있는 재야 장수도 부를 수 있지만 성공률이 ${pct(RULES.recruitFarPenalty)}p 낮아요. 우리 편에 인연 있는 장수가 있으면 더 잘 따라와요.` },
           { t: '포로', d: '우리 군주의 매력이 높고 옛 주군에 대한 충성이 낮을수록 잘 넘어와요. 한 번 거절하면 다시 권할 수 없어요.' },

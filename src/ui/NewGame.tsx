@@ -1,19 +1,23 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { STORY_CARDS, type StoryCard } from '../data/titleCards';
 import type { Scenario } from '../data/types';
 import { runEvents } from '../game/events';
 import { j } from '../game/josa';
 import { DIFFICULTY, type Difficulty } from '../game/rules';
+import { applyDraw, drawnOfficer, type Draw } from '../game/draw';
 import { createSolo } from '../game/solo';
 import { applyReward, eliteOpen, medalOf, openRewards, readRecords, recordKey } from '../game/soloRecords';
 import { createGame, type GameState } from '../game/state';
+import { DrawDialog, drawnFace } from './DrawDialog';
 import { Medal } from './Medal';
 import { portraitUrl } from '../render/portrait';
 
 /** 새 게임과 단판 결전: 이야기(그림 카드) → 군주(초상화) → 난이도를 한 화면에서 고른다 */
-export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
+export function NewGame({ scenarios, card, draw, onDraw, onCard, onStart, onBack }: {
   scenarios: Scenario[];
   card: StoryCard;
+  draw: Draw;
+  onDraw: (d: Draw) => void;
   onCard: (c: StoryCard) => void;
   onStart: (s: GameState) => void;
   onBack: () => void;
@@ -23,6 +27,7 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
   const [reward, setReward] = useState<string | null>(null);
   const [records] = useState(readRecords);
   const [picked, setPicked] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const scenario = scenarios.find((x) => x.id === card.scenarioId)!;
   const ids = Object.keys(card.forces);
   const forceId = picked && ids.includes(picked) ? picked : ids[0]; // 이야기를 바꿔도 같은 군주가 있으면 그대로 둔다
@@ -31,11 +36,13 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
   const solo = card.solo;
   const elite = !!solo && wantElite && eliteOpen(records, solo);
   const rewards = solo ? [] : openRewards(records);
+  const closeDraw = useCallback(() => setDrawing(false), []);
   const start = () => onStart(solo
     ? createSolo(solo, forceId, difficulty, { elite })
-    : runEvents(applyReward(createGame(scenario, undefined, difficulty, forceId), reward)));
+    : runEvents(applyReward(applyDraw(createGame(scenario, undefined, difficulty, forceId), draw.ids), reward)));
 
   return (
+    <>
     <div className="ng">
       <header className="ng-head">
         <button className="ng-back" onClick={onBack}>처음으로</button>
@@ -60,7 +67,7 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
 
       <section aria-label="군주">
         <h2>{solo ? '누구로 싸울까요' : '누구로 천하에 나설까요'}</h2>
-        <div className={`ng-lords ${rewards.length ? 'short' : ''}`}>
+        <div className={`ng-lords ${rewards.length ? 'short' : solo ? '' : 'mid'}`}>
           {ids.map((id) => {
             const f = scenario.forces.find((x) => x.id === id)!;
             const o = scenario.officers.find((x) => x.id === f.rulerId)!;
@@ -81,6 +88,21 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
           })}
         </div>
       </section>
+
+      {!solo && (
+        <section aria-label="장수 뽑기">
+          <h2>처음부터 함께할 장수를 뽑을 수 있어요</h2>
+          <div className="ng-draw">
+            <button className="ng-draw-open" onClick={() => setDrawing(true)}>
+              <b>{!draw.ids.length ? '장수 뽑기' : draw.shown.length < draw.ids.length ? '이어서 뽑기' : '뽑은 장수 보기'}</b>
+              <small>{draw.ids.length ? `${draw.ids.length}명이 함께해요` : '몇 명이 올지, 누가 올지 차례로 뽑아요'}</small>
+            </button>
+            {draw.shown.map((id) => (
+              <span key={id} className="ng-drawn"><img src={drawnFace(id, force.color)} alt="" draggable={false} />{drawnOfficer(id).name}<i className={`grade grade-${drawnOfficer(id).grade}`}>{drawnOfficer(id).grade}</i></span>
+            ))}
+          </div>
+        </section>
+      )}
 
       {rewards.length > 0 && (
         <section aria-label="결전 보상">
@@ -103,5 +125,7 @@ export function NewGame({ scenarios, card, onCard, onStart, onBack }: {
         <button className="end-turn ng-start" onClick={start}>{j(force.name, '으로')} 시작</button>
       </footer>
     </div>
+    {drawing && <DrawDialog draw={draw} color={force.color} onDraw={onDraw} onClose={closeDraw} />}
+    </>
   );
 }

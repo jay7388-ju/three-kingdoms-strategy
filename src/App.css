@@ -628,6 +628,7 @@ html, body { overflow-x: clip; }
 .ng-lords { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
 .ng-lord { display: flex; flex-direction: column; padding: 0; text-align: left; background: #1c1612e0; border: 1px solid #f1d48a40; border-top: 4px solid; border-radius: 3px; overflow: hidden; }
 .ng-lord img { display: block; width: 100%; height: clamp(120px, 24vh, 230px); object-fit: cover; object-position: 50% 22%; opacity: .72; transition: opacity .2s; }
+.ng-lords.mid .ng-lord img { height: clamp(96px, 18vh, 230px); }
 .ng-lords.short .ng-lord img { height: clamp(84px, 14vh, 230px); } /* 아래에 보상 고르기가 들어갈 자리 */
 .ng-lord:hover img { opacity: 1; }
 .ng-face { display: block; flex: none; }
@@ -658,7 +659,7 @@ html, body { overflow-x: clip; }
   .ng-card b { font-size: 21px; }
   .ng-lords { grid-template-columns: 1fr; gap: 8px; }
   .ng-lord { flex-direction: row; border-top-width: 1px; border-top-color: #f1d48a40 !important; }
-  .ng-lord img, .ng-lords.short .ng-lord img { width: 92px; height: 88px; flex: none; }
+  .ng-lord img, .ng-lords.mid .ng-lord img, .ng-lords.short .ng-lord img { width: 92px; height: 88px; flex: none; }
   .ng-lord-text { flex: 1; align-content: center; }
   .ng-foot { padding: 26px 16px max(14px, env(safe-area-inset-bottom)); flex-direction: column; align-items: stretch; gap: 10px; }
   .ng-diff { flex-wrap: wrap; }
@@ -718,3 +719,65 @@ html, body { overflow-x: clip; }
 .map-legend .own { background: #ffe08a; border: 2.5px solid #ffcf3f; outline: 1px solid #2b2520; }
 .map-legend .lv { width: 15px; height: 15px; font: 800 11px/15px system-ui, sans-serif; text-align: center; color: #fff; background: #2b2520; border-radius: 3px; }
 .map-legend .lent { background: #eef2f5; border: 2px dashed #6f8292; }
+
+/* 새 게임 장수 뽑기: 산가지로 인원수, 카드로 장수 */
+.ng-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ng-draw-open { display: flex; align-items: baseline; gap: 10px; padding: 11px 18px; background: #a8322dcc; border: 1px solid #f1d48a99; border-radius: 3px; }
+.ng-draw-open:hover { background: #c03a34; }
+.ng-draw-open b { font: 400 19px/1.3 var(--title-font); }
+.ng-draw-open small { font-size: 13px; color: #fbeecb; }
+.ng-drawn { display: flex; align-items: center; gap: 7px; font-size: 15px; }
+.ng-drawn img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: 50% 45%; border: 1px solid #f1d48a88; }
+.ng-drawn .grade, .draw .grade { font-style: normal; }
+.draw { position: fixed; inset: 0; z-index: 20; display: flex; overflow-y: auto; padding: 20px 16px; background: #0b0706f5; animation: fade-in .25s ease-out; }
+.draw-box { margin: auto; width: min(1080px, 100%); text-align: center; }
+.draw button { font-family: inherit; color: inherit; cursor: pointer; }
+.draw button:disabled { cursor: default; }
+.draw button:focus-visible { outline: 2px solid #f1d48a; outline-offset: 3px; }
+.draw h2 { margin: 0; font: 400 32px/1.3 var(--title-font); color: #fbeecb; }
+.draw-step { margin: 4px 0 24px; font-size: 15px; color: #f1d48a; }
+.draw-odds { margin: 24px 0 16px; font-size: 14px; color: #e3cfa4; }
+.draw-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 48px; }
+.draw-actions .end-turn { padding: 11px 30px; font-size: 18px; }
+.draw-actions .ng-back:disabled { opacity: .55; }
+.draw-sticks { display: flex; justify-content: center; gap: clamp(12px, 3vw, 30px); height: 300px; align-items: flex-end; }
+.draw-stick { width: 48px; height: 250px; padding: 0; border: 1px solid #6d4a1f; border-radius: 6px 6px 3px 3px; background: linear-gradient(90deg, #b98a4a, #e8c98c 38%, #d8b06a 70%, #9a6d33); box-shadow: 0 8px 18px #000a; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1), opacity .3s; }
+.draw-stick::before { content: ''; display: block; height: 22px; border-radius: 5px 5px 0 0; background: #a8322d; }
+.draw-stick span { display: block; height: 200px; writing-mode: vertical-rl; margin: 12px auto 0; text-orientation: upright; font: 400 29px/1 var(--title-font); word-spacing: -.12em; color: #5a1612; text-align: left; }
+.draw-stick:not(:disabled):hover { transform: translateY(-14px); }
+.draw-stick:disabled { opacity: .35; }
+.draw-stick.on { opacity: 1; transform: translateY(-40px) scale(1.08); box-shadow: 0 0 34px #f1b04a99; }
+.draw-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.draw-card { width: 200px; height: 372px; padding: 0; background: none; border: 0; perspective: 1000px; }
+.draw-turn { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.4, .1, .3, 1.15); }
+.draw-card.open .draw-turn { transform: rotateY(180deg); }
+.draw-card:not(.open):hover .draw-turn { transform: translateY(-8px); }
+.draw-back, .draw-front { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 5px; overflow: hidden; border: 2px solid var(--edge, #c9a24a); }
+.draw-back { display: grid; place-items: center; font: 400 84px/1 var(--title-font); color: #f1d48a; background: radial-gradient(circle, #8f2a26, #4d1310); box-shadow: inset 0 0 0 7px #4d1310, inset 0 0 0 8px #f1d48a77; }
+.draw-front { transform: rotateY(180deg); display: flex; flex-direction: column; background: #1c1612; }
+.draw-front img { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; object-position: 50% 40%; }
+.draw-info { padding: 9px 11px 11px; text-align: left; }
+.draw-name { display: flex; align-items: center; justify-content: space-between; }
+.draw-name b { font: 400 23px/1.3 var(--title-font); }
+.draw-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 1px 6px; margin: 4px 0; font-size: 13px; color: #e3cfa4; }
+.draw-stats b { color: #fbeecb; }
+.draw-info small { font-size: 13px; color: #f1d48a; }
+.draw-card.g-B { --edge: #7b9cc0; } .draw-card.g-C { --edge: #a59b8e; } .draw-card.g-A { --edge: #d8584f; } .draw-card.g-S { --edge: #f6cf6a; }
+.draw-card:not(.open) { --edge: #c9a24a; }
+.draw-card.open.g-A .draw-front { box-shadow: 0 0 22px #d8584f88; }
+.draw-card.open.g-S .draw-front { box-shadow: 0 0 36px #f6cf6acc; }
+@media (max-width: 700px) {
+  .draw h2 { font-size: 25px; }
+  .draw-step { margin-bottom: 16px; }
+  .draw-odds { margin: 16px 0 12px; font-size: 13px; }
+  .draw-cards { gap: 10px; }
+  .draw-card { width: calc(50% - 5px); max-width: 190px; height: 286px; }
+  .draw-info { padding: 7px 8px 8px; }
+  .draw-stats { font-size: 12px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .draw-sticks { height: 180px; } .draw-stick { height: 140px; } .draw-stick span { height: 105px; margin-top: 6px; font-size: 22px; }
+  .draw-step { margin-bottom: 8px; } .draw-odds { margin: 10px 0; }
+}
+:root[data-fx=low] .draw-turn, :root[data-fx=low] .draw-stick { transition: none; }
+@media (prefers-reduced-motion: reduce) { .draw { animation: none; } .draw-turn, .draw-stick { transition: none; } }
