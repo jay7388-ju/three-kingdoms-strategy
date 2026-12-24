@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { HELP, searchHelp } from '../data/help';
 import { SCENARIOS } from '../data/scenarios';
 import { adviceFor, adviserOf } from './advice';
+import { cityAdvice } from './cityAdvice';
+import { costOf, runCommand } from './commands';
+import { j } from './josa';
+import { RULES } from './rules';
 import { addPact } from './diplomacy';
 import { foodUpkeep, isRuler, playerForce, type GameState, createGame } from './state';
 import { autoBattleKeepPlayer } from './autoplay';
@@ -76,6 +80,65 @@ describe('책사의 조언', () => {
     const o = adviserOf(s)!;
     expect(o.forceId).toBe(playerForce(s).id);
     expect(isRuler(s, o.id)).toBe(false);
+  });
+});
+
+describe('성 안의 조언', () => {
+  it('모든 이야기에서 3년 동안 추천이 그대로 실행되고, 장수와 금이 겹치지 않으며, 상태를 바꾸지 않는다', () => {
+    for (let i = 0; i < SCENARIOS.length; i++) {
+      let s = start(i);
+      for (let m = 0; m < 36 && !s.outcome; m++) {
+        for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
+          const before = JSON.stringify(s);
+          const list = cityAdvice(s, c);
+          expect(JSON.stringify(s)).toBe(before);
+          const work = list.filter((t) => t.cmd !== 'reward');
+          expect(new Set(work.map((t) => t.officerId)).size).toBe(work.length);
+          expect(list.reduce((a, t) => a + (t.cmd === 'reward' ? RULES.rewardCost : costOf(c, t.cmd, t.target)), 0)).toBeLessThanOrEqual(c.gold);
+          for (const t of list) {
+            expect(t.title + t.why).not.toMatch(/undefined|NaN|null|Infinity/);
+            expect(runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).ok, t.title).toBe(true);
+          }
+        }
+        // 첫 추천을 하나씩 따라 하며 한 달을 보낸다
+        for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id)) {
+          const t = cityAdvice(s, c)[0];
+          if (t) s = runCommand(s, t.officerId, t.cmd, t.cmd === 'reward' ? t.officerId : t.target).state;
+        }
+        s = advanceMonth(s);
+        while (s.battle) {
+          s = checkOutcome(resolveBattle(autoBattleKeepPlayer(s)));
+          if (!s.outcome) s = startNextPending(s);
+        }
+      }
+    }
+  });
+
+  it('명령을 다 내린 성에서는 할 일을 권하지 않는다', () => {
+    const s = start();
+    const c = home(s);
+    for (const o of s.officers) o.loyalty = 100;
+    expect(cityAdvice(s, c).length).toBeGreaterThan(0);
+    s.acted = s.officers.map((o) => o.id);
+    expect(cityAdvice(s, c)).toEqual([]);
+  });
+
+  it('병량이 모자라면 농업을 급한 일로 권하고 징병은 권하지 않는다', () => {
+    const s = start();
+    const c = home(s);
+    s.month = 9;
+    c.troops = 20000;
+    c.food = foodUpkeep(c) * 2;
+    const list = cityAdvice(s, c);
+    expect(list.find((t) => t.cmd === 'farm')).toMatchObject({ urgent: true });
+    expect(list.some((t) => t.cmd === 'draft')).toBe(false);
+  });
+});
+
+describe('조사', () => {
+  it('숫자는 읽는 소리에 맞춘다', () => {
+    expect(['2,500', '382', '43', '7'].map((n) => j(n, '이가'))).toEqual(['2,500이', '382가', '43이', '7이']);
+    expect(j('7', '으로')).toBe('7로');
   });
 });
 

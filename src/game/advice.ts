@@ -32,7 +32,7 @@ export interface Advice {
   building?: 'office' | 'fields' | 'market' | 'barracks' | 'wall' | 'inn'; // 있으면 성 안의 이 건물로 바로 간다
 }
 
-const serving = (s: GameState, c: City): Officer[] => s.officers.filter((o) => o.cityId === c.id && o.forceId === c.forceId && !o.captiveOf);
+export const serving = (s: GameState, c: City): Officer[] => s.officers.filter((o) => o.cityId === c.id && o.forceId === c.forceId && !o.captiveOf);
 const byLead = (a: Officer, b: Officer) => b.stats.leadership - a.stats.leadership;
 
 /** 조언해 줄 사람: 군주를 뺀 아군 가운데 지력이 가장 높은 장수 */
@@ -50,7 +50,7 @@ export function foodLasts(s: GameState, c: City): number | null {
 }
 
 /** 이 도시를 가장 위협하는 이웃 적 도시. danger가 1 이상이면 쳐들어올 만하다 */
-function threatTo(s: GameState, c: City): { from: City; danger: number } | null {
+export function threatTo(s: GameState, c: City): { from: City; danger: number } | null {
   const need = DIFFICULTY[s.difficulty].vsPlayerRatio;
   let worst: { from: City; danger: number } | null = null;
   for (const n of c.neighbors) {

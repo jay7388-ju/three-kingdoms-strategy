@@ -7,6 +7,13 @@
 .castle-title small { order: 1; flex-basis: 100%; font-size: 13px; opacity: .75; }
 .castle-title .castle-back { margin-left: auto; font-family: inherit; font-size: 13px; white-space: nowrap; }
 
+/* 책사의 조언 (성 안) */
+.castle .advice { margin: 0 0 12px; }
+.castle .advice small { opacity: 1; color: #6b5b45; }
+.advice-done { margin: 0; padding: 8px 6px; font-size: 13.5px; line-height: 1.5; border-block: 1px solid #2b252033; word-break: keep-all; }
+.castle .advised { border-color: var(--seal); box-shadow: 0 0 0 1px var(--seal); }
+.pick-officer em { padding: 0 6px; font: 11px/17px "Noto Serif KR", serif; color: #fff; background: var(--seal); border-radius: 3px; }
+
 .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .res-tile { display: grid; grid-template-columns: 22px 1fr auto; column-gap: 6px; align-items: center; padding: 7px 9px 6px; background: #fbf4e3b8; border: 1px solid #2b25202e; border-radius: 4px; }
 .res-tile svg { width: 20px; height: 20px; }
