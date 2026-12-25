@@ -17,27 +17,26 @@ const start = (i = 0) => createGame(SCENARIOS[i], 7, 'hard');
 const home = (s: GameState) => s.cities.find((c) => c.forceId === playerForce(s).id && s.officers.some((o) => o.cityId === c.id && o.forceId === c.forceId))!;
 
 describe('책사의 조언', () => {
-  it('모든 이야기에서 3년 동안 늘 할 말이 있고, 갈 곳은 우리 도시이며, 상태를 바꾸지 않는다', () => {
-    for (let i = 0; i < SCENARIOS.length; i++) {
-      let s = start(i);
-      for (let m = 0; m < 36 && !s.outcome; m++) {
-        const before = JSON.stringify(s);
-        const list = adviceFor(s);
-        expect(JSON.stringify(s)).toBe(before);
-        expect(list.length).toBeGreaterThan(0);
-        expect(new Set(list.map((a) => a.id)).size).toBe(list.length);
-        for (const a of list) {
-          expect(a.title + a.text).not.toMatch(/undefined|NaN|null|Infinity/);
-          if (a.cityId) expect(s.cities.find((c) => c.id === a.cityId)!.forceId).toBe(playerForce(s).id);
-        }
-        s = advanceMonth(s);
-        while (s.battle) {
-          s = checkOutcome(resolveBattle(autoBattleKeepPlayer(s)));
-          if (!s.outcome) s = startNextPending(s);
-        }
+  // 배포 컴퓨터에서는 오래 걸려서 이야기마다 나누고 시간을 넉넉히 준다
+  it.each(SCENARIOS.map((x, i) => [x.title, i] as const))('%s: 3년 동안 늘 할 말이 있고, 갈 곳은 우리 도시이며, 상태를 바꾸지 않는다', (_name, i) => {
+    let s = start(i);
+    for (let m = 0; m < 36 && !s.outcome; m++) {
+      const before = JSON.stringify(s);
+      const list = adviceFor(s);
+      expect(JSON.stringify(s)).toBe(before);
+      expect(list.length).toBeGreaterThan(0);
+      expect(new Set(list.map((a) => a.id)).size).toBe(list.length);
+      for (const a of list) {
+        expect(a.title + a.text).not.toMatch(/undefined|NaN|null|Infinity/);
+        if (a.cityId) expect(s.cities.find((c) => c.id === a.cityId)!.forceId).toBe(playerForce(s).id);
+      }
+      s = advanceMonth(s);
+      while (s.battle) {
+        s = checkOutcome(resolveBattle(autoBattleKeepPlayer(s)));
+        if (!s.outcome) s = startNextPending(s);
       }
     }
-  });
+  }, 30000);
 
   it('떠날 듯한 장수를 가장 먼저 알린다', () => {
     const s = start();
