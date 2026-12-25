@@ -5,9 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
     <title>삼국지 전략</title>
+    <!-- 게임 파일을 못 받아도 흰 화면이 되지 않게, 여기 있는 것은 다른 파일 없이 혼자 돌아가야 한다 (jay "화면이 안나와") -->
+    <style>
+      html, body { background: #2b2520; }
+      .boot { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #2b2520; color: #e8dcc0; font: 17px/1.6 serif; text-align: center; }
+      .boot p { margin: 0; }
+      .boot button { padding: 10px 22px; border: 1px solid #c9a45c; border-radius: 6px; background: #8a2b22; color: #fff4e6; font: inherit; cursor: pointer; }
+    </style>
+    <script>
+      (function () {
+        // 새 버전이 올라가면 예전 게임 파일은 사라진다. 브라우저가 예전 index.html을 갖고 있으면
+        // 없는 파일을 찾게 되므로, 주소에 retry를 붙여 새 index.html을 받는다. 값은 "횟수.시각"
+        var WAIT = [500, 4000, 10000];
+        var url = new URL(location.href);
+        var tries = parseInt(url.searchParams.get('retry'), 10) || 0;
+        var failed = false;
+        function reopen(n) {
+          url.searchParams.set('retry', n + '.' + Date.now());
+          location.replace(url.href);
+        }
+        /** 안내와 「다시 열기」 단추를 화면 가득 띄운다 */
+        function notice(text) {
+          var old = document.getElementById('boot-notice');
+          if (old) old.remove();
+          var box = document.createElement('div');
+          box.id = 'boot-notice';
+          box.className = 'boot';
+          box.setAttribute('role', 'alert');
+          [text, '저장한 판은 그대로 남아 있어요.'].forEach(function (t) {
+            var p = document.createElement('p');
+            p.textContent = t;
+            box.appendChild(p);
+          });
+          var b = document.createElement('button');
+          b.textContent = '다시 열기';
+          b.addEventListener('click', function () { reopen(WAIT.length); });
+          box.appendChild(b);
+          (document.body || document.documentElement).appendChild(box);
+        }
+        window.__bootNotice = notice;
+        addEventListener('error', function (e) {
+          var el = e.target;
+          var game = el && ((el.tagName === 'SCRIPT' && el.src) || (el.tagName === 'LINK' && el.rel === 'stylesheet' && el.href.indexOf('/assets/') >= 0));
+          if (!game || failed) return;
+          failed = true;
+          if (tries < WAIT.length) setTimeout(function () { reopen(tries + 1); }, WAIT[tries]);
+          else notice('게임 파일을 받지 못했어요. 잠시 뒤 다시 열어 주세요.');
+        }, true);
+        // 오래 기다려도 게임이 뜨지 않을 때
+        setTimeout(function () {
+          if (!failed && document.getElementById('boot-loading')) notice('게임을 여는 데 오래 걸리고 있어요.');
+        }, 20000);
+      })();
+    </script>
+    <!-- 글꼴이 늦게 와도 게임이 먼저 뜨게, 화면을 막지 않고 받는다 -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=East+Sea+Dokdo&family=Song+Myung&display=swap" media="print" onload="this.media='all'" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot-loading" class="boot"><p>불러오는 중…</p></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
