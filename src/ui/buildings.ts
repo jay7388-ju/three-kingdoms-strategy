@@ -4,7 +4,7 @@ import type { BuildingId } from './CastleScene';
 /** 성 안 건물과 그곳에서 내리는 명령 (성 안 화면과 도움말이 같이 쓴다) */
 export interface Building { name: string; desc: string; cmds: CommandId[] }
 export const BUILDINGS: Record<BuildingId, Building> = {
-  office: { name: '관청', desc: '도시 승격, 외교·계략, 태수 임명, 장수 이동과 포상을 맡아요', cmds: ['promote', 'appoint', 'move', 'alliance', 'truce', 'marriage', 'sow', 'rumor'] },
+  office: { name: '관청', desc: '도시 승격, 외교·계략, 태수 임명, 장수 이동과 수송, 포상을 맡아요', cmds: ['promote', 'appoint', 'move', 'transport', 'alliance', 'truce', 'marriage', 'sow', 'rumor'] },
   fields: { name: '논밭', desc: '농업을 올리면 7월에 병량을 더 거둬요', cmds: ['farm'] },
   market: { name: '시장', desc: '상업을 올리면 매달 금이 더 들어와요', cmds: ['trade'] },
   barracks: { name: '병영', desc: '병사를 모으고 훈련하고, 병종을 강화해요', cmds: ['draft', 'train', 'upgrade'] },

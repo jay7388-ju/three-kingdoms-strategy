@@ -128,3 +128,16 @@
 .move-panel .move-go { justify-content: center; margin-top: 4px; padding: 10px; font-size: 15px; font-weight: 700; color: #fff4e6; background: #8f2a25; }
 .move-panel .move-go:hover:not(:disabled) { background: var(--seal); }
 .move-panel .move-go:disabled { color: #5a5048; background: #2b25201f; font-weight: 400; cursor: default; }
+
+/* 31단계: 수송 */
+.cargo { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 10px; background: #fbf4e3b8; border: 1px solid #2b25202e; border-radius: 4px; }
+.cargo.on { border-color: var(--seal); background: #a8322d1a; }
+.cargo input[type='number'] { min-width: 0; padding: 5px 8px; font: 600 16px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: right; color: #2b2520; background: #fff; border: 1px solid #2b252088; border-radius: 3px; }
+.cargo-quick { display: flex; gap: 4px; }
+.castle .cargo-quick .mini-btn { min-height: 0; margin: 0; padding: 4px 9px; }
+.cargo input[type='range'] { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; accent-color: var(--seal); }
+.castle .cargo > small { grid-column: 1 / -1; margin: 0; }
+.cargo-sum { font-weight: 700; }
+.cargo-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; margin-top: 4px; }
+.cargo-who select { min-width: 0; padding: 7px 8px; font: 600 14px "Noto Serif KR", serif; color: #2b2520; background: #fff; border: 1px solid #2b252088; border-radius: 3px; }
+.castle .cargo-who > small { grid-column: 1 / -1; margin: 0; }

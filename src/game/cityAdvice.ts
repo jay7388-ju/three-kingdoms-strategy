@@ -9,12 +9,15 @@ import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, TIER_NAMES, WALL_LEVELS, fortDamage, tiersOf, wallLevel } from './siege';
-import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
+import { cityById, foodUpkeep, forceOf, isRuler, playerForce, type GameState } from './state';
+import { cargoText, incoming, type Cargo } from './transport';
+import { reachable, travelMonths, travelText } from './travel';
 
 export interface CityTask {
   cmd: CommandId;
   officerId: string; // 맡길 장수 (포상이면 받을 장수)
   target?: string;
+  cargo?: Cargo; // 수송이면 보낼 양
   urgent?: boolean;
   title: string;
   why: string;
@@ -23,6 +26,7 @@ export interface CityTask {
 interface Want {
   cmd: CommandId;
   target?: string;
+  cargo?: Cargo;
   urgent?: boolean;
   why: string;
   what?: string; // 제목에 쓸 일 이름 (없으면 명령 이름)
@@ -34,8 +38,34 @@ const MIN_CHANCE = 0.15; // 성공할 확률이 이보다 낮은 등용·휴전�
 const FAIR_STAT = 50; // 급하지 않은 일은 맞는 능력치가 이만큼 되는 장수에게 먼저 맡긴다
 const DRAFT_ROOM = 3000; // 이만큼 더 모아도 수확까지 병량이 버틸 때만 징병을 권한다
 const FAIR_TRAINING = 80;
+const SPARE_MONTHS = 3; // 다른 도시를 도울 때 수확까지 먹을 병량에 이만큼을 더 남긴다
+const AID_MIN = { food: 500, troops: 2000 }; // 이보다 적으면 보내라고 하지 않는다
 
+const floor100 = (n: number) => Math.floor(n / 100) * 100;
 const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+/** 이 도시에서 도와줄 만한 우리 도시: 병량이 모자란 곳에는 남는 병량을, 위협받는 접경에는 뒤쪽의 병력을 보낸다 */
+function aid(s: GameState, c: City): Want[] {
+  const out: Want[] = [];
+  const toHarvest = (RULES.harvestMonth - s.month + 12) % 12;
+  const spareFood = floor100(c.food - foodUpkeep(c) * (toHarvest + SPARE_MONTHS));
+  const spareTroops = isBorder(s, c) ? 0 : floor100(c.troops / 2);
+  const fit = (o: Officer) => 1 - o.stats.politics / 200; // 누가 맡아도 같으니 개발에 덜 아까운 장수
+  const push = (to: City, cargo: Cargo, months: number, why: string) => out.push({
+    cmd: 'transport', target: to.id, cargo, urgent: true, what: `${to.name}에 ${cargo.food ? '병량' : '병력'} 보내기`, why, fit, note: () => `${cargoText(cargo)}, ${travelText(months)}`,
+  });
+  for (const { city: to, steps } of reachable(s, c)) {
+    if (incoming(s, to).length) continue; // 이미 가고 있으면 기다린다
+    const months = travelMonths(steps);
+    const left = foodLasts(s, to);
+    if (left !== null && left < 3 && months <= left && spareFood >= AID_MIN.food) {
+      const need = Math.ceil((foodUpkeep(to) * toHarvest - to.food) / 100) * 100;
+      push(to, { gold: 0, food: Math.min(spareFood, need), troops: 0 }, months, `${to.name}의 병량이 ${left < 1 ? '곧 떨어져요' : `${left}달치뿐이에요`}. 여기는 넉넉해요.`);
+    } else if (left === null && spareTroops >= AID_MIN.troops && (threatTo(s, to)?.danger ?? 0) >= 1 && foodLasts(s, { ...to, troops: to.troops + spareTroops }) === null)
+      push(to, { gold: 0, food: 0, troops: spareTroops }, months, `${j(to.name, '이가')} 위험해요. 여기는 적과 맞닿지 않아 병력을 나눠 줄 수 있어요.`);
+  }
+  return out.slice(0, 1);
+}
 
 /** 이 도시에서 할 만한 일을 급한 순서로 */
 function wants(s: GameState, c: City): Want[] {
@@ -66,6 +96,8 @@ function wants(s: GameState, c: City): Want[] {
     out.push({ cmd: 'farm', urgent: left < 3, why: `병량이 ${left < 1 ? '이번 달에 떨어져요' : `${left}달치뿐이에요`}. ${RULES.harvestMonth}월 수확을 늘려 두세요.` });
     if (left < 3) out.push({ cmd: 'search', urgent: true, why: '탐색하다 보면 병량을 구할 때도 있어요.' });
   }
+
+  if (DIFFICULTY[s.difficulty].graceMonths - s.monthsPlayed <= ADVICE.graceNotice || s.cities.some((x) => x.forceId === me && foodLasts(s, x) !== null)) out.push(...aid(s, c));
 
   // 인재
   for (const t of recruitTargets(s, c).slice(0, ADVICE.perKind)) {
@@ -133,7 +165,7 @@ export function cityAdvice(s: GameState, c: City): CityTask[] {
     gold -= cost;
     free = free.filter((o) => o !== who);
     out.push({
-      cmd: w.cmd, officerId: who.id, target: w.target, urgent: w.urgent,
+      cmd: w.cmd, officerId: who.id, target: w.target, cargo: w.cargo, urgent: w.urgent,
       title: `${who.name}에게 ${j(w.what ?? info.label, '을를')} 맡기세요`,
       why: `${w.why} (${w.note ? w.note(who) : `${info.stat} ${Math.round(fit(who))}`})`,
     });

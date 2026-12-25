@@ -13,7 +13,7 @@ export interface Target { id: string; label: string; off?: boolean }
 /** 대상을 골라야 하는 명령의 대상 목록 (도시 창과 성 안 화면이 같이 쓴다) */
 export function commandTargets(state: GameState, city: City, selected: Officer | null, cmd: CommandId): Target[] {
   const me = playerForce(state);
-  if (cmd === 'move')
+  if (cmd === 'move' || cmd === 'transport')
     return reachable(state, city).map(({ city: c, steps }) => ({ id: c.id, label: `${c.name} · ${travelText(travelMonths(steps))}` }));
   if (!selected) return [];
   const pct = (p: number) => `${Math.round(p * 100)}%`;

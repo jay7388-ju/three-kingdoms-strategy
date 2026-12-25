@@ -96,7 +96,7 @@ export function adviceFor(s: GameState): Advice[] {
       return {
         id: `threat-${c.id}`, urgent: danger >= 1, cityId: c.id, building: ready(c).length ? 'barracks' as const : undefined,
         title: danger >= 1 ? `${j(foe.name, '이가')} ${j(c.name, '을를')} 칠 수 있어요` : `${foe.name} 쪽 ${c.name} 수비가 아슬아슬해요`,
-        text: `${from.name}의 적병은 ${from.troops.toLocaleString()}, 우리는 ${c.troops.toLocaleString()}(훈련 ${c.training})이에요. 병영에서 징병·훈련을 하거나, 관청에서 휴전을 청해 보세요.`,
+        text: `${from.name}의 적병은 ${from.troops.toLocaleString()}, 우리는 ${c.troops.toLocaleString()}(훈련 ${c.training})이에요. 병영에서 징병·훈련을 하거나, 안전한 도시에서 병력을 수송하거나, 관청에서 휴전을 청해 보세요.`,
       };
     }));
   }
@@ -105,7 +105,7 @@ export function adviceFor(s: GameState): Advice[] {
   add(3, mine.flatMap((c) => { const left = foodLasts(s, c); return left === null ? [] : [{ c, left }]; }).sort((a, b) => a.left - b.left).map(({ c, left }) => ({
     id: `food-${c.id}`, urgent: left < 3, cityId: c.id, building: 'fields' as const,
     title: left < 1 ? `${c.name}의 병량이 이번 달에 떨어져요` : `${c.name}의 병량이 ${left}달치뿐이에요`,
-    text: `${RULES.harvestMonth}월 수확까지 모자라요. 병량이 떨어지면 달마다 병사 ${Math.round(RULES.starvationLoss * 100)}%가 달아나요. 징병을 멈추고 농업을 올리세요. 급하면 주막에서 탐색해 병량을 구할 수도 있어요.`,
+    text: `${RULES.harvestMonth}월 수확까지 모자라요. 병량이 떨어지면 달마다 병사 ${Math.round(RULES.starvationLoss * 100)}%가 달아나요. 징병을 멈추고 농업을 올리세요. 급하면 다른 도시 관청의 「수송」으로 보내거나, 주막에서 탐색해 구할 수도 있어요.`,
   })));
 
   // 영입할 수 있는 인재: 도시마다 한 번. 그 도시에 명령할 장수가 없으면 이웃한 우리 도시에서 부른다

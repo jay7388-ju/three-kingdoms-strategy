@@ -95,7 +95,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
       return {
         force: f,
         cities: cs.length,
-        troops: cs.reduce((a, c) => a + c.troops, 0),
+        troops: cs.reduce((a, c) => a + c.troops, 0) + (state.shipments ?? []).reduce((a, x) => a + (x.forceId === f.id ? x.troops : 0), 0), // 길 위의 병력도
         officers: state.officers.filter((o) => o.forceId === f.id).length,
       };
     })
