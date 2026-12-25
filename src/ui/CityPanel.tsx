@@ -7,7 +7,7 @@ import { Portrait } from './Portrait';
 import { LevelBadge } from './castleParts';
 import { grantItem, itemsOf } from '../game/items';
 import type { City } from '../data/types';
-import { DELEGATE_TERMS, FOCUSES, focusOf, setDelegation, setFocus, termName, type Delegation } from '../game/delegation';
+import { DELEGATE_TERMS, FOCUSES, focusOf, setDelegation, setFocus, termName, type Delegation, type Focus } from '../game/delegation';
 import { j } from '../game/josa';
 import { runCommand, type CommandResult } from '../game/commands';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_NAMES, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
@@ -127,15 +127,25 @@ function Bar({ v, cap }: { v: number; cap: number }) {
 /** 태수와 맡기기: 도시를 책임질 장수를 고르고, 중점과 기간을 골라 맡기고, 맡긴 동안에는 남은 달 수를 보여 준다 */
 function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | 'onResult'>) {
   const now = city.delegated;
-  const focus = focusOf(city);
+  // 고른 중점·기간은 「맡기기」를 눌러야 적용된다. undefined면 아직 고르지 않은 것
+  const [draftFocus, setDraftFocus] = useState<Focus | undefined>(undefined);
+  const [draftTerm, setDraftTerm] = useState<Delegation | undefined>(undefined);
+  const focus = draftFocus === undefined ? focusOf(city) : FOCUSES.find((f) => f.id === draftFocus)!;
+  const term = draftTerm ?? now ?? DELEGATE_TERMS[0];
+  const changed = focus !== focusOf(city) || term !== now;
   const governor = governorOf(state, city);
   const who = governor ? `태수 ${governor.name}` : 'AI';
   const appoint = (id: string) => onResult(id ? runCommand(state, id, 'appoint') : { state: dismissGovernor(state, city.id), ok: true, message: `${city.name}의 태수를 물러나게 했어요` });
-  const pick = (term: Delegation | null) => onResult({
-    state: setDelegation(state, city.id, term), ok: true,
-    message: term === null ? `${city.name} 위임을 풀었어요`
-      : `${j(city.name, '을를')} ${term === true ? '직접 풀 때까지' : `${term}개월 동안`} ${who}에게 맡겼어요`,
-  });
+  const apply = (next: Delegation | null) => {
+    setDraftFocus(undefined);
+    setDraftTerm(undefined);
+    onResult({
+      state: setDelegation(next === null ? state : setFocus(state, city.id, focus.id), city.id, next), ok: true,
+      message: next === null ? `${j(city.name, '을를')} 다시 직접 다스려요`
+        : now ? `${city.name} 맡기기를 바꿨어요: 중점 ${focus.name}, ${next === true ? '계속' : `${next}개월 남음`}`
+          : `${j(city.name, '을를')} ${next === true ? '직접 풀 때까지' : `${next}개월 동안`} ${who}에게 맡겼어요 (중점 ${focus.name})`,
+    });
+  };
   return (
     <div className={`delegate ${now ? 'on' : ''}`}>
       <label className="delegate-row">
@@ -146,24 +156,26 @@ function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | '
         </select>
       </label>
       <p className="small gov-perk">{governor ? `달마다 ${governorPerk(governor)}. 임명은 명령 횟수를 쓰지 않아요.` : '태수를 세우면 능력만큼 도시가 달마다 저절로 자라요. 명령 횟수를 쓰지 않아요.'}</p>
-      <div className="delegate-row">
-        <b>{now ? `${who}에게 맡김 · ${now === true ? '계속' : `${now}개월 남음`}` : `${who}에게 맡기기`}</b>
-        {now && <button onClick={() => pick(null)}>직접 통치</button>}
-      </div>
+      {now
+        ? <p className="delegate-now"><b>맡긴 도시</b>{who} · {now === true ? '계속' : `${now}개월 남음`} · 중점 {focusOf(city).name}</p>
+        : <div className="delegate-row"><b>{who}에게 맡기기</b></div>}
       <div className="delegate-row">
         <span>중점</span>
         {FOCUSES.map((f) => (
-          <button key={f.name} className={f === focus ? 'on' : ''} aria-pressed={f === focus} title={f.desc}
-            onClick={() => onResult({ state: setFocus(state, city.id, f.id), ok: true, message: `${city.name}의 중점을 「${f.name}」${f.name === '골고루' ? '로' : '으로'} 정했어요${now ? '' : '. 기간을 고르면 맡겨요'}` })}>{f.name}</button>
+          <button key={f.name} className={f === focus ? 'on' : ''} aria-pressed={f === focus} title={f.desc} onClick={() => setDraftFocus(f.id)}>{f.name}</button>
         ))}
       </div>
       <div className="delegate-row">
         <span>기간</span>
         {DELEGATE_TERMS.map((t) => (
-          <button key={String(t)} disabled={now === t} onClick={() => pick(t)}>{termName(t)}</button>
+          <button key={String(t)} className={t === term ? 'on' : ''} aria-pressed={t === term} onClick={() => setDraftTerm(t)}>{termName(t)}</button>
         ))}
       </div>
-      <p className="small">{focus.desc} {now ? '직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
+      <div className="delegate-act">
+        {(!now || changed) && <button className="go" onClick={() => apply(term)}>{now ? '이대로 바꾸기' : `${who}에게 맡기기`} <small>{focus.name} · {termName(term)}</small></button>}
+        {now && <button onClick={() => apply(null)}>직접 다스리기</button>}
+      </div>
+      <p className="small">{focus.desc} {now ? '중점이나 기간을 새로 고르면 바꿀 수 있어요. 직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
     </div>
   );
 }
