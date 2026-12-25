@@ -5,7 +5,8 @@ import { anySave, saveGame } from './game/save';
 import { SaveDialog } from './ui/SaveDialog';
 import { CastleScreen } from './ui/CastleScreen';
 import { TitleScreen } from './ui/TitleScreen';
-import { createGame, playerForce, seasonOf, type GameState } from './game/state';
+import { SeasonBadge } from './ui/SeasonBadge';
+import { createGame, playerForce, type GameState } from './game/state';
 import { advanceMonth } from './game/turn';
 import { delegationEndedMessage } from './game/delegation';
 import { Ending } from './ui/Ending';
@@ -107,8 +108,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
       {help && <HelpDialog topic={helpTopic} onClose={() => setHelp(false)} onTutorial={solo ? undefined : () => { resetTutorial(); setCoach(coach + 1); setHelp(false); }} />}
       {!state.outcome && !solo && <Tutorial key={coach} state={state} selected={selected} />}
       <header className="topbar">
-        <span className="date">{state.year}년 {state.month}월</span>
-        <span className="season">{seasonOf(state.month)}</span>
+        <SeasonBadge year={state.year} month={state.month} />
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         {!solo && <span className="idle">명령 대기 장수 {idle}명</span>}
         <span className="spacer" />

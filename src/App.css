@@ -216,7 +216,21 @@
   position: relative; z-index: 2;
 }
 .topbar .date { font-size: 24px; letter-spacing: .08em; color: #f6e7c4; text-shadow: 0 1px 0 #000; }
-.topbar .season { border-color: var(--gold); color: #f1d48a; }
+.topbar .when { display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 4px; align-items: center; }
+.topbar .date b { font-size: 30px; line-height: 1; color: #fff6dc; }
+.topbar .season { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 9px; border: 0; font-size: 18px; font-weight: 700; color: #fff; }
+.topbar .season svg { width: 20px; height: 20px; }
+.topbar .season.spring { background: #b04a6c; }
+.topbar .season.summer { background: #2f7a43; }
+.topbar .season.autumn { background: #b3560f; }
+.topbar .season.winter { background: #2f6796; }
+.topbar .months { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.topbar .months i { height: 4px; border-radius: 2px; opacity: .4; }
+.topbar .months .spring { background: #e58aa8; }
+.topbar .months .summer { background: #6cc07f; }
+.topbar .months .autumn { background: #ee9440; }
+.topbar .months .winter { background: #7fbbee; }
+.topbar .months .now { opacity: 1; box-shadow: 0 0 0 1.5px #fff6dc; }
 
 /* 인장 버튼: 주홍 도장 모양, 누르면 찍히듯 눌린다 */
 .end-turn, .result button, .duel-box > .end-turn, .battle-actions .end-turn {
@@ -470,8 +484,12 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 @media (max-width: 900px) {
   .game { height: 100dvh; }
   .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; }
+  .topbar .when { column-gap: 8px; row-gap: 3px; }
   .topbar .date { font-size: 16px; }
-  .topbar .idle, .topbar .season { font-size: 12px; }
+  .topbar .date b { font-size: 21px; }
+  .topbar .idle { font-size: 12px; }
+  .topbar .season { font-size: 14px; padding: 2px 8px 2px 6px; }
+  .topbar .season svg { width: 16px; height: 16px; }
   .topbar .ghost, .topbar .end-turn { padding: 7px 10px; font-size: 13px; min-height: 34px; }
   .topbar .end-turn { margin-left: auto; }
   .body { flex-direction: column; }
