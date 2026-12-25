@@ -26,7 +26,6 @@
 .bld-crop { position: relative; display: block; overflow: hidden; background-repeat: no-repeat; border-radius: 4px; }
 .bld-crop::before { content: ''; position: absolute; inset: 0; mix-blend-mode: multiply; }
 .bld-crop.winter::before { background: #a9c8f040; }
-.bld-crop.autumn::before { background: #d9862a1f; }
 .bld-banner { margin-top: 14px; }
 .bld-banner .bld-crop { box-shadow: 0 0 0 1px #2b2520, 0 0 0 3px var(--gold), 0 0 0 4px #2b2520; margin: 4px; }
 .bld-banner .bld-crop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 20%, #14100ce0 88%); }

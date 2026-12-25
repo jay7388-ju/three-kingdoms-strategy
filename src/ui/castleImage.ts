@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 /**
- * 성 안 그림(public/castle/city.webp, 겨울은 city-winter.webp)을 읽는다.
+ * 성 안 그림(public/castle/city.webp, 가을·겨울은 city-autumn·city-winter.webp)을 읽는다.
  * 못 읽으면 깨진 그림 대신 코드로 그린 성을 보여 주고, 그동안 몇 번 더 받아 본다 (jay "화면이 깨졌어")
  */
 export interface CastleImage { url: string | null; failed: boolean }
@@ -41,11 +41,14 @@ export function castleImageLoader(src: string, load: (url: string) => Promise<vo
 }
 
 const usual = castleImageLoader(`${import.meta.env.BASE_URL}castle/city.webp`);
-const winter = castleImageLoader(`${import.meta.env.BASE_URL}castle/city-winter.webp`);
+const bySeason: Record<string, typeof usual> = {
+  autumn: castleImageLoader(`${import.meta.env.BASE_URL}castle/city-autumn.webp`),
+  winter: castleImageLoader(`${import.meta.env.BASE_URL}castle/city-winter.webp`),
+};
 
 /** on이 false면(코드 그림을 골랐으면) 받지 않는다 */
 export function useCastleImage(season: string, on = true): CastleImage {
-  const castle = season === 'winter' ? winter : usual;
+  const castle = bySeason[season] ?? usual;
   useEffect(() => { if (on) void castle.start(); }, [castle, on]);
   return useSyncExternalStore(castle.subscribe, castle.get);
 }
