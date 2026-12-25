@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CastleAdvice } from './CastleAdvice';
+import { useCastleImage } from './castleImage';
 import { CastlePicture } from './CastlePicture';
 import { getSettings, onSettings } from '../audio/sound';
 import { BUILDINGS } from './buildings';
@@ -44,15 +45,18 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
   const panelRef = useRef<HTMLElement>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [mode, setMode] = useState(getSettings().castle);
-  useEffect(() => onSettings((x) => setMode(x.castle)), []);
+  const [picked, setPicked] = useState(getSettings().castle);
+  useEffect(() => onSettings((x) => setPicked(x.castle)), []);
+  const season = seasonKey(state.month);
+  // 그림을 못 읽으면 코드로 그린 성으로 대신한다
+  const { failed } = useCastleImage(season, picked !== 'code');
+  const mode = failed ? 'code' : picked;
   const me = playerForce(state);
   const force = forceOf(state, city.forceId);
   const color = force?.color ?? '#8a8178';
   const ours = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !o.captiveOf);
   const free = ours.filter((o) => !state.acted.includes(o.id));
   const governor = governorOf(state, city);
-  const season = seasonKey(state.month);
   const caps = cityCaps(city);
   const lv = wallLevel(city);
   const dmg = fortDamage(city);

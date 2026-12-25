@@ -1,13 +1,14 @@
+import { useCastleImage } from './castleImage';
 import type { BuildingId, SceneData } from './CastleScene';
 
 /**
  * 성 안 화면 그림판 (jay가 준 AI 그림, public/castle/city.webp 1248×832).
  * 그림 위에 건물마다 누르는 자리(다각형)와 이름표를 얹는다.
  * 그림은 한 장이라 성 단계·개발도는 이름표 숫자로 보이고, 계절은 색감과 눈·꽃잎으로 얹는다.
+ * 겨울만 눈 덮인 그림(city-winter.webp, scripts/castle/winter.py로 만듦)을 따로 쓴다.
  */
 
 const IW = 1248, IH = 832;
-export const CASTLE_PICTURE = `${import.meta.env.BASE_URL}castle/city.webp`;
 
 const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, number] }> = {
   office: { poly: [[545, 175], [690, 80], [900, 60], [995, 165], [990, 300], [860, 345], [640, 300], [540, 255]], plate: [800, 50] },
@@ -20,16 +21,17 @@ const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, numb
 };
 
 // 곱하기로만 섞는다. 밝은 막을 덮으면 그림이 뿌옇게 보인다 (jay "화면이 뿌옇게 변했어")
-const TINT = { spring: null, summer: null, autumn: { c: '#d9862a', o: 0.12 }, winter: { c: '#a9c8f0', o: 0.38 } } as const;
+const TINT = { spring: null, summer: null, autumn: { c: '#d9862a', o: 0.12 }, winter: { c: '#a9c8f0', o: 0.25 } } as const;
 
 export function CastlePicture({ s, bld, onPick, plates }: { s: SceneData; bld: BuildingId | null; onPick: (b: BuildingId) => void; plates: Record<BuildingId, { name: string; sub: string }> }) {
+  const { url } = useCastleImage(s.season);
   const tint = TINT[s.season];
   const flakes = s.season === 'winter' ? 110 : s.season === 'spring' ? 26 : 0;
   let seed = 7;
   const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   return (
     <svg viewBox={`0 0 ${IW} ${IH}`} className="castle-svg castle-pic" preserveAspectRatio="xMidYMid meet">
-      <image href={CASTLE_PICTURE} width={IW} height={IH} />
+      {url && <image href={url} width={IW} height={IH} />}
       {tint && <rect width={IW} height={IH} fill={tint.c} opacity={tint.o} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />}
       {flakes > 0 && (
         <g pointerEvents="none" className={`fall ${s.season}`}>

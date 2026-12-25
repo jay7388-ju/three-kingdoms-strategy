@@ -8,7 +8,7 @@ import { cityById, isRuler, type GameState } from '../game/state';
 import { travelText } from '../game/travel';
 import { loadUnitArt, troopArt } from '../render/unitArt';
 import type { BuildingId } from './CastleScene';
-import { CASTLE_PICTURE } from './CastlePicture';
+import { useCastleImage } from './castleImage';
 import { Portrait } from './Portrait';
 import { UnitBadge } from './UnitBadge';
 
@@ -39,11 +39,12 @@ const CROP_AT: Record<BuildingId, [number, number]> = {
 };
 /** 성 안 그림에서 그 건물 부분만 잘라 보여 주는 칸. ratio는 칸의 가로÷세로, span은 그림에서 자를 가로 너비 */
 export function BuildingCrop({ id, ratio, span, season, children }: { id: BuildingId; ratio: number; span: number; season: string; children?: ReactNode }) {
+  const { url } = useCastleImage(season);
   const [cx, cy] = CROP_AT[id];
   const h = span / ratio;
   const at = (c: number, part: number, full: number) => `${(Math.min(full - part, Math.max(0, c - part / 2)) / (full - part)) * 100}%`;
   return (
-    <span className={`bld-crop ${season}`} style={{ aspectRatio: ratio, backgroundImage: `url(${CASTLE_PICTURE})`, backgroundSize: `${(1248 / span) * 100}% auto`, backgroundPosition: `${at(cx, span, 1248)} ${at(cy, h, 832)}` }}>
+    <span className={`bld-crop ${season}`} style={{ aspectRatio: ratio, backgroundImage: url ? `url(${url})` : undefined, backgroundSize: `${(1248 / span) * 100}% auto`, backgroundPosition: `${at(cx, span, 1248)} ${at(cy, h, 832)}` }}>
       {children}
     </span>
   );
