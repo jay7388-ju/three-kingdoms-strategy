@@ -462,10 +462,19 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .delegate button { padding: 4px 6px; font-family: inherit; font-size: 13px; color: #2b2520; background: #fbf5e6; border: 1px solid #a89a7c; border-radius: 4px; cursor: pointer; }
 .delegate button:hover:not(:disabled) { background: #efe3c6; }
 .delegate button:disabled { opacity: .5; cursor: default; }
+.delegate button.on:hover:not(:disabled) { background: #55779a; }
 .delegate button.on { color: #f1e6cf; background: #4a6a8a; border-color: #34506b; }
 .delegate-row span { min-width: 26px; color: #6b6153; }
 .delegate p { margin: 6px 0 0; }
 .delegate select { flex: 1; min-width: 0; padding: 5px 6px; font-family: inherit; font-size: 13px; color: #2b2520; background: #fbf5e6; border: 1px solid #a89a7c; border-radius: 4px; }
+.delegate-now { padding: 6px 8px; font-size: 14px; background: #dbe3e8; border-radius: 3px; }
+.delegate-now b { margin-right: 7px; padding: 1px 7px; font-size: 12px; color: #fff; background: #4a6a8a; border-radius: 3px; }
+.delegate p.delegate-now { margin: 0 0 7px; }
+.delegate-act { display: flex; gap: 6px; margin-top: 9px; }
+.delegate .delegate-act button { flex: 0 1 38%; margin-left: auto; padding: 9px 8px; font-size: 14px; }
+.delegate .delegate-act .go { flex: 1; font-size: 15px; font-weight: 700; color: #fff4e6; background: #8f2a25; border-color: #2b2520; }
+.delegate .delegate-act .go:hover:not(:disabled) { background: #a8322d; }
+.delegate-act small { margin-left: 4px; font-weight: 400; color: inherit; opacity: .9; }
 .delegate .gov-perk { margin: 4px 0 8px; padding-bottom: 8px; border-bottom: 1px solid #2b252022; }
 
 /* 10단계: 저장 칸 */
