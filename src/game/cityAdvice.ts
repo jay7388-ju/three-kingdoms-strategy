@@ -5,6 +5,7 @@ import { isBorder } from './ai';
 import { cityCaps, promotion } from './cityLevel';
 import { COMMANDS, KEY_STAT, canCommand, costOf, recruitChance, recruitTargets, type CommandId } from './commands';
 import { pactChance, pactTargets } from './diplomacy';
+import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, TIER_NAMES, WALL_LEVELS, fortDamage, tiersOf, wallLevel } from './siege';
@@ -112,6 +113,10 @@ export function cityAdvice(s: GameState, c: City): CityTask[] {
     const urgent = shaky.loyalty < RULES.leaveLoyalty;
     out.push({ cmd: 'reward', officerId: shaky.id, urgent, title: `${shaky.name}에게 포상하세요`, why: `충성이 ${shaky.loyalty}밖에 안 돼서 ${urgent ? '떠날 수 있어요' : '흔들리고 있어요'}. 포상은 명령 횟수를 쓰지 않아요.` });
   }
+
+  // 태수 임명도 명령 횟수를 쓰지 않는다 (맡긴 도시는 알아서 세운다)
+  const lead = governorPool(s, c)[0];
+  if (lead && !c.delegated && !governorOf(s, c)) out.push({ cmd: 'appoint', officerId: lead.id, title: `${j(lead.name, '을를')} 태수로 세우세요`, why: `달마다 ${j(governorPerk(lead), '이가')} 저절로 붙어요. 임명은 명령 횟수를 쓰지 않아요.` });
 
   let free = here.filter((o) => !s.acted.includes(o.id));
   const list = wants(s, c);

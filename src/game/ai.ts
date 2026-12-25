@@ -2,6 +2,7 @@ import { endBattleTurn, runAI } from '../battle/battle';
 import { BATTLE } from '../battle/rules';
 import type { City, Officer } from '../data/types';
 import { canCommand, costOf, runCommand, type CommandId } from './commands';
+import { governorOf, governorPool } from './governor';
 import { j } from './josa';
 import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
@@ -104,7 +105,7 @@ function attackPower(from: City, officers: Officer[]): number {
 }
 
 function defensePower(s: GameState, to: City): number {
-  const guards = s.officers.filter((o) => o.cityId === to.id && o.forceId && o.forceId === to.forceId && !o.captiveOf);
+  const guards = s.officers.filter((o) => o.cityId === to.id && o.forceId && o.forceId === to.forceId && !o.captiveOf && !o.travel);
   const lead = guards.length ? guards.reduce((a, o) => a + o.stats.leadership, 0) / guards.length : 45;
   return Math.max(500, to.troops) * (1 + to.defense / 800) * (0.8 + lead / 250) * (0.6 + to.training / 250) * (guards.length ? 1 : 0.8);
 }
@@ -227,7 +228,7 @@ export function runAiForces(state: GameState): GameState {
 
 /**
  * 플레이어가 맡긴(위임) 도시: 아직 명령하지 않은 장수에게 AI가 내정 명령을 내린다.
- * 출진·이동·외교는 하지 않는다. 충성이 낮은 장수는 금이 있으면 포상한다.
+ * 태수가 없으면 먼저 세운다. 출진·이동·외교는 하지 않는다. 충성이 낮은 장수는 금이 있으면 포상한다.
  */
 export function runDelegated(state: GameState): GameState {
   let s = state;
@@ -238,6 +239,9 @@ export function runDelegated(state: GameState): GameState {
   s = structuredClone(s);
   let done = 0;
   for (const c0 of cities) {
+    // 태수가 없으면 가장 어울리는 장수를 세운다
+    const c = cityById(s, c0.id), best = governorPool(s, c)[0];
+    if (best && !governorOf(s, c)) s = runCommand(s, best.id, 'appoint').state;
     const here = () => s.officers.filter((o) => o.cityId === c0.id && o.forceId === me.id && !o.captiveOf && !s.acted.includes(o.id));
     for (const o of here()) {
       if (isRuler(s, o.id)) continue;

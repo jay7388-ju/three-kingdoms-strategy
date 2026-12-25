@@ -3,7 +3,9 @@ import type { UnitType } from '../battle/types';
 import type { City, Officer } from '../data/types';
 import { capsAt, cityCaps, cityLevel, levelInfo, maxCityLevel, promotion, LEVEL_RULES } from '../game/cityLevel';
 import { officerGrade } from '../game/officers';
-import { isRuler, type GameState } from '../game/state';
+import { governorOf } from '../game/governor';
+import { cityById, isRuler, type GameState } from '../game/state';
+import { travelText } from '../game/travel';
 import { loadUnitArt, troopArt } from '../render/unitArt';
 import type { BuildingId } from './CastleScene';
 import { CASTLE_PICTURE } from './CastlePicture';
@@ -118,6 +120,7 @@ const level = (v: number) => (v >= 90 ? 'top' : v >= 80 ? 'high' : v < 50 ? 'low
 export function OfficerRow({ state, officer: o, onClick }: { state: GameState; officer: Officer; onClick: () => void }) {
   const done = state.acted.includes(o.id);
   const ruler = isRuler(state, o.id);
+  const governor = governorOf(state, cityById(state, o.cityId))?.id === o.id;
   const grade = officerGrade(o);
   return (
     <li>
@@ -126,7 +129,8 @@ export function OfficerRow({ state, officer: o, onClick }: { state: GameState; o
         <span className="or-head">
           <b>{o.name}</b><span className={`grade gmini grade-${grade}`}>{grade}</span>
           {ruler && <span className="or-tag">군주</span>}
-          {done && <span className="or-tag gray">명령 완료</span>}
+          {governor && <span className="or-tag gov">태수</span>}
+          {o.travel ? <span className="or-tag gray">오는 중 · {travelText(o.travel)}</span> : done && <span className="or-tag gray">명령 완료</span>}
           {!ruler && <small>충성 {o.loyalty}</small>}
         </span>
         <span className="or-stats">

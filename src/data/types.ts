@@ -25,6 +25,7 @@ export interface Officer {
   hidden?: boolean; // 재야 장수 중 아직 탐색으로 찾지 못한 사람
   captiveOf?: string; // 포로라면 붙잡고 있는 세력 id
   captiveRefused?: boolean; // 포로가 등용을 한 번 거절했다
+  travel?: number; // 먼 도시로 가는 중이면 도착까지 남은 달. cityId는 가는 도시 (src/game/travel.ts)
   // 6단계 RPG 성장용 (지금은 기본값)
   level: number;
   exp: number;
@@ -63,6 +64,7 @@ export interface City {
   levelLostAt?: number; // 함락되어 레벨이 떨어진 때의 monthsPlayed
   delegated?: number | true; // 플레이어가 AI에게 맡긴 도시. 숫자는 남은 개월 수, true는 풀 때까지 계속 (src/game/delegation.ts)
   delegateFocus?: 'farm' | 'trade' | 'troops' | 'wall' | 'talent'; // 맡길 때 중점. 없으면 골고루
+  governorId?: OfficerId; // 플레이어가 세운 태수. 자리에 있는지는 governorOf로 확인한다 (src/game/governor.ts)
 }
 
 export interface Force {

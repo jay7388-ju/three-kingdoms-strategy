@@ -1,6 +1,8 @@
 import type { Officer } from '../data/types';
 import { GROWTH, SKILLS, STAT_NAME, expProgress, type SkillId, type StatKey } from '../game/growth';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
+import { governorOf } from '../game/governor';
+import { travelText } from '../game/travel';
 import { bonusText, itemsOf, ITEM_RULES, KIND_NAME } from '../game/items';
 import { ageOf, deathChance } from '../game/life';
 import { BOND_RULES, bondsOf } from '../game/bonds';
@@ -30,7 +32,7 @@ export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: 
           <div>
             <h2>{o.name}{o.courtesy && <small> 자 {o.courtesy}</small>} <span className={`grade grade-${officerGrade(o)}`} title="장수 등급 (능력치 합계나 가장 뛰어난 능력치로 정해요)">{officerGrade(o)}급</span></h2>
             <p className="small">
-              {f ? f.name : '재야'}{isRuler(state, o.id) ? ' · 군주' : ''} · {cityById(state, o.cityId).name} · {age}세
+              {f ? f.name : '재야'}{isRuler(state, o.id) ? ' · 군주' : ''} · {cityById(state, o.cityId).name}{o.travel ? `(으)로 가는 중, ${travelText(o.travel)}` : governorOf(state, cityById(state, o.cityId))?.id === o.id ? ' 태수' : ''} · {age}세
               {!isRuler(state, o.id) && o.forceId && ` · 충성 ${o.loyalty}`}
               {risk > 0 && ` · 올해 병사 위험 ${Math.round(risk * 100)}%`}
             </p>

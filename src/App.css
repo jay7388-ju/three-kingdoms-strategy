@@ -451,6 +451,8 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .delegate button.on { color: #f1e6cf; background: #4a6a8a; border-color: #34506b; }
 .delegate-row span { min-width: 26px; color: #6b6153; }
 .delegate p { margin: 6px 0 0; }
+.delegate select { flex: 1; min-width: 0; padding: 5px 6px; font-family: inherit; font-size: 13px; color: #2b2520; background: #fbf5e6; border: 1px solid #a89a7c; border-radius: 4px; }
+.delegate .gov-perk { margin: 4px 0 8px; padding-bottom: 8px; border-bottom: 1px solid #2b252022; }
 
 /* 10단계: 저장 칸 */
 .save-box h2 { letter-spacing: 4px; }

@@ -9,6 +9,8 @@ import { initialSkills } from './growth';
 import { BOND_RULES, hasPartnerIn } from './bonds';
 import { initItems } from './items';
 import { passDelegatedMonth } from './delegation';
+import { governMonth, governorOf, governorPop } from './governor';
+import { travelMonth } from './travel';
 import { LEVEL_RULES, cityLevel, levelGrowth, levelIncome, startLevel } from './cityLevel';
 
 export interface GameState {
@@ -158,6 +160,8 @@ export function endTurn(state: GameState): GameState {
     if (c.fortDamage) c.fortDamage = Math.max(0, Math.round((c.fortDamage - 0.08) * 100) / 100) || undefined;
     if (c.delegated && c.forceId !== me.id) delete c.delegated; // 빼앗긴 도시는 위임이 풀린다
     if (passDelegatedMonth(c)) news.push(`${c.name}: 맡긴 기간이 끝나 직접 통치로 돌아왔다`);
+    const vacant = governMonth(s, c);
+    if (vacant) news.push(vacant);
     if (!c.forceId) continue;
     c.gold += goldIncome(c);
     if (s.month === RULES.harvestMonth) c.food += foodHarvest(c);
@@ -168,7 +172,7 @@ export function endTurn(state: GameState): GameState {
       c.food = 0;
       if (c.forceId === me.id) news.push(`${c.name}: 병량이 떨어져 병사 ${lost.toLocaleString()}명이 달아났다`);
     }
-    c.population = Math.min(RULES.maxPopulation, Math.floor(c.population * (1 + RULES.popGrowth * levelGrowth(c) * (c.agriculture / 500))));
+    c.population = Math.min(RULES.maxPopulation, Math.floor(c.population * (1 + RULES.popGrowth * levelGrowth(c) * governorPop(governorOf(s, c)) * (c.agriculture / 500))));
   }
   if (s.month === RULES.harvestMonth) news.push('가을 수확으로 병량이 들어왔다');
 
@@ -189,6 +193,7 @@ export function endTurn(state: GameState): GameState {
   }
 
   s.acted = [];
+  news.push(...travelMonth(s));
   s.monthsPlayed += 1;
   news.push(...expirePacts(s));
   s.month += 1;

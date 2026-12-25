@@ -114,6 +114,12 @@ describe('207년 시나리오', () => {
     }
     expect(officerById(no, 'sunqian').loyalty).toBe(officerById(ask, 'sunqian').loyalty + 5);
   });
+  it('답하기 전에 유비가 멸망했으면 양양을 물려받지 않는다', () => {
+    const ask = structuredClone(upTo(at208(), 'liubiao-death'));
+    for (const c of ask.cities) if (c.forceId === 'liubei') c.forceId = 'caocao';
+    for (const o of ask.officers) if (o.forceId === 'liubei') { o.forceId = null; o.loyalty = 0; }
+    expect(cityById(resolveNotice(ask, 0), 'xiangyang').forceId).toBe('caocao');
+  });
   it('유비가 아니면 저절로 갈라지고, 남은 도시가 없으면 유기는 유비에게 간다', () => {
     expect(cityById(at208('sunquan'), 'xiangyang').forceId).toBe('caocao');
     const s = clear(start('sunquan'));

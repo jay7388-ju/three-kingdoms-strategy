@@ -25,8 +25,9 @@ const MAX_UNIT = 12000;
 /** 결전에 나설 부대를 모은다: 통솔이 높은 순으로, 병사는 그 장수가 있는 도시에서 rate만큼 */
 export function muster(s: GameState, m: Muster, rate = 0.75, minTroops = 1000): RiverPlan[] {
   const isFirst = (o: Officer) => Number(m.first?.includes(o.id) ?? false);
-  const picks = s.officers
-    .filter((o) => o.forceId === m.forceId && !o.captiveOf && m.cities.includes(o.cityId))
+  const all = s.officers.filter((o) => o.forceId === m.forceId && !o.captiveOf && m.cities.includes(o.cityId));
+  const here = all.filter((o) => !o.travel); // 길 위의 장수는 빠진다 (모두 길 위라면 급히 불러 모은다)
+  const picks = (here.length ? here : all)
     .sort((a, b) => isFirst(b) - isFirst(a) || b.stats.leadership - a.stats.leadership)
     .slice(0, m.slots);
   return picks.flatMap((o) => {
