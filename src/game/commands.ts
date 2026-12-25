@@ -8,11 +8,13 @@ import { devCaps } from '../data/terrain';
 import { CITY_LEVELS, LEVEL_FOR_STAGE, cityCaps, cityLevel, levelDraft, maxCityLevel, promotion } from './cityLevel';
 import { BOND_RULES, hasPartnerIn } from './bonds';
 import { isRecluse } from './story';
+import { governorPerk, governorScore } from './governor';
+import { depart, reachable, travelMonths } from './travel';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote' | 'appoint';
 
 export interface CommandInfo {
   id: CommandId;
@@ -34,7 +36,8 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'train', label: '훈련', stat: '통솔', cost: 0, desc: '병사 훈련도를 올린다' },
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
   { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시나 이웃 도시의 재야 장수를 영입한다. 이웃 도시면 성공률이 조금 낮다' },
-  { id: 'move', label: '이동', stat: '-', cost: 0, desc: '이웃한 아군 도시로 옮긴다' },
+  { id: 'move', label: '이동', stat: '-', cost: 0, desc: '우리 땅으로 이어진 도시로 여러 명을 함께 보낸다. 이웃 도시는 바로, 먼 도시는 몇 달 걸린다' },
+  { id: 'appoint', label: '태수 임명', stat: '정치·통솔·매력', cost: 0, desc: '도시를 책임질 태수를 세운다. 능력만큼 도시가 달마다 저절로 자란다. 명령 횟수를 쓰지 않는다' },
   { id: 'alliance', label: '동맹', stat: '정치·매력', cost: DIPLO.alliance.cost, desc: `${DIPLO.alliance.months}개월 동안 서로 공격하지 않는다. 맺기 어렵다` },
   { id: 'truce', label: '휴전', stat: '정치·매력', cost: DIPLO.truce.cost, desc: `${DIPLO.truce.months}개월 동안 서로 공격하지 않는다` },
   { id: 'marriage', label: '혼인', stat: '정치·매력', cost: DIPLO.marriage.cost, desc: `동맹이나 휴전 중인 세력과 집안을 맺는다. ${DIPLO.marriage.months / 12}년 동안 이어지는 혼인 동맹이 된다` },
@@ -52,7 +55,7 @@ export const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
   search: (o) => (o.stats.intelligence + o.stats.charisma) / 2, recruit: (o) => o.stats.charisma,
   alliance: (o) => (o.stats.politics + o.stats.charisma) / 2, truce: (o) => (o.stats.politics + o.stats.charisma) / 2,
   marriage: (o) => (o.stats.politics + o.stats.charisma) / 2,
-  sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence,
+  sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence, appoint: governorScore,
 };
 
 /** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
@@ -96,6 +99,8 @@ export function canCommand(s: GameState, officerId: string, cmd: CommandId, targ
   const o = officerById(s, officerId);
   const c = cityById(s, o.cityId);
   if (!o.forceId || o.captiveOf || c.forceId !== o.forceId) return '아군 도시에 있는 아군 장수만 명령할 수 있다';
+  if (cmd !== 'reward' && o.travel) return `이동 중이다 (${o.travel}달 뒤 도착)`;
+  if (cmd === 'appoint') return c.governorId === o.id ? '이미 이 도시의 태수다' : null;
   if (cmd !== 'reward' && s.acted.includes(o.id)) return '이번 달에 이미 명령을 받았다';
   const cost = cmd === 'reward' ? RULES.rewardCost : costOf(c, cmd, target);
   if (cmd === 'fortify' && wallLevel(c) >= 3) return '이미 가장 높은 성이다';
@@ -137,6 +142,32 @@ function finish(s: GameState, o: Officer, message: string, growth: Partial<Recor
   const mine = !!s.forces.find((f) => f.id === o.forceId)?.isPlayer;
   s.log = [...(mine ? ups : []), message, ...s.log].slice(0, 80);
   return { state: s, ok: true, message: mine && ups.length ? `${message} · ${ups.join(' · ')}` : message };
+}
+
+/** 장수 여럿을 함께 보낸다. 한 명이라도 갈 수 없으면 아무도 떠나지 않는다 */
+export function moveOfficers(state: GameState, officerIds: string[], destId?: string): CommandResult {
+  const fail = (message: string): CommandResult => ({ state, ok: false, message });
+  if (!officerIds.length) return fail('보낼 장수를 골라야 한다');
+  const s = structuredClone(state);
+  const team = officerIds.map((id) => officerById(s, id));
+  const from = cityById(s, team[0].cityId);
+  if (team.some((o) => o.cityId !== from.id)) return fail('같은 도시에 있는 장수만 함께 보낼 수 있다');
+  for (const o of team) {
+    const why = canCommand(state, o.id, 'move');
+    if (why) return fail(`${o.name}: ${why}`);
+  }
+  const way = reachable(s, from).find((x) => x.city.id === destId);
+  if (!way) return fail('우리 땅으로 이어진 아군 도시를 골라야 한다');
+  for (const o of team) {
+    if (from.governorId === o.id) delete from.governorId; // 떠나면 태수 자리도 내놓는다
+    depart(o, way.city, way.steps);
+    s.acted.push(o.id);
+  }
+  const months = travelMonths(way.steps);
+  const names = j(team.map((o) => o.name).join('·'), '이가');
+  const message = months ? `${names} ${from.name}에서 ${j(way.city.name, '으로')} 떠났다 (${months}달 뒤 도착)` : `${names} ${from.name}에서 ${j(way.city.name, '으로')} 이동했다`;
+  s.log = [message, ...s.log].slice(0, 80);
+  return { state: s, ok: true, message };
 }
 
 /**
@@ -218,11 +249,14 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
       }
       return finish(s, o, `${c.name}: ${from}${j(t.name, '은는')} ${o.name}의 권유를 거절했다`, { charisma: 1 });
     }
-    case 'move': {
-      const dest = targetId ? s.cities.find((x) => x.id === targetId) : undefined;
-      if (!dest || dest.forceId !== o.forceId || !c.neighbors.includes(dest.id)) return { state, ok: false, message: '이웃한 아군 도시를 골라야 한다' };
-      o.cityId = dest.id;
-      return finish(s, o, `${j(o.name, '이가')} ${c.name}에서 ${j(dest.name, '으로')} 이동했다`);
+    case 'move':
+      return moveOfficers(state, [officerId], targetId);
+    case 'appoint': {
+      // 임명은 명령 횟수를 쓰지 않는다
+      c.governorId = o.id;
+      const message = `${j(o.name, '이가')} ${c.name}의 태수가 되었다 (달마다 ${governorPerk(o)})`;
+      s.log = [message, ...s.log].slice(0, 80);
+      return { state: s, ok: true, message };
     }
     case 'alliance':
     case 'truce':

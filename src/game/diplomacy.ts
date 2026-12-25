@@ -87,7 +87,7 @@ export const sowChance = (s: GameState, o: Officer, t: Officer) =>
 
 /** 유언비어 성공 확률: 지력과 그 도시 장수 중 가장 높은 지력의 차이 */
 export function rumorChance(s: GameState, o: Officer, city: City): number {
-  const best = Math.max(30, ...s.officers.filter((x) => x.cityId === city.id && x.forceId === city.forceId && !x.captiveOf).map((x) => x.stats.intelligence));
+  const best = Math.max(30, ...s.officers.filter((x) => x.cityId === city.id && x.forceId === city.forceId && !x.captiveOf && !x.travel).map((x) => x.stats.intelligence));
   return Math.max(0.05, Math.min(0.85, 0.4 + (o.stats.intelligence - best) / 100));
 }
 

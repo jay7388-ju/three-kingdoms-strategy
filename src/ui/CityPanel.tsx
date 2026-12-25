@@ -11,6 +11,8 @@ import { DELEGATE_TERMS, FOCUSES, focusOf, setDelegation, setFocus, termName, ty
 import { j } from '../game/josa';
 import { runCommand, type CommandResult } from '../game/commands';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_NAMES, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
+import { dismissGovernor, governorOf, governorPerk, governorPool } from '../game/governor';
+import { travelText } from '../game/travel';
 import { RULES } from '../game/rules';
 import { cityCaps, cityLevel, levelInfo, maxCityLevel } from '../game/cityLevel';
 import { describeProfile, terrainProfile } from '../data/terrain';
@@ -32,6 +34,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
   const me = playerForce(state);
   const caps = cityCaps(city);
   const owner = forceOf(state, city.forceId);
+  const governor = governorOf(state, city);
   const mine = city.forceId === me.id;
   const here = state.officers.filter((o) => o.cityId === city.id && !o.hidden);
   const ours = here.filter((o) => o.forceId === city.forceId && city.forceId && !o.captiveOf);
@@ -47,6 +50,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
       {mine && <DelegateRow state={state} city={city} onResult={onResult} />}
       <table>
         <tbody>
+          {!mine && governor && <tr><th>태수</th><td>{governor.name}</td></tr>}
           <tr><th>레벨</th><td>{cityLevel(city)} {levelInfo(city).name} <small>(이 도시의 최고 {maxCityLevel(city)})</small></td></tr>
           <tr><th>금</th><td>{city.gold.toLocaleString()} {city.forceId && <small>(매달 +{goldIncome(city)})</small>}</td></tr>
           <tr><th>병량</th><td>{city.food.toLocaleString()} {city.forceId && <small>(매달 -{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})</small>}</td></tr>
@@ -83,12 +87,12 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
             <li key={o.id} className={`${mine ? 'pick' : ''} ${done ? 'done' : ''}`}
               onClick={() => setInfo(o.id)}>
               <Portrait state={state} officer={o} head={30} />
-              <b className="oname" title="장수 정보" onClick={(e) => { e.stopPropagation(); setInfo(o.id); }}>{o.name}<span className={`grade gmini grade-${officerGrade(o)}`}>{officerGrade(o)}</span>{ruler && <span className="tag">군주</span>}</b>
+              <b className="oname" title="장수 정보" onClick={(e) => { e.stopPropagation(); setInfo(o.id); }}>{o.name}<span className={`grade gmini grade-${officerGrade(o)}`}>{officerGrade(o)}</span>{ruler && <span className="tag">군주</span>}{governor?.id === o.id && <span className="tag gov">태수</span>}</b>
               <span className="lv">Lv{o.level}</span>
               {itemsOf(state, o.id).length > 0 && <span className="lv item" title={itemsOf(state, o.id).map((i) => i.name).join(', ')}>보{itemsOf(state, o.id).length}</span>}
               <span className="st">{statLine(o)}</span>
               {!ruler && <span className={`loy ${o.loyalty < RULES.leaveLoyalty ? 'low' : ''}`}>충{o.loyalty}</span>}
-              {mine && done && <span className="tag gray">완료</span>}
+              {o.travel ? <span className="tag gray">{travelText(o.travel)}</span> : mine && done && <span className="tag gray">완료</span>}
               {mine && !ruler && o.loyalty < 100 && (
                 <button className="mini" title={`금 ${RULES.rewardCost}으로 충성도를 올려요`} disabled={city.gold < RULES.rewardCost}
                   onClick={(e) => { e.stopPropagation(); onResult(runCommand(state, o.id, 'reward', o.id)); }}>포상</button>
@@ -120,19 +124,30 @@ function Bar({ v, cap }: { v: number; cap: number }) {
   );
 }
 
-/** AI에게 맡기기: 중점과 기간을 골라 맡기고, 맡긴 동안에는 남은 달 수를 보여 준다 */
+/** 태수와 맡기기: 도시를 책임질 장수를 고르고, 중점과 기간을 골라 맡기고, 맡긴 동안에는 남은 달 수를 보여 준다 */
 function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | 'onResult'>) {
   const now = city.delegated;
   const focus = focusOf(city);
+  const governor = governorOf(state, city);
+  const who = governor ? `태수 ${governor.name}` : 'AI';
+  const appoint = (id: string) => onResult(id ? runCommand(state, id, 'appoint') : { state: dismissGovernor(state, city.id), ok: true, message: `${city.name}의 태수를 물러나게 했어요` });
   const pick = (term: Delegation | null) => onResult({
     state: setDelegation(state, city.id, term), ok: true,
     message: term === null ? `${city.name} 위임을 풀었어요`
-      : `${j(city.name, '을를')} ${term === true ? '직접 풀 때까지' : `${term}개월 동안`} AI에게 맡겼어요`,
+      : `${j(city.name, '을를')} ${term === true ? '직접 풀 때까지' : `${term}개월 동안`} ${who}에게 맡겼어요`,
   });
   return (
     <div className={`delegate ${now ? 'on' : ''}`}>
+      <label className="delegate-row">
+        <span>태수</span>
+        <select value={governor?.id ?? ''} onChange={(e) => appoint(e.target.value)}>
+          <option value="">없음</option>
+          {governorPool(state, city).map((o) => <option key={o.id} value={o.id}>{o.name} (정치 {o.stats.politics} · 통솔 {o.stats.leadership} · 매력 {o.stats.charisma})</option>)}
+        </select>
+      </label>
+      <p className="small gov-perk">{governor ? `달마다 ${governorPerk(governor)}. 임명은 명령 횟수를 쓰지 않아요.` : '태수를 세우면 능력만큼 도시가 달마다 저절로 자라요. 명령 횟수를 쓰지 않아요.'}</p>
       <div className="delegate-row">
-        <b>{now ? `AI에게 맡김 · ${now === true ? '계속' : `${now}개월 남음`}` : 'AI에게 맡기기'}</b>
+        <b>{now ? `${who}에게 맡김 · ${now === true ? '계속' : `${now}개월 남음`}` : `${who}에게 맡기기`}</b>
         {now && <button onClick={() => pick(null)}>직접 통치</button>}
       </div>
       <div className="delegate-row">
@@ -148,7 +163,7 @@ function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | '
           <button key={String(t)} disabled={now === t} onClick={() => pick(t)}>{termName(t)}</button>
         ))}
       </div>
-      <p className="small">{focus.desc} {now ? '직접 명령한 장수는 그대로 두고, 남은 장수만 AI가 명령해요.' : '턴 종료 때 남은 장수에게 AI가 내정·징병·방어 명령을 내려요. 출진·이동·외교는 하지 않아요.'}</p>
+      <p className="small">{focus.desc} {now ? '직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
     </div>
   );
 }

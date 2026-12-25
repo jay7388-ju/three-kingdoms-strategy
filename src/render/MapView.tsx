@@ -577,7 +577,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       <div ref={hostRef} className="map-host" />
       <div className="map-legend">
         <span><i className="own" />직접 통치 {mine.length - lent}</span>
-        {lent > 0 && <span><i className="lent" />AI에게 맡김 {lent}</span>}
+        {lent > 0 && <span><i className="lent" />맡긴 도시 {lent}</span>}
         <span><i className="lv">3</i>도시 레벨</span>
       </div>
     </>

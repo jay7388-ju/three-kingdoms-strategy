@@ -21,7 +21,7 @@ export function CastleAdvice({ state, city, onFollow }: { state: GameState; city
   const waiting = (c: City) => state.officers.filter((o) => o.cityId === c.id && o.forceId === me && !o.captiveOf && !state.acted.includes(o.id)).length;
   const next = state.cities.filter((c) => c.forceId === me && c.id !== city.id && !c.delegated && waiting(c)).sort((a, b) => waiting(b) - waiting(a))[0];
   const here = state.officers.some((o) => o.cityId === city.id && o.forceId === me && !o.captiveOf);
-  const done = `${here ? (waiting(city) ? '지금 이 성에서 급한 일은 없어요.' : '이 성에서 이번 달에 내릴 명령은 다 내렸어요.') : '이 성에는 명령할 장수가 없어요. 이웃한 우리 도시의 관청에서 옮겨 오세요.'} ${next ? `${next.name}에 명령을 기다리는 장수가 ${waiting(next)}명 있어요.` : '위쪽의 붉은 「턴 종료」를 누르면 다음 달로 넘어가요.'}`;
+  const done = `${here ? (waiting(city) ? '지금 이 성에서 급한 일은 없어요.' : '이 성에서 이번 달에 내릴 명령은 다 내렸어요.') : '이 성에는 명령할 장수가 없어요. 길이 이어진 우리 도시의 관청에서 옮겨 오세요.'} ${next ? `${next.name}에 명령을 기다리는 장수가 ${waiting(next)}명 있어요.` : '위쪽의 붉은 「턴 종료」를 누르면 다음 달로 넘어가요.'}`;
 
   return (
     <section className="advice">

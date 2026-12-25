@@ -3,6 +3,7 @@ import { recruitChance, recruitTargets, stageLock, type CommandId } from '../gam
 import { pactChance, pactTargets, rumorChance, rumorTargets, sowChance, sowTargets } from '../game/diplomacy';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, enginesOf, tiersOf } from '../game/siege';
 import { forceOf, playerForce, type GameState } from '../game/state';
+import { reachable, travelMonths, travelText } from '../game/travel';
 
 export const statLine = (o: Officer) =>
   `통${o.stats.leadership} 무${o.stats.war} 지${o.stats.intelligence} 정${o.stats.politics} 매${o.stats.charisma}`;
@@ -13,7 +14,7 @@ export interface Target { id: string; label: string; off?: boolean }
 export function commandTargets(state: GameState, city: City, selected: Officer | null, cmd: CommandId): Target[] {
   const me = playerForce(state);
   if (cmd === 'move')
-    return city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId === me.id).map((c) => ({ id: c.id, label: c.name }));
+    return reachable(state, city).map(({ city: c, steps }) => ({ id: c.id, label: `${c.name} · ${travelText(travelMonths(steps))}` }));
   if (!selected) return [];
   const pct = (p: number) => `${Math.round(p * 100)}%`;
   if (cmd === 'recruit')

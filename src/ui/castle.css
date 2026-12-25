@@ -114,3 +114,18 @@
   .bld-list button { font-size: 13px; }
   .bld-banner .bld-crop { aspect-ratio: 4.6 !important; }
 }
+
+/* 26단계: 태수와 장수 이동 */
+.or-tag.gov, .tag.gov { background: #3f6a52; }
+.gov-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 10px 0 0; padding: 8px 11px; background: #fbf4e3b8; border: 1px solid #2b25202e; border-radius: 4px; }
+.gov-line > b { padding: 0 6px; font-size: 12px; line-height: 18px; color: #fff; background: #3f6a52; border-radius: 3px; }
+.move-head { display: flex; align-items: baseline; gap: 6px; }
+.move-head .mini-btn { margin-left: auto; min-height: 0; }
+.move-panel .pick-officer.on, .move-to .on { border-color: var(--seal); background: #a8322d1a; }
+.move-panel .tick { flex: none; display: grid; place-items: center; width: 18px; height: 18px; font: 700 13px/1 system-ui, sans-serif; color: var(--seal); background: #fff; border: 1px solid #2b252088; border-radius: 3px; }
+.move-to { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 5px; }
+.castle .move-panel .move-to button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 6px 10px; }
+.castle .move-to small { margin: 0; }
+.move-panel .move-go { justify-content: center; margin-top: 4px; padding: 10px; font-size: 15px; font-weight: 700; color: #fff4e6; background: #8f2a25; }
+.move-panel .move-go:hover:not(:disabled) { background: var(--seal); }
+.move-panel .move-go:disabled { color: #5a5048; background: #2b25201f; font-weight: 400; cursor: default; }

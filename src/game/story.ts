@@ -176,7 +176,8 @@ function handOver(s: GameState, cityId: string, to: string, keep: string[], loya
 }
 
 /** 유표가 죽고 형주가 갈라진다. 유비가 물려받으면 양양은 유비에게, 아니면 조조에게 넘어간다. 나머지는 유기가 잇는다 */
-function splitJing(s: GameState, toLiuBei: boolean): ChoiceResult {
+function splitJing(s: GameState, accepted: boolean): ChoiceResult {
+  const toLiuBei = accepted && rules(s, 'liubei'); // 답하기 전에 유비가 무너졌으면 물려받을 사람이 없다
   const biao = officer(s, 'liubiao'), qi = officer(s, 'liuqi');
   if (!biao || !rules(s, 'liubiao') || !qi || qi.forceId !== 'liubiao' || qi.captiveOf) return { title: '엇갈린 형주', text: '그사이 형주의 형편이 달라졌다.' };
   const mine = (id: string) => cityById(s, id).forceId === 'liubiao';

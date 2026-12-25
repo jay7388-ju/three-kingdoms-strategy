@@ -92,7 +92,7 @@ describe('성 안의 조언', () => {
         const before = JSON.stringify(s);
         const list = cityAdvice(s, c);
         expect(JSON.stringify(s)).toBe(before);
-        const work = list.filter((t) => t.cmd !== 'reward');
+        const work = list.filter((t) => t.cmd !== 'reward' && t.cmd !== 'appoint'); // 포상과 임명은 명령 횟수를 쓰지 않는다
         expect(new Set(work.map((t) => t.officerId)).size).toBe(work.length);
         expect(list.reduce((a, t) => a + (t.cmd === 'reward' ? RULES.rewardCost : costOf(c, t.cmd, t.target)), 0)).toBeLessThanOrEqual(c.gold);
         for (const t of list) {
@@ -119,6 +119,8 @@ describe('성 안의 조언', () => {
     for (const o of s.officers) o.loyalty = 100;
     expect(cityAdvice(s, c).length).toBeGreaterThan(0);
     s.acted = s.officers.map((o) => o.id);
+    expect(cityAdvice(s, c).map((t) => t.cmd)).toEqual(['appoint']); // 태수 임명은 명령 횟수를 쓰지 않는다
+    c.governorId = playerForce(s).rulerId;
     expect(cityAdvice(s, c)).toEqual([]);
   });
 

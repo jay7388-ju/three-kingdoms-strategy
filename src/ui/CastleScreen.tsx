@@ -5,9 +5,10 @@ import { getSettings, onSettings } from '../audio/sound';
 import { BUILDINGS } from './buildings';
 import { CastleScene, type BuildingId } from './CastleScene';
 import type { City, Officer } from '../data/types';
-import { COMMANDS, KEY_STAT, NEEDS_TARGET, canCommand, costOf, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
+import { COMMANDS, KEY_STAT, NEEDS_TARGET, canCommand, costOf, moveOfficers, recruitTargets, runCommand, type CommandId, type CommandResult } from '../game/commands';
 import type { CityTask } from '../game/cityAdvice';
 import { cityCaps, promotion } from '../game/cityLevel';
+import { governorOf, governorPerk } from '../game/governor';
 import { RULES } from '../game/rules';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
@@ -15,6 +16,7 @@ import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
+import { MovePanel } from './MovePanel';
 import { OfficerDialog } from './OfficerDialog';
 import { commandTargets, TARGET_PROMPT } from './commandTargets';
 import './castle.css';
@@ -49,6 +51,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const color = force?.color ?? '#8a8178';
   const ours = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !o.captiveOf);
   const free = ours.filter((o) => !state.acted.includes(o.id));
+  const governor = governorOf(state, city);
   const season = seasonKey(state.month);
   const caps = cityCaps(city);
   const lv = wallLevel(city);
@@ -69,6 +72,8 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
     setAdvised(a.officerId);
   };
   useEffect(() => { if (advised) pickRef.current?.scrollIntoView({ block: 'center' }); }, [advised]);
+  // 관청은 창이 길어서 장수 고르는 칸이 아래에 숨는다. 명령을 누르면 그 칸을 보여 준다
+  useEffect(() => { if (cmd && bld === 'office' && !advised) pickRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [cmd, bld, advised]);
   const pickBuilding = (b: BuildingId) => { setBld(b); choose(null); setMsg(null); play('click'); };
   const finish = (r: CommandResult) => {
     onResult(r);
@@ -84,12 +89,15 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
     if (NEEDS_TARGET.includes(cmd)) { setOfficerId(o.id); return; }
     run(o, cmd);
   };
+  /** 이 명령을 맡길 수 있는 장수. 태수 임명은 이미 명령한 장수도 된다 */
+  const poolFor = (c: CommandId) => (c === 'appoint' ? ours.filter((o) => !o.travel) : free);
   const whyCmd = (c: CommandId, t?: string): string | null => {
-    if (!free.length) return '이번 달에 명령할 수 있는 장수가 없어요';
-    const reasons = free.map((o) => canCommand(state, o.id, c, t));
+    const pool = poolFor(c);
+    if (!pool.length) return '이번 달에 명령할 수 있는 장수가 없어요';
+    const reasons = pool.map((o) => canCommand(state, o.id, c, t));
     if (reasons.every((x) => x)) return reasons[0];
     if (NEEDS_TARGET.includes(c) && commandTargets(state, city, free[0], c).length === 0)
-      return c === 'recruit' ? '이 도시와 이웃 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '이웃한 아군 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
+      return c === 'recruit' ? '이 도시와 이웃 도시에 찾아낸 재야 장수가 없어요' : c === 'move' ? '우리 땅으로 이어진 다른 도시가 없어요' : c === 'marriage' ? '동맹이나 휴전 중인 세력이 있어야 해요' : '대상이 없어요';
     return null;
   };
 
@@ -117,7 +125,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   // ── 오른쪽 창 ──
   const b = bld ? BUILDINGS[bld] : null;
   const keyStat = cmd ? KEY_STAT[cmd] : undefined;
-  const able = cmd ? free.filter((o) => canCommand(state, o.id, cmd, target ?? undefined) === null).sort((x, y) => (keyStat ? keyStat(y) - keyStat(x) : 0)) : [];
+  const able = cmd ? poolFor(cmd).filter((o) => canCommand(state, o.id, cmd, target ?? undefined) === null).sort((x, y) => (keyStat ? keyStat(y) - keyStat(x) : 0)) : [];
   const targets = cmd && selected ? commandTargets(state, city, selected, cmd) : [];
 
   return (
@@ -168,6 +176,9 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                 {whyCmd('promote') && <p className="promo-why">{whyCmd('promote')}</p>}
               </PromotionBox>
             )}
+            {bld === 'office' && (
+              <p className="gov-line"><b>태수</b>{governor ? <>{governor.name} <small>달마다 {governorPerk(governor)}</small></> : <small>아직 없어요. 임명하면 도시가 달마다 저절로 자라요.</small>}</p>
+            )}
             {bld === 'fields' && <Meter label="농업" value={city.agriculture} cap={caps.agriculture} note={`7월에 병량 +${foodHarvest(city).toLocaleString()}`} />}
             {bld === 'market' && <Meter label="상업" value={city.commerce} cap={caps.commerce} note={`매달 금 +${goldIncome(city).toLocaleString()}`} />}
             {bld === 'barracks' && <Meter label="훈련" value={city.training} cap={100} note={`병력 ${city.troops.toLocaleString()}`} />}
@@ -208,21 +219,22 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                 })}
               </div>
             )}
-            {cmd && !selected && (
+            {cmd === 'move' && <div ref={pickRef}><MovePanel state={state} city={city} free={free} onMove={(ids, to) => finish(moveOfficers(state, ids, to))} /></div>}
+            {cmd && cmd !== 'move' && !selected && (
               <div className="targets" ref={pickRef}>
-                <p>누구에게 맡길까요? <small>{COMMANDS.find((x) => x.id === cmd)!.stat} 높은 순</small></p>
+                <p>{cmd === 'appoint' ? '누구를 태수로 세울까요?' : '누구에게 맡길까요?'} <small>{COMMANDS.find((x) => x.id === cmd)!.stat} 높은 순</small></p>
                 {able.length === 0 && <p className="small">이 명령을 할 수 있는 장수가 없어요</p>}
                 {able.map((o) => (
                   <button key={o.id} className={`pick-officer ${o.id === advised ? 'advised' : ''}`} onClick={() => chooseOfficer(o)}>
                     <Portrait state={state} officer={o} head={26} />
                     <b>{o.name}</b><span className={`grade gmini grade-${officerGrade(o)}`}>{officerGrade(o)}</span>
                     {o.id === advised && <em>추천</em>}
-                    <small>{COMMANDS.find((x) => x.id === cmd)!.stat} {keyStat ? Math.round(keyStat(o)) : ''}</small>
+                    <small>{cmd === 'appoint' ? governorPerk(o) : `${COMMANDS.find((x) => x.id === cmd)!.stat} ${keyStat ? Math.round(keyStat(o)) : ''}`}</small>
                   </button>
                 ))}
               </div>
             )}
-            {cmd && selected && (
+            {cmd && cmd !== 'move' && selected && (
               <div className="targets" ref={pickRef}>
                 <p>{selected.name}: {TARGET_PROMPT[cmd]}</p>
                 {targets.map((tg) => <button key={tg.id} disabled={!!tg.off} onClick={() => run(selected, cmd, tg.id)}>{tg.label}</button>)}

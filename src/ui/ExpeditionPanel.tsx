@@ -30,7 +30,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const total = picks.reduce((a, p) => a + p.troops, 0);
   const why = target ? canExpedition(state, city.id, target, picks) : '공격할 이웃 도시가 없다';
   const tc = state.cities.find((c) => c.id === target);
-  const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId) : [];
+  const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId && !o.captiveOf && !o.travel) : [];
 
   const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
 

@@ -97,7 +97,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
 
   // 수비군: 그 도시의 장수 중 통솔이 높은 순으로 최대 5명, 병력은 통솔 비율로 나눈다
   const guards = s.officers
-    .filter((o) => o.cityId === to.id && o.forceId === to.forceId && to.forceId && !o.captiveOf)
+    .filter((o) => o.cityId === to.id && o.forceId === to.forceId && to.forceId && !o.captiveOf && !o.travel)
     .sort((a, b) => b.stats.leadership - a.stats.leadership)
     .slice(0, BATTLE.maxUnits);
   let defenders: UnitPlan[];

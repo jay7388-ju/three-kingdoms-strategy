@@ -5,7 +5,9 @@ import { attackRatio, isBorder } from './ai';
 import { canCommand, recruitTargets, stageLock } from './commands';
 import { cityCaps, promotion } from './cityLevel';
 import { DIPLO, atWar, borders, pactBetween, pactName } from './diplomacy';
+import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
+import { reachable, travelMonths } from './travel';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, WALL_UPGRADE_COST, fortDamage, tiersOf, wallLevel } from './siege';
 import { cityById, foodUpkeep, forceOf, isRuler, playerForce, type GameState } from './state';
@@ -32,7 +34,7 @@ export interface Advice {
   building?: 'office' | 'fields' | 'market' | 'barracks' | 'wall' | 'inn'; // 있으면 성 안의 이 건물로 바로 간다
 }
 
-export const serving = (s: GameState, c: City): Officer[] => s.officers.filter((o) => o.cityId === c.id && o.forceId === c.forceId && !o.captiveOf);
+export const serving = (s: GameState, c: City): Officer[] => s.officers.filter((o) => o.cityId === c.id && o.forceId === c.forceId && !o.captiveOf && !o.travel);
 const byLead = (a: Officer, b: Officer) => b.stats.leadership - a.stats.leadership;
 
 /** 조언해 줄 사람: 군주를 뺀 아군 가운데 지력이 가장 높은 장수 */
@@ -118,12 +120,13 @@ export function adviceFor(s: GameState): Advice[] {
   })));
 
   // 장수가 없는 도시
-  add(5, mine.filter((c) => !serving(s, c).length).flatMap((c) => {
-    const from = c.neighbors.map((n) => cityById(s, n)).find((n) => n.forceId === me.id && serving(s, n).length >= 2 && ready(n).length);
+  add(5, mine.filter((c) => !s.officers.some((o) => o.cityId === c.id && o.forceId === me.id && !o.captiveOf)).flatMap((c) => {
+    const way = reachable(s, c).find(({ city: n }) => serving(s, n).length >= 2 && ready(n).length);
+    const from = way?.city, months = way ? travelMonths(way.steps) : 0;
     return from ? [{
       id: `empty-${c.id}`, cityId: from.id, building: 'office' as const,
       title: `${c.name}에 장수가 없어요`,
-      text: `장수가 없으면 명령도 못 내리고 지키기도 어려워요. ${from.name}의 관청에서 한 명을 ${j(c.name, '으로')} 옮기세요.`,
+      text: `장수가 없으면 명령도 못 내리고 지키기도 어려워요. ${from.name}의 관청에서 한 명을 ${j(c.name, '으로')} 옮기세요.${months ? ` ${months}달 뒤 도착해요.` : ''}`,
     }] : [];
   }));
 
@@ -159,6 +162,15 @@ export function adviceFor(s: GameState): Advice[] {
     id: `train-${c.id}`, cityId: c.id, building: 'barracks' as const,
     title: `${c.name} 병사들의 훈련이 모자라요`, text: `적과 맞닿은 도시인데 훈련도가 ${c.training}이에요. 훈련은 금이 들지 않고, 통솔이 높은 장수가 잘해요.`,
   })));
+  const vacant = mine.filter((c) => !c.delegated && serving(s, c).length && !governorOf(s, c));
+  add(9.2, vacant.slice(0, 1).map((c) => {
+    const o = governorPool(s, c)[0];
+    return {
+      id: `governor-${c.id}`, cityId: c.id, building: 'office' as const,
+      title: `${c.name}에 태수를 세우세요`,
+      text: `${j(o.name, '이가')} 잘 어울려요. 태수가 있으면 달마다 ${j(governorPerk(o), '이가')} 저절로 붙어요. 임명은 명령 횟수를 쓰지 않아요.${vacant.length > 1 ? ` 태수가 없는 도시가 ${vacant.length - 1}곳 더 있어요.` : ''}`,
+    };
+  }));
   add(9.5, manual.flatMap((c) => {
     const p = promotion(c), o = ready(c)[0];
     return p && canCommand(s, o.id, 'promote') === null ? [{
