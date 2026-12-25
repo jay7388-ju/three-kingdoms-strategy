@@ -10,9 +10,8 @@ const WALL_SHADE = 0xbfae8a;
 const ROOF = 0x3a332d;
 const GOLD = 0xc9a24a;
 
-/** 내 성 표시 색: 직접 다스리는 성은 금빛, AI에게 맡긴 성은 은빛 */
+/** 내 성 표시 색 */
 const OWN_GOLD = 0xffcf3f;
-const OWN_SILVER = 0x9fb0be;
 
 /** 레벨 1~5의 성벽 반너비 */
 const HALF = [10, 12, 14, 15, 17];
@@ -82,31 +81,35 @@ export function drawCastle(g: Graphics, level: number, capital: boolean, color: 
 
 /**
  * 내 성의 바닥 표시 (성 그림보다 먼저 그린다). 세력색은 이웃과 비슷할 수 있어 금빛은 내 성에만 쓴다.
- * 직접 다스리는 성: 금빛 후광과 굵은 금테 / AI에게 맡긴 성: 후광 없이 가는 은빛 점선 테
+ * 직접 다스리는 성은 이어진 금테, AI에게 맡긴 성은 끊어진 금테. 둘 다 금빛이라 내 진영임이 바로 보인다
  */
 export function drawOwnGround(g: Graphics, level: number, delegated: boolean) {
   const rx = castleSize(level) + 13, ry = rx * 0.5, cy = 5;
-  if (delegated) {
-    g.ellipse(0, cy, rx, ry).fill({ color: 0xeef2f5, alpha: 0.3 });
-    const n = 14;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, b = a + (Math.PI * 2 / n) * 0.55, m = (a + b) / 2;
-      const at = (t: number, k = 1) => [Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k] as const;
-      for (const [width, color] of [[4, INK], [2.2, OWN_SILVER]] as const) {
-        g.moveTo(...at(a)).quadraticCurveTo(...at(m, 1.01), ...at(b)).stroke({ width, color, alpha: color === INK ? 0.55 : 1, cap: 'round' });
-      }
-    }
+  for (let i = 7; i >= 1; i--) g.circle(0, -4, 18 + i * 4).fill({ color: 0xffd75e, alpha: 0.085 });
+  g.ellipse(0, cy, rx, ry).fill({ color: 0xffe08a, alpha: 0.5 });
+  if (!delegated) {
+    g.ellipse(0, cy, rx, ry).stroke({ width: 5.5, color: INK, alpha: 0.7 });
+    g.ellipse(0, cy, rx, ry).stroke({ width: 3.2, color: OWN_GOLD });
     return;
   }
-  for (let i = 7; i >= 1; i--) g.circle(0, -4, 18 + i * 4).fill({ color: 0xffd75e, alpha: 0.085 });
-  g.ellipse(0, cy, rx, ry).fill({ color: 0xffe08a, alpha: 0.5 }).stroke({ width: 5.5, color: INK, alpha: 0.7 });
-  g.ellipse(0, cy, rx, ry).stroke({ width: 3.2, color: OWN_GOLD });
+  const n = 10, step = (Math.PI * 2) / n;
+  const at = (t: number, k = 1) => [Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k] as const;
+  for (const [width, color, alpha] of [[5.5, INK, 0.7], [3.2, OWN_GOLD, 1]] as const) {
+    for (let i = 0; i < n; i++) {
+      const from = i * step, to = from + step * 0.55;
+      g.moveTo(...at(from)).quadraticCurveTo(...at((from + to) / 2, 1.03), ...at(to)).stroke({ width, color, alpha });
+    }
+  }
 }
 
-/** 내 성의 이름 명패. (x, y)는 왼쪽 위 */
+/** 맡긴 성의 명패 끝에 붙는 「AI」 칸의 너비 */
+export const AI_TAG_W = 22;
+
+/** 내 성의 이름 명패: 세력색 바탕에 금테. (x, y)는 왼쪽 위. 맡긴 성은 오른쪽 끝이 흰 「AI」 칸이다 */
 export function drawOwnPlate(g: Graphics, x: number, y: number, w: number, h: number, color: number, delegated: boolean) {
-  g.roundRect(x, y, w, h, 4).fill(delegated ? 0xe9edf0 : color).stroke({ width: 4, color: INK, alpha: 0.75 });
-  g.roundRect(x, y, w, h, 4).stroke({ width: 2, color: delegated ? OWN_SILVER : OWN_GOLD });
+  g.roundRect(x, y, w, h, 4).fill(color).stroke({ width: 4, color: INK, alpha: 0.75 });
+  if (delegated) g.rect(x + w - AI_TAG_W, y, AI_TAG_W, h).fill(0xffffff);
+  g.roundRect(x, y, w, h, 4).stroke({ width: 2, color: OWN_GOLD });
 }
 
 /** 도시 id로 정해지는 휘어짐 (늘 같은 모양) */

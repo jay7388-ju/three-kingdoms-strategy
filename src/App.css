@@ -748,7 +748,7 @@ html, body { overflow-x: clip; }
 .map-legend i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: 50%; }
 .map-legend .own { background: #ffe08a; border: 2.5px solid #ffcf3f; outline: 1px solid #2b2520; }
 .map-legend .lv { width: 15px; height: 15px; font: 800 11px/15px system-ui, sans-serif; text-align: center; color: #fff; background: #2b2520; border-radius: 3px; }
-.map-legend .lent { background: #eef2f5; border: 2px dashed #6f8292; }
+.map-legend .lent { width: 20px; height: 15px; font: 900 11px/15px system-ui, sans-serif; text-align: center; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #ffcf3f, 0 0 0 3px #2b2520; }
 
 /* 새 게임 장수 뽑기: 산가지로 인원수, 카드로 장수 */
 .ng-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
