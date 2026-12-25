@@ -11,6 +11,7 @@ import { LIFE } from '../game/life';
 import { APT_MUL } from '../game/officers';
 import { CLIFFS } from '../game/redCliffs';
 import { DRAW } from '../game/draw';
+import { RELIEF } from '../game/relief';
 import { DIFFICULTY, RULES } from '../game/rules';
 import { REWARDS } from '../game/soloRecords';
 import { GRADE_AT } from '../game/soloScore';
@@ -179,6 +180,15 @@ export const HELP: HelpTopic[] = [
         ),
       },
       { h: '떠나기 전에', items: d('이기면 출진한 장수와 병사는 빼앗은 도시에 머물러요. 떠나온 도시에 지킬 장수와 병사를 남기세요.', '동맹이나 휴전 중인 세력은 칠 수 없어요.', '적이 쳐들어오면 다음 달 초에 방어 전투가 벌어져요. 그 도시에 있는 장수가 나서요.') },
+      {
+        h: '지원군', items: d(
+          `우리 도시가 공격받으면 전투 첫날에 이웃한 우리 도시에서 지원군을 보낼 수 있어요. ${RELIEF.maxUnits}부대까지, 한 번만이에요.`,
+          `가까운 도시에서는 ${RELIEF.nearDays}일째, 먼 도시에서는 ${RELIEF.farDays}일째에 전장 오른쪽 끝으로 들어와요. 그때까지는 성에 있는 병사로 버텨야 해요.`,
+          '보낸 장수는 그달 명령을 쓰고, 병사 10명에 병량 1이 들어요. 이미 명령을 쓴 장수는 못 가요.',
+          '싸움이 끝나면 이기든 지든 남은 병사와 함께 원래 도시로 돌아가요. 부대가 무너지면 사로잡힐 수 있어요.',
+          '다른 세력도 수비가 모자라면 지원군을 불러요. 출진 화면에서 지원군이 올 만한 도시를 볼 수 있어요.',
+        ),
+      },
       {
         h: '성 뚫기', items: [
           { t: '충차', d: '성문에 붙어서 크게 부숴요.' }, { t: '발석차', d: '2~4칸 밖에서 성벽과 성문, 적 부대를 쳐요. 옆에 붙은 적은 못 쳐요.' },

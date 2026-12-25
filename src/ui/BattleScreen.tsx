@@ -11,6 +11,8 @@ import { RIVER, TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battl
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { DuelDialog } from './DuelDialog';
+import { ReliefDialog } from './ReliefDialog';
+import { canCallRelief, reliefSources } from '../game/relief';
 import { canUltimate, ultSelfUseful, ultTargets, castUltimate } from '../battle/ultimate';
 import { ULT_KIND } from '../game/officers';
 import type { BattleState, BattleUnit, Side } from '../battle/types';
@@ -64,6 +66,12 @@ export function BattleScreen({ state, setState }: Props) {
     const fresh = idx === -1 ? [] : b.log.slice(0, idx);
     lastLog.current = b.log[0];
     for (const line of [...fresh].reverse()) {
+      const rm = line.match(/^(.+)에서 (.+)의 지원군이 도착했다! \((.+)\)$/);
+      if (rm) {
+        const u = b.units.find((x) => x.name === rm[2] && x.homeCityId);
+        setCut({ officerId: u?.officerId ?? null, title: '지원군', sub: `${rm[1]}에서 ${rm[2]} 도착 · ${rm[3]}`, side: u?.side === mySide ? 'left' : 'right' });
+        break;
+      }
       const um = line.match(/^【필살기】 (.+)의 (.+?)! (.+)$/);
       if (um) {
         const u = b.units.find((x) => x.name === um[1]);
@@ -80,6 +88,12 @@ export function BattleScreen({ state, setState }: Props) {
     }
   }, [b.log, b.units, mySide]);
   const closeCut = useMemo(() => () => setCut(null), []);
+
+  // 지원군: 방어 전투 첫날에 저절로 한 번 묻고, 닫아도 그날 안에는 버튼으로 다시 연다
+  const battleKey = `${state.monthsPlayed} ${b.fromCityId} ${b.cityId}`;
+  const [asked, setAsked] = useState<string | null>(null);
+  const callable = mySide === 'defend' && canCallRelief(state);
+  const helpers = callable ? reliefSources(state, city) : [];
 
   /** 난수를 쓰는 전투 함수를 부르고, 바뀐 씨앗을 게임 상태에 돌려 놓는다 */
   const apply = (fn: (b: BattleState, r: { seed: number }) => BattleState) => {
@@ -216,6 +230,7 @@ export function BattleScreen({ state, setState }: Props) {
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
+        {helpers.length > 0 && asked !== battleKey && <ReliefDialog key={battleKey} state={state} onSend={(s) => { setAsked(battleKey); setState(s); }} onClose={() => setAsked(battleKey)} />}
         {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
@@ -230,6 +245,9 @@ export function BattleScreen({ state, setState }: Props) {
         {b.depot && <DepotLine b={b} mine={mySide} />}
         {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
         {b.fort && <FortLine b={b} />}
+        {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
+        {helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
+        {callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
         <div className="sides">
           <SideList title={b.setpiece?.attackerName ?? atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
           <SideList title={b.setpiece?.defenderName ?? def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
@@ -312,6 +330,17 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
   );
 }
 
+/** 오고 있는 지원군 */
+function ReliefLine({ b, mine }: { b: BattleState; mine: Side }) {
+  return (
+    <div className="river-line">
+      <p><b className={mine === 'defend' ? '' : 'warn-text'}>{mine === 'defend' ? '지원군이 오고 있어요' : '적의 지원군이 오고 있어요'}</b></p>
+      {b.relief!.map((r) => <p key={r.unit.id}>{r.from} {r.unit.name} · {tierName(r.unit.type, r.unit.tier)} {r.unit.troops.toLocaleString()}명 · {r.day}일째 도착</p>)}
+      <p className="small">{mine === 'defend' ? '오른쪽 끝에 나타나요. 그때까지 성을 지키세요' : '오른쪽 끝에 나타나요. 그 전에 성을 차지하면 돌아가요'}</p>
+    </div>
+  );
+}
+
 function FortLine({ b }: { b: BattleState }) {
   const ids = Object.keys(b.fort!.max).map(Number);
   // 부서진 문은 칸이 바뀌므로, 결전에서는 전장이 정한 자리를 쓴다
@@ -334,7 +363,7 @@ function SideList({ title, color, units, onPick, sel }: { title: string; color?:
       <ul className="officers">
         {units.map((u) => (
           <li key={u.id} className={`pick ${u.id === sel ? 'on' : ''} ${u.routed ? 'done' : ''}`} onClick={() => !u.routed && onPick(u.id)}>
-            <b>{u.name}</b>
+            <b>{u.name}{u.id.startsWith('relief') && <small className="relief-tag">지원군</small>}</b>
             <span className="st"><UnitBadge type={u.type} /> {tierName(u.type, u.tier)} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
           </li>
         ))}

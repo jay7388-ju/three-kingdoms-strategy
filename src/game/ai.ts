@@ -8,7 +8,7 @@ import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
 import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
-import { cityById, forceOf, isRuler, type GameState, type PendingAttack } from './state';
+import { cityById, forceOf, isRuler, type GameState } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
 import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
 
@@ -138,7 +138,6 @@ export function runAiForces(state: GameState): GameState {
   let s = structuredClone(state);
   const keepLog = s.log;
   const news: string[] = [];
-  const pending: PendingAttack[] = [];
   const diff = DIFFICULTY[s.difficulty ?? 'normal'];
   s.offers = []; // 지난달 제안 중 답하지 않은 것은 사라진다
   const graced = s.monthsPlayed < diff.graceMonths;
@@ -185,7 +184,7 @@ export function runAiForces(state: GameState): GameState {
           const target = forceOf(s, best.to.forceId);
           if (target?.isPlayer) {
             // 플레이어 도시: 다음 달 초에 직접 방어 전투를 한다
-            pending.push({ fromCityId: best.from.id, toCityId: best.to.id, picks });
+            s.pendingAttacks = [...s.pendingAttacks, { fromCityId: best.from.id, toCityId: best.to.id, picks }];
             for (const p of picks) s.acted.push(p.officerId);
           } else {
             // 이 전투에서 새로 생긴 기록만 뉴스로 고른다
@@ -221,7 +220,6 @@ export function runAiForces(state: GameState): GameState {
     }
   }
 
-  s.pendingAttacks = [...s.pendingAttacks, ...pending];
   s.log = [...news, ...keepLog].slice(0, 80);
   return s;
 }
