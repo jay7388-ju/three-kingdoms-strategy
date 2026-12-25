@@ -1,3 +1,4 @@
+import { useCastleImage } from './castleImage';
 import type { BuildingId, SceneData } from './CastleScene';
 
 /**
@@ -7,7 +8,6 @@ import type { BuildingId, SceneData } from './CastleScene';
  */
 
 const IW = 1248, IH = 832;
-export const CASTLE_PICTURE = `${import.meta.env.BASE_URL}castle/city.webp`;
 
 const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, number] }> = {
   office: { poly: [[545, 175], [690, 80], [900, 60], [995, 165], [990, 300], [860, 345], [640, 300], [540, 255]], plate: [800, 50] },
@@ -23,13 +23,14 @@ const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, numb
 const TINT = { spring: null, summer: null, autumn: { c: '#d9862a', o: 0.12 }, winter: { c: '#a9c8f0', o: 0.38 } } as const;
 
 export function CastlePicture({ s, bld, onPick, plates }: { s: SceneData; bld: BuildingId | null; onPick: (b: BuildingId) => void; plates: Record<BuildingId, { name: string; sub: string }> }) {
+  const { url } = useCastleImage();
   const tint = TINT[s.season];
   const flakes = s.season === 'winter' ? 110 : s.season === 'spring' ? 26 : 0;
   let seed = 7;
   const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   return (
     <svg viewBox={`0 0 ${IW} ${IH}`} className="castle-svg castle-pic" preserveAspectRatio="xMidYMid meet">
-      <image href={CASTLE_PICTURE} width={IW} height={IH} />
+      {url && <image href={url} width={IW} height={IH} />}
       {tint && <rect width={IW} height={IH} fill={tint.c} opacity={tint.o} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />}
       {flakes > 0 && (
         <g pointerEvents="none" className={`fall ${s.season}`}>

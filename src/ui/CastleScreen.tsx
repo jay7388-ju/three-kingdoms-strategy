@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CastleAdvice } from './CastleAdvice';
+import { useCastleImage } from './castleImage';
 import { CastlePicture } from './CastlePicture';
 import { getSettings, onSettings } from '../audio/sound';
 import { BUILDINGS } from './buildings';
@@ -44,8 +45,11 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
   const panelRef = useRef<HTMLElement>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [mode, setMode] = useState(getSettings().castle);
-  useEffect(() => onSettings((x) => setMode(x.castle)), []);
+  const [picked, setPicked] = useState(getSettings().castle);
+  useEffect(() => onSettings((x) => setPicked(x.castle)), []);
+  // 그림을 못 읽으면 코드로 그린 성으로 대신한다
+  const { failed } = useCastleImage(picked !== 'code');
+  const mode = failed ? 'code' : picked;
   const me = playerForce(state);
   const force = forceOf(state, city.forceId);
   const color = force?.color ?? '#8a8178';
