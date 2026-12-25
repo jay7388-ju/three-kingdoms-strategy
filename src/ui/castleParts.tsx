@@ -39,7 +39,7 @@ const CROP_AT: Record<BuildingId, [number, number]> = {
 };
 /** 성 안 그림에서 그 건물 부분만 잘라 보여 주는 칸. ratio는 칸의 가로÷세로, span은 그림에서 자를 가로 너비 */
 export function BuildingCrop({ id, ratio, span, season, children }: { id: BuildingId; ratio: number; span: number; season: string; children?: ReactNode }) {
-  const { url } = useCastleImage();
+  const { url } = useCastleImage(season);
   const [cx, cy] = CROP_AT[id];
   const h = span / ratio;
   const at = (c: number, part: number, full: number) => `${(Math.min(full - part, Math.max(0, c - part / 2)) / (full - part)) * 100}%`;

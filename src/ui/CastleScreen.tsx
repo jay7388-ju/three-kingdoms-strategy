@@ -47,8 +47,9 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const [info, setInfo] = useState<string | null>(null);
   const [picked, setPicked] = useState(getSettings().castle);
   useEffect(() => onSettings((x) => setPicked(x.castle)), []);
+  const season = seasonKey(state.month);
   // 그림을 못 읽으면 코드로 그린 성으로 대신한다
-  const { failed } = useCastleImage(picked !== 'code');
+  const { failed } = useCastleImage(season, picked !== 'code');
   const mode = failed ? 'code' : picked;
   const me = playerForce(state);
   const force = forceOf(state, city.forceId);
@@ -56,7 +57,6 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const ours = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !o.captiveOf);
   const free = ours.filter((o) => !state.acted.includes(o.id));
   const governor = governorOf(state, city);
-  const season = seasonKey(state.month);
   const caps = cityCaps(city);
   const lv = wallLevel(city);
   const dmg = fortDamage(city);
