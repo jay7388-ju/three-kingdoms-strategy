@@ -11,6 +11,7 @@ import { initItems } from './items';
 import { passDelegatedMonth } from './delegation';
 import { governMonth, governorOf, governorPop } from './governor';
 import { travelMonth } from './travel';
+import { transportMonth } from './transport';
 import { LEVEL_RULES, cityLevel, levelGrowth, levelIncome, startLevel } from './cityLevel';
 
 export interface GameState {
@@ -35,6 +36,7 @@ export interface GameState {
   pacts?: import('./diplomacy').Pact[]; // 동맹·휴전
   offers?: import('./diplomacy').Offer[]; // AI가 플레이어에게 보낸 외교 제안
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
+  shipments?: import('./transport').Shipment[]; // 먼 도시로 가고 있는 금·병량·병력
   wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
   log: string[];
   // 11단계: 이야기와 인연
@@ -193,7 +195,7 @@ export function endTurn(state: GameState): GameState {
   }
 
   s.acted = [];
-  news.push(...travelMonth(s));
+  news.push(...travelMonth(s), ...transportMonth(s));
   s.monthsPlayed += 1;
   news.push(...expirePacts(s));
   s.month += 1;

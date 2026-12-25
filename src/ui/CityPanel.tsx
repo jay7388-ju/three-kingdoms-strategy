@@ -13,6 +13,7 @@ import { runCommand, type CommandResult } from '../game/commands';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_NAMES, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
 import { dismissGovernor, governorOf, governorPerk, governorPool } from '../game/governor';
 import { travelText } from '../game/travel';
+import { cargoText, incoming } from '../game/transport';
 import { RULES } from '../game/rules';
 import { cityCaps, cityLevel, levelInfo, maxCityLevel } from '../game/cityLevel';
 import { describeProfile, terrainProfile } from '../data/terrain';
@@ -55,6 +56,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
           <tr><th>금</th><td>{city.gold.toLocaleString()} {city.forceId && <small>(매달 +{goldIncome(city)})</small>}</td></tr>
           <tr><th>병량</th><td>{city.food.toLocaleString()} {city.forceId && <small>(매달 -{foodUpkeep(city).toLocaleString()}, 7월 +{foodHarvest(city).toLocaleString()})</small>}</td></tr>
           <tr><th>병력</th><td>{city.troops.toLocaleString()} <small>(훈련 {city.training})</small></td></tr>
+          {mine && incoming(state, city).map((x, i) => <tr key={i}><th>오는 짐</th><td>{cargoText(x)} <small>({travelText(x.months)})</small></td></tr>)}
           <tr><th>인구</th><td>{city.population.toLocaleString()}</td></tr>
           <tr><th>땅</th><td>{describeProfile(terrainProfile(city.x, city.y))}</td></tr>
           <tr><th>농업</th><td><Bar v={city.agriculture} cap={caps.agriculture} /></td></tr>
@@ -175,7 +177,7 @@ function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | '
         {(!now || changed) && <button className="go" onClick={() => apply(term)}>{now ? '이대로 바꾸기' : `${who}에게 맡기기`} <small>{focus.name} · {termName(term)}</small></button>}
         {now && <button onClick={() => apply(null)}>직접 다스리기</button>}
       </div>
-      <p className="small">{focus.desc} {now ? '중점이나 기간을 새로 고르면 바꿀 수 있어요. 직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
+      <p className="small">{focus.desc} {now ? '중점이나 기간을 새로 고르면 바꿀 수 있어요. 직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·수송·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
     </div>
   );
 }

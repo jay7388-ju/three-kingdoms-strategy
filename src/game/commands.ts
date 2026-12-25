@@ -10,11 +10,12 @@ import { BOND_RULES, hasPartnerIn } from './bonds';
 import { isRecluse } from './story';
 import { governorPerk, governorScore } from './governor';
 import { depart, reachable, travelMonths } from './travel';
+import { CARGO, cargoText, unload, type Cargo } from './transport';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote' | 'appoint';
+export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'transport' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote' | 'appoint';
 
 export interface CommandInfo {
   id: CommandId;
@@ -37,6 +38,7 @@ export const COMMANDS: CommandInfo[] = [
   { id: 'search', label: '탐색', stat: '지력·매력', cost: 0, desc: '숨은 인재나 금·병량을 찾는다' },
   { id: 'recruit', label: '등용', stat: '매력', cost: 0, desc: '이 도시나 이웃 도시의 재야 장수를 영입한다. 이웃 도시면 성공률이 조금 낮다' },
   { id: 'move', label: '이동', stat: '-', cost: 0, desc: '우리 땅으로 이어진 도시로 여러 명을 함께 보낸다. 이웃 도시는 바로, 먼 도시는 몇 달 걸린다' },
+  { id: 'transport', label: '수송', stat: '-', cost: 0, desc: '우리 땅으로 이어진 도시로 금·병량·병력을 보낸다. 이웃 도시는 바로, 먼 도시는 몇 달 걸린다' },
   { id: 'appoint', label: '태수 임명', stat: '정치·통솔·매력', cost: 0, desc: '도시를 책임질 태수를 세운다. 능력만큼 도시가 달마다 저절로 자란다. 명령 횟수를 쓰지 않는다' },
   { id: 'alliance', label: '동맹', stat: '정치·매력', cost: DIPLO.alliance.cost, desc: `${DIPLO.alliance.months}개월 동안 서로 공격하지 않는다. 맺기 어렵다` },
   { id: 'truce', label: '휴전', stat: '정치·매력', cost: DIPLO.truce.cost, desc: `${DIPLO.truce.months}개월 동안 서로 공격하지 않는다` },
@@ -46,7 +48,7 @@ export const COMMANDS: CommandInfo[] = [
 ];
 
 /** 대상을 골라야 하는 명령 */
-export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'alliance', 'truce', 'marriage', 'sow', 'rumor', 'forge', 'upgrade'];
+export const NEEDS_TARGET: CommandId[] = ['recruit', 'move', 'transport', 'alliance', 'truce', 'marriage', 'sow', 'rumor', 'forge', 'upgrade'];
 
 /** 명령에 맞는 능력치 (장수 고를 때 높은 순으로) */
 export const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
@@ -170,6 +172,32 @@ export function moveOfficers(state: GameState, officerIds: string[], destId?: st
   return { state: s, ok: true, message };
 }
 
+/** 장수 한 명의 명령으로 짐을 보낸다. 장수는 도시에 남는다 */
+export function sendCargo(state: GameState, officerId: string, destId: string, cargo: Cargo): CommandResult {
+  const fail = (message: string): CommandResult => ({ state, ok: false, message });
+  const why = canCommand(state, officerId, 'transport');
+  if (why) return fail(why);
+  if (CARGO.some((x) => !Number.isInteger(cargo[x.key]) || cargo[x.key] < 0)) return fail('보낼 양이 올바르지 않다');
+  if (CARGO.every((x) => cargo[x.key] === 0)) return fail('보낼 것을 정해야 한다');
+  const s = structuredClone(state);
+  const o = officerById(s, officerId);
+  const from = cityById(s, o.cityId);
+  const short = CARGO.find((x) => cargo[x.key] > from[x.key]);
+  if (short) return fail(`${from.name}에 ${j(short.name, '이가')} 모자란다 (${from[short.key].toLocaleString()} 있음)`);
+  const way = reachable(s, from).find((x) => x.city.id === destId);
+  if (!way) return fail('우리 땅으로 이어진 아군 도시를 골라야 한다');
+
+  for (const x of CARGO) from[x.key] -= cargo[x.key];
+  const months = travelMonths(way.steps);
+  const { gold, food, troops } = cargo;
+  if (months) s.shipments = [...(s.shipments ?? []), { gold, food, troops, forceId: from.forceId!, toCityId: destId, training: from.training, months }];
+  else unload(way.city, cargo, from.training);
+  s.acted.push(o.id);
+  const message = `${j(o.name, '이가')} ${from.name}에서 ${j(way.city.name, '으로')} ${j(cargoText(cargo), '을를')} ${months ? `보냈다 (${months}달 뒤 도착)` : '옮겼다'}`;
+  s.log = [message, ...s.log].slice(0, 80);
+  return { state: s, ok: true, message };
+}
+
 /**
  * 명령 실행. 원래 상태는 건드리지 않고 새 상태를 돌려준다.
  * targetId: 등용(재야 장수 id), 이동(도시 id), 포상(장수 id)에 쓴다.
@@ -251,6 +279,8 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
     }
     case 'move':
       return moveOfficers(state, [officerId], targetId);
+    case 'transport':
+      return { state, ok: false, message: '보낼 양을 정해야 한다' }; // 실제로 보내는 것은 sendCargo
     case 'appoint': {
       // 임명은 명령 횟수를 쓰지 않는다
       c.governorId = o.id;
