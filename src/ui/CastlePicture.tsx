@@ -19,23 +19,24 @@ const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, numb
   fields: { poly: [[0, 0], [520, 0], [400, 80], [230, 160], [120, 250], [0, 265]], plate: [250, 34] },
 };
 
-const TINT = { spring: null, summer: null, autumn: { c: '#d9862a', o: 0.12 }, winter: { c: '#e9eef4', o: 0.34 } } as const;
+// 곱하기로만 섞는다. 밝은 막을 덮으면 그림이 뿌옇게 보인다 (jay "화면이 뿌옇게 변했어")
+const TINT = { spring: null, summer: null, autumn: { c: '#d9862a', o: 0.12 }, winter: { c: '#a9c8f0', o: 0.38 } } as const;
 
 export function CastlePicture({ s, bld, onPick, plates }: { s: SceneData; bld: BuildingId | null; onPick: (b: BuildingId) => void; plates: Record<BuildingId, { name: string; sub: string }> }) {
   const tint = TINT[s.season];
-  const flakes = s.season === 'winter' ? 70 : s.season === 'spring' ? 26 : 0;
+  const flakes = s.season === 'winter' ? 110 : s.season === 'spring' ? 26 : 0;
   let seed = 7;
   const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   return (
     <svg viewBox={`0 0 ${IW} ${IH}`} className="castle-svg castle-pic" preserveAspectRatio="xMidYMid meet">
       <image href={CASTLE_PICTURE} width={IW} height={IH} />
-      {tint && <rect width={IW} height={IH} fill={tint.c} opacity={tint.o} style={{ mixBlendMode: s.season === 'winter' ? 'screen' : 'multiply' }} pointerEvents="none" />}
+      {tint && <rect width={IW} height={IH} fill={tint.c} opacity={tint.o} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />}
       {flakes > 0 && (
         <g pointerEvents="none" className={`fall ${s.season}`}>
           {Array.from({ length: flakes }, (_, i) => {
             const x = r() * IW, y = r() * IH;
             return s.season === 'winter'
-              ? <circle key={i} cx={x} cy={y} r={1.5 + r() * 2.2} fill="#fff" opacity={0.85} />
+              ? <circle key={i} cx={x} cy={y} r={1.4 + r() ** 2 * 3.4} fill="#fff" opacity={0.92} />
               : <ellipse key={i} cx={x} cy={y} rx={3} ry={1.8} transform={`rotate(${r() * 180} ${x} ${y})`} fill="#f3c6d2" opacity={0.9} />;
           })}
         </g>
