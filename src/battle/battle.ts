@@ -208,6 +208,11 @@ export function createBattle(opts: {
 export const tileAt = (b: BattleState, x: number, y: number): Terrain => b.tiles[y * b.width + x];
 export const unitAt = (b: BattleState, x: number, y: number) => b.units.find((u) => !u.routed && u.x === x && u.y === y);
 export const alive = (b: BattleState, side: Side) => b.units.filter((u) => !u.routed && u.side === side);
+/** 한쪽의 총 병력: 무너진 부대는 병사가 남았어도 빼고, 아직 오지 않은 지원군은 세지 않는다 */
+export const sideTotal = (b: BattleState, side: Side) => {
+  const up = alive(b, side);
+  return { troops: up.reduce((n, u) => n + u.troops, 0), units: up.length };
+};
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** 이 부대가 그 칸에 들어가는 비용. 물에 익숙하면 강을 빨리 건너고, 불타는 배에는 못 오른다 */

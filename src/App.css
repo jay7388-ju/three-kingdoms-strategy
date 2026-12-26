@@ -827,3 +827,21 @@ html, body { overflow-x: clip; }
 .relief-btn { margin: 4px 0 8px; }
 .relief-tag { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #1e6b3a; color: #fff; font-size: 11px; font-weight: 400; }
 @media (max-width: 900px) { .relief-wrap { position: fixed; z-index: 30; } }
+
+/* 전투 지도 위의 양쪽 총 병력 */
+.map-wrap.battle { flex-direction: column; }
+.map-wrap.battle .map-host { min-height: 0; }
+.troop-totals { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; padding: 8px 16px 9px; background: #1c1612; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
+.troop-totals p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; font-size: 15px; }
+.troop-totals p.defend { justify-content: flex-end; }
+.troop-totals span i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 1px solid #f1e6cf99; border-radius: 2px; }
+.troop-totals b { font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.troop-totals small { font-size: 12.5px; font-weight: 400; opacity: .8; }
+.troop-bar { grid-column: 1 / -1; display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; background: #f1e6cf; }
+.troop-bar i { flex: 0 1 0; transition: flex-grow .4s; }
+@media (max-width: 900px) {
+  .troop-totals { padding: 5px 12px 6px; gap: 3px 10px; }
+  .troop-totals p { font-size: 13.5px; gap: 0 7px; }
+  .troop-totals b { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .troop-bar i { transition: none; } }
