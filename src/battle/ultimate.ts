@@ -1,5 +1,5 @@
 // 9단계 2차: 명장 필살기. 전투마다 한 번, 쓰면 그날 행동을 마친다 (단기 돌파류는 한 번 더 움직인다)
-import { alive, checkEnd, earn, estimateDamage, hit, targetsFrom } from './battle';
+import { alive, checkEnd, earn, estimateDamage, hit, logBefore, targetsFrom } from './battle';
 import { igniteUnder } from './river';
 import { UNIT_INFO } from './rules';
 import type { BattleState, BattleUnit } from './types';
@@ -44,6 +44,7 @@ export function castUltimate(b0: BattleState, r: Rng, unitId: string, targetId?:
   u.ultUsed = true;
   const head = `【필살기】 ${u.name}의 ${name}!`;
   let msg = head;
+  const before = b.log.length;
   switch (kind) {
     case 'smash': case 'volley': case 'charge': {
       const rate = kind === 'smash' ? 2.2 : kind === 'volley' ? 2 : 1.6;
@@ -88,7 +89,7 @@ export function castUltimate(b0: BattleState, r: Rng, unitId: string, targetId?:
     }
   }
   earn(u, 15, kind === 'fire' || kind === 'roar' || kind === 'rally' ? { intelligence: 2 } : { war: 2 });
-  b.log.unshift(msg);
+  logBefore(b, before, msg);
   if (kind === 'charge' && !u.routed) {
     // 한 번 더: 이동과 행동을 되돌려 준다
     u.moved = false;

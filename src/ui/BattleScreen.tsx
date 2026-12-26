@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
@@ -33,6 +33,9 @@ import { j } from '../game/josa';
 import { SKILLS, type SkillId } from '../game/growth';
 import { describeProfile, terrainProfile } from '../data/terrain';
 
+/** 적의 차례에 보여 줄 한 장면: 부대 하나가 움직인 뒤의 전장 */
+interface EnemyStep { battle: BattleState; actor: string | null }
+
 interface Props {
   state: GameState;
   setState: (s: GameState) => void;
@@ -41,7 +44,12 @@ interface Props {
 const hex = (c: string | undefined, fallback = 0x8a8178) => (c ? parseInt(c.slice(1), 16) : fallback);
 
 export function BattleScreen({ state, setState }: Props) {
-  const b = state.battle!;
+  const live = state.battle!;
+  // 적의 차례: 결과는 이미 정해져 저장돼 있고, 화면만 한 부대씩 따라간다
+  const [replay, setReplay] = useState<null | { steps: EnemyStep[]; i: number }>(null);
+  const b = replay ? replay.steps[replay.i].battle : live;
+  const busy = !!replay;
+  const [ask, setAsk] = useState<null | 'retreat' | 'auto'>(null); // 되돌릴 수 없는 버튼은 한 번 더 묻는다
   const me = playerForce(state);
   const mySide: Side = b.attackerForceId === me.id ? 'attack' : 'defend';
   const [selId, setSelId] = useState<string | null>(null);
@@ -50,7 +58,7 @@ export function BattleScreen({ state, setState }: Props) {
   // 이동 되돌리기: 방금 이동한 부대가 아직 행동하지 않았으면 이동 전으로 돌린다 (이동은 난수를 쓰지 않는다)
   const [undo, setUndo] = useState<null | { battle: BattleState; unitId: string }>(null);
   const undoUnit = undo ? b.units.find((u) => u.id === undo.unitId) : undefined;
-  const canUndo = !!undo && !!undoUnit && undoUnit.moved && !undoUnit.done && !b.result && b.day === undo.battle.day;
+  const canUndo = !busy && !!undo && !!undoUnit && undoUnit.moved && !undoUnit.done && !b.result && b.day === undo.battle.day;
   // 적 범위 보기: 적 부대를 고르면 그 부대, 버튼을 켜면 모든 적이 이번 차례에 닿을 수 있는 칸
   const [showThreat, setShowThreat] = useState(false);
   const [fast, setFast] = useState(getSettings().speed === 2);
@@ -60,11 +68,10 @@ export function BattleScreen({ state, setState }: Props) {
 
   // 새 전투 기록에 계략이 있으면 컷인을 띄운다 (적의 계략도 보여 준다)
   const [cut, setCut] = useState<null | { officerId: string | null; title: string; sub: string; side: 'left' | 'right' }>(null);
-  const lastLog = useRef(b.log[0]);
+  const seenLines = useRef(b.log.length);
   useEffect(() => {
-    const idx = b.log.indexOf(lastLog.current);
-    const fresh = idx === -1 ? [] : b.log.slice(0, idx);
-    lastLog.current = b.log[0];
+    const fresh = b.log.slice(0, Math.max(0, b.log.length - seenLines.current));
+    seenLines.current = b.log.length;
     for (const line of [...fresh].reverse()) {
       const rm = line.match(/^(.+)에서 (.+)의 지원군이 도착했다! \((.+)\)$/);
       if (rm) {
@@ -87,7 +94,19 @@ export function BattleScreen({ state, setState }: Props) {
       break;
     }
   }, [b.log, b.units, mySide]);
-  const closeCut = useMemo(() => () => setCut(null), []);
+  const closeCut = useCallback(() => setCut(null), [setCut]);
+
+  // 한 장면씩 넘긴다. 컷인이나 일기토가 떠 있으면 끝날 때까지 기다린다
+  const pausedByDuel = busy && !!b.lastDuel;
+  useEffect(() => {
+    if (!replay || cut || pausedByDuel) return;
+    const t = setTimeout(() => setReplay(replay.i + 1 < replay.steps.length ? { ...replay, i: replay.i + 1 } : null), fast ? 380 : 800);
+    return () => clearTimeout(t);
+  }, [replay, cut, pausedByDuel, fast]);
+  const closeDuel = () => {
+    if (replay) setReplay({ ...replay, steps: replay.steps.map((x, i) => (i === replay.i ? { ...x, battle: { ...x.battle, lastDuel: null } } : x)) });
+    else setState({ ...state, battle: { ...live, lastDuel: null } });
+  };
 
   // 지원군: 방어 전투 첫날에 저절로 한 번 묻고, 닫아도 그날 안에는 버튼으로 다시 연다
   const battleKey = `${state.monthsPlayed} ${b.fromCityId} ${b.cityId}`;
@@ -118,29 +137,41 @@ export function BattleScreen({ state, setState }: Props) {
   }, [b, sel, mySide, showThreat]);
 
   const highlight: Highlight = useMemo(() => {
-    const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: sel?.id ?? null, threat };
-    if (sel && sel.side === mySide && !sel.done && !b.result) {
+    const h: Highlight = { move: new Set(), attack: new Set(), special: new Set(), selected: replay ? replay.steps[replay.i].actor : sel?.id ?? null, threat, tips: new Map() };
+    if (!replay && sel && sel.side === mySide && !sel.done && !b.result) {
       if (mode?.kind === 'fire') {
         for (const t of fireTargets(b, sel)) h.special.add(`${t.x},${t.y}`);
-        return h;
+        return h; // 확률은 어느 배나 같아서 버튼에만 적는다
       }
       if (mode) {
         const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
-        for (const t of list) h.special.add(`${t.x},${t.y}`);
+        for (const t of list) {
+          h.special.add(`${t.x},${t.y}`);
+          if (mode.kind === 'tactic') h.tips!.set(`${t.x},${t.y}`, `${Math.round(tacticChance(sel, mode.id, t) * 100)}%`);
+          if (mode.kind === 'duel') h.tips!.set(`${t.x},${t.y}`, acceptsDuel(sel, t) ? `무력 ${t.war}` : '피할 듯');
+        }
         return h;
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
       // 공격 범위: 지금 자리의 사거리는 테두리로, 이동해서 칠 수 있는 칸은 옅은 붉은색으로
       h.rangeFrom = (x, y) => rangeCells(b, sel, x, y);
       if (!sel.moved && !showThreat) h.strike = strikeCells(b, sel);
-      for (const t of targetsFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
-      for (const t of structuresFrom(b, sel)) h.attack.add(`${t.x},${t.y}`);
+      // 칠 수 있는 곳 위에 예상 피해를 적는다
+      for (const t of targetsFrom(b, sel)) {
+        h.attack.add(`${t.x},${t.y}`);
+        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(t.troops, estimateDamage(b, sel, t)).toLocaleString()}`);
+      }
+      for (const t of structuresFrom(b, sel)) {
+        h.attack.add(`${t.x},${t.y}`);
+        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(b.fort!.hp[t.i], estimateStructure(sel, t.kind)).toLocaleString()}`);
+      }
     }
     return h;
-  }, [b, sel, mySide, mode, threat, showThreat]);
+  }, [b, sel, mySide, mode, threat, showThreat, replay]);
 
   const onTile = (x: number, y: number) => {
-    if (b.result) return;
+    if (b.result || busy) return;
+    setAsk(null);
     const u = unitAt(b, x, y);
     if (sel && mode?.kind === 'fire' && highlight.special.has(`${x},${y}`)) {
       setUndo(null);
@@ -183,20 +214,43 @@ export function BattleScreen({ state, setState }: Props) {
   };
 
   const finishDay = () => {
+    if (busy) return;
     // 아직 행동하지 않은 아군은 그 자리에서 대기
-    apply((bb, r) => {
-      let nb = bb;
-      for (const u of alive(nb, mySide)) if (!u.done) nb = waitUnit(nb, u.id);
-      return endBattleTurn(nb, r, mySide);
+    const r = { seed: state.seed };
+    let nb: BattleState = { ...b, lastDuel: null };
+    for (const u of alive(nb, mySide)) if (!u.done) nb = waitUnit(nb, u.id);
+    const steps: EnemyStep[] = [];
+    let before = nb;
+    nb = endBattleTurn(nb, r, mySide, (x) => {
+      // 제자리에서 기다린 부대는 보여 줄 것이 없다
+      const actor = x.units.find((u) => { const p = before.units.find((v) => v.id === u.id); return u.side !== mySide && p && (p.x !== u.x || p.y !== u.y || p.done !== u.done || p.ultUsed !== u.ultUsed); });
+      const moved = x.units.some((u) => { const p = before.units.find((v) => v.id === u.id); return p && (p.x !== u.x || p.y !== u.y); });
+      if (moved || x.log.length !== before.log.length) steps.push({ battle: x, actor: actor?.id ?? null });
+      before = x;
     });
+    setState({ ...state, battle: nb, seed: r.seed });
+    setReplay(steps.length ? { steps, i: 0 } : null);
     setUndo(null);
     setSelId(null);
+    setMode(null);
+    setAsk(null);
+  };
+
+  /** 아직 행동하지 않은 아군을 차례로 고른다 */
+  const nextIdle = () => {
+    const list = alive(b, mySide).filter((u) => !u.done);
+    if (!list.length) return;
+    setSelId(list[(list.findIndex((u) => u.id === selId) + 1) % list.length].id);
+    setMode(null);
+    setAsk(null);
   };
 
   const retreat = () => {
     const nb = structuredClone(b);
     nb.result = mySide === 'attack' ? 'defenderWin' : 'attackerWin';
     nb.log.unshift('퇴각했다');
+    setAsk(null);
+    setUndo(null);
     setState({ ...state, battle: nb });
   };
 
@@ -226,83 +280,117 @@ export function BattleScreen({ state, setState }: Props) {
   const idle = alive(b, mySide).filter((u) => !u.done).length;
   const won = b.result && ((b.result === 'attackerWin') === (mySide === 'attack'));
 
+  const pick = (id: string) => { if (busy) return; setSelId(id); setMode(null); setAsk(null); };
+  const retreatText = b.setpiece ? '퇴각하면 이 싸움에서 져요.'
+    : mySide === 'attack' ? `퇴각하면 이번 공격은 실패해요. 남은 병사 ${sideTotal(b, mySide).troops.toLocaleString()}명은 돌아가요.` : `퇴각하면 ${j(city.name, '을를')} 빼앗겨요.`;
+  /** 지금 무엇을 누르면 되는지 한 줄로 */
+  const barHint = !sel ? null
+    : sel.side !== mySide ? '주황색 칸은 이 적이 이번 차례에 움직여 칠 수 있는 곳이에요'
+    : sel.done ? `${j(sel.name, '은는')} 오늘 행동을 마쳤어요`
+    : mode?.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요'
+    : mode?.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요'
+    : mode?.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}`
+    : mode ? `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`
+    : highlight.attack.size > 0 ? '빨간 칸을 누르면 공격해요. 숫자는 예상 피해예요'
+    : sel.moved ? '지금 자리에서 칠 수 있는 적이 없어요' : '파란 칸을 눌러 이동해요. 붉은 테두리는 공격 범위, 옅은 붉은 칸은 이동하면 칠 수 있는 곳이에요';
+
   return (
-    <main className="body">
+    <main className="body in-battle">
       <div className="map-wrap battle">
         <TroopTotals b={b} attack={{ name: attackName, color: atk?.color }} defend={{ name: defendName, color: def?.color }} />
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} look={look} onTile={onTile}
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
-        {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={() => setState({ ...state, battle: { ...b, lastDuel: null } })} />}
-        {helpers.length > 0 && asked !== battleKey && <ReliefDialog key={battleKey} state={state} onSend={(s) => { setAsked(battleKey); setState(s); }} onClose={() => setAsked(battleKey)} />}
+        {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={closeDuel} />}
+        {!busy && helpers.length > 0 && asked !== battleKey && <ReliefDialog key={battleKey} state={state} onSend={(s) => { setAsked(battleKey); setState(s); }} onClose={() => setAsked(battleKey)} />}
         {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
+            <ResultSummary state={state} b={b} mine={mySide} names={{ attack: attackName, defend: defendName }} />
             <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
           </div>
         )}
       </div>
-      <aside className="panel">
-        <h2>{b.setpiece?.title ?? `${city.name} 공방전`}</h2>
-        <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
-        {b.depot && <DepotLine b={b} mine={mySide} />}
-        {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
-        {b.fort && <FortLine b={b} />}
-        {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
-        {helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
-        {callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
-        <div className="sides">
-          <SideList title={attackName} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
-          <SideList title={defendName} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
+      <aside className="panel battle-panel">
+        <div className="battle-scroll">
+          <h2>{b.setpiece?.title ?? `${city.name} 공방전`}</h2>
+          <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
+          {sel && !busy && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
+          {b.depot && <DepotLine b={b} mine={mySide} />}
+          {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {describeProfile(terrainProfile(city.x, city.y))}</p>}
+          {b.fort && <FortLine b={b} />}
+          {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
+          {!busy && helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
+          {!busy && callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
+          <div className="sides">
+            <SideList title={attackName} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={pick} sel={selId} />
+            <SideList title={defendName} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={pick} sel={selId} />
+          </div>
+          <h3>전투 기록</h3>
+          <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
+          {b.setpiece ? <p className="hint">{b.setpiece.help}</p>
+            : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
         </div>
-        {sel && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
-        {sel && sel.side === mySide && !sel.done && !b.result && (
-          <div className="battle-actions">
-            <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setUndo(null); setSelId(null); setMode(null); }}>대기</button>
-            {canUndo && undo!.unitId === sel.id && (
-              <button title="방금 한 이동을 되돌려요" onClick={() => { setState({ ...state, battle: undo!.battle }); setUndo(null); setMode(null); }}>↶ 이동 취소</button>
-            )}
-            {availableTactics(sel).map((id) => (
-              <button key={id} className={mode?.kind === 'tactic' && mode.id === id ? 'on' : ''} title={TACTICS[id].desc}
-                disabled={tacticTargets(b, sel, id).length === 0}
-                onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
-            ))}
-            {b.river && mySide === 'defend' && sel.officerId && (
-              <button className={mode?.kind === 'fire' ? 'on' : ''} disabled={fireTargets(b, sel).length === 0}
-                title={b.river.wind === 'nw' ? '북서풍이 불어 불길이 우리에게 돌아온다. 바람이 바뀌어야 쓸 수 있다' : `${fireRange(b, sel)}칸 안의 배에 불을 놓는다 (성공 ${Math.round(fireChance(b, sel) * 100)}%)`}
-                onClick={() => setMode(mode?.kind === 'fire' ? null : { kind: 'fire' })}>화공{b.river.wind === 'se' ? ` ${Math.round(fireChance(b, sel) * 100)}%` : ''}</button>
-            )}
-            {sel.ult && !sel.ultUsed && (
-              <button className={`ult ${mode?.kind === 'ult' ? 'on' : ''}`} title={`필살기 (전투마다 한 번): ${ULT_KIND[sel.ult.kind].desc}`}
-                disabled={!canUltimate(b, sel) || (ULT_KIND[sel.ult.kind].target === 'enemy' ? ultTargets(b, sel).length === 0 : !ultSelfUseful(b, sel))}
-                onClick={() => {
-                  if (ULT_KIND[sel.ult!.kind].target === 'self') { apply((bb, r) => castUltimate(bb, r, sel.id)); setUndo(null); setMode(null); return; }
-                  setMode(mode?.kind === 'ult' ? null : { kind: 'ult' });
-                }}>★ {sel.ult.name}</button>
-            )}
-            {duelTargets(b, sel).length > 0 && (
-              <button className={mode?.kind === 'duel' ? 'on' : ''} onClick={() => setMode(mode?.kind === 'duel' ? null : { kind: 'duel' })}>일기토</button>
-            )}
-          </div>
-        )}
-        {sel && sel.side === mySide && !sel.done && !b.result && (
-          <p className="hint">{mode ? (mode.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요' : mode.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요' : mode.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}` : `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`) : `${highlight.attack.size > 0 ? '빨간 칸의 적을 누르면 공격해요. ' : sel.moved ? '지금 자리에서 칠 수 있는 적이 없어요. ' : '파란 칸을 눌러 이동해요. '}${sel.moved || showThreat ? '붉은 테두리 안이 공격 범위예요' : '붉은 테두리는 지금 자리의 공격 범위, 옅은 붉은 칸은 이동하면 칠 수 있는 곳이에요'}`}</p>
-        )}
-        {sel && sel.side !== mySide && !b.result && <p className="hint">주황색 칸은 이 적이 이번 차례에 움직여 칠 수 있는 곳이에요</p>}
         {!b.result && (
-          <div className="battle-actions">
-            <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
-            <button onClick={() => setState(autoBattleKeepPlayer(state))} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
-            <button className={showThreat ? 'on' : ''} onClick={() => setShowThreat(!showThreat)} title="적 부대가 이번 차례에 이동해 칠 수 있는 칸을 주황색으로 보여 줘요 (적 부대를 누르면 그 부대만)">적 범위</button>
-            <button className={fast ? 'on' : ''} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
-            <button className="ghost-dark" onClick={retreat}>퇴각</button>
+          <div className="battle-bar">
+            {busy ? (
+              <div className="battle-actions">
+                <p className="bar-text"><b>적의 차례</b> {replay.i + 1} / {replay.steps.length}</p>
+                <button onClick={() => { setReplay(null); setCut(null); }}>건너뛰기</button>
+              </div>
+            ) : ask ? (
+              <>
+                <p className="bar-text">{ask === 'retreat' ? retreatText : '남은 전투를 AI가 끝까지 싸워요. 중간에 멈출 수 없어요.'}</p>
+                <div className="battle-actions">
+                  <button className="end-turn" onClick={ask === 'retreat' ? retreat : () => { setAsk(null); setUndo(null); setSelId(null); setMode(null); setState(autoBattleKeepPlayer(state)); }}>{ask === 'retreat' ? '퇴각하기' : 'AI에게 맡기기'}</button>
+                  <button onClick={() => setAsk(null)}>계속 싸우기</button>
+                </div>
+              </>
+            ) : (
+              <>
+                {sel && sel.side === mySide && !sel.done && (
+                  <div className="battle-actions unit-actions">
+                    <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setUndo(null); setSelId(null); setMode(null); }}>대기</button>
+                    {canUndo && undo!.unitId === sel.id && (
+                      <button title="방금 한 이동을 되돌려요" onClick={() => { setState({ ...state, battle: undo!.battle }); setUndo(null); setMode(null); }}>↶ 이동 취소</button>
+                    )}
+                    {availableTactics(sel).map((id) => (
+                      <button key={id} className={mode?.kind === 'tactic' && mode.id === id ? 'on' : ''} title={TACTICS[id].desc}
+                        disabled={tacticTargets(b, sel, id).length === 0}
+                        onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
+                    ))}
+                    {b.river && mySide === 'defend' && sel.officerId && (
+                      <button className={mode?.kind === 'fire' ? 'on' : ''} disabled={fireTargets(b, sel).length === 0}
+                        title={b.river.wind === 'nw' ? '북서풍이 불어 불길이 우리에게 돌아온다. 바람이 바뀌어야 쓸 수 있다' : `${fireRange(b, sel)}칸 안의 배에 불을 놓는다 (성공 ${Math.round(fireChance(b, sel) * 100)}%)`}
+                        onClick={() => setMode(mode?.kind === 'fire' ? null : { kind: 'fire' })}>화공{b.river.wind === 'se' ? ` ${Math.round(fireChance(b, sel) * 100)}%` : ''}</button>
+                    )}
+                    {sel.ult && !sel.ultUsed && (
+                      <button className={`ult ${mode?.kind === 'ult' ? 'on' : ''}`} title={`필살기 (전투마다 한 번): ${ULT_KIND[sel.ult.kind].desc}`}
+                        disabled={!canUltimate(b, sel) || (ULT_KIND[sel.ult.kind].target === 'enemy' ? ultTargets(b, sel).length === 0 : !ultSelfUseful(b, sel))}
+                        onClick={() => {
+                          if (ULT_KIND[sel.ult!.kind].target === 'self') { apply((bb, r) => castUltimate(bb, r, sel.id)); setUndo(null); setMode(null); return; }
+                          setMode(mode?.kind === 'ult' ? null : { kind: 'ult' });
+                        }}>★ {sel.ult.name}</button>
+                    )}
+                    {duelTargets(b, sel).length > 0 && (
+                      <button className={mode?.kind === 'duel' ? 'on' : ''} onClick={() => setMode(mode?.kind === 'duel' ? null : { kind: 'duel' })}>일기토</button>
+                    )}
+                  </div>
+                )}
+                {barHint && <p className="bar-text">{barHint}</p>}
+                <div className="battle-actions">
+                  <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
+                  {idle > 0 && <button onClick={nextIdle} title="아직 행동하지 않은 아군 부대를 차례로 골라요">다음 부대 ({idle})</button>}
+                  <button className={showThreat ? 'on' : ''} onClick={() => setShowThreat(!showThreat)} title="적 부대가 이번 차례에 이동해 칠 수 있는 칸을 주황색으로 보여 줘요 (적 부대를 누르면 그 부대만)">적 범위</button>
+                  <button className={fast ? 'on' : ''} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
+                  <button onClick={() => setAsk('auto')} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
+                  <button className="ghost-dark" onClick={() => setAsk('retreat')}>퇴각</button>
+                </div>
+              </>
+            )}
           </div>
         )}
-        {b.setpiece ? <p className="hint">{b.setpiece.help}</p>
-          : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
-        <h3>전투 기록</h3>
-        <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
       </aside>
     </main>
   );
@@ -324,6 +412,34 @@ function TroopTotals({ b, attack, defend }: { b: BattleState; attack: { name: st
       <div className="troop-bar" aria-hidden="true">
         {sides.map((s) => <i key={s.key} style={{ flexGrow: s.troops, background: s.color ?? '#8a8178' }} />)}
       </div>
+    </div>
+  );
+}
+
+/** 끝난 전투의 셈: 처음 병력, 잃은 병력, 무너진 부대, 붙잡은 장수 */
+function ResultSummary({ state, b, mine, names }: { state: GameState; b: BattleState; mine: Side; names: Record<Side, string> }) {
+  const won = (b.result === 'attackerWin') === (mine === 'attack');
+  const winSide: Side = b.result === 'attackerWin' ? 'attack' : 'defend';
+  // 이긴 쪽이 잡은 장수만 남는다. 군주는 늘 빠져나간다
+  const captured = b.captured.filter((c) => c.bySide === winSide && !isRuler(state, c.officerId)).map((c) => state.officers.find((o) => o.id === c.officerId)?.name).filter(Boolean);
+  const foe: Side = mine === 'attack' ? 'defend' : 'attack';
+  return (
+    <div className="result-sum">
+      <table>
+        <thead><tr><th /><th>처음 병력</th><th>잃은 병력</th><th>무너진 부대</th></tr></thead>
+        <tbody>
+          {[mine, foe].map((side) => {
+            const us = b.units.filter((u) => u.side === side);
+            const start = us.reduce((n, u) => n + u.maxTroops, 0);
+            return (
+              <tr key={side}>
+                <th>{names[side]}</th><td>{start.toLocaleString()}</td><td>{(start - sideTotal(b, side).troops).toLocaleString()}</td><td>{us.filter((u) => u.routed).length} / {us.length}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {captured.length > 0 && <p>{won ? '사로잡은 장수' : '사로잡힌 우리 장수'}: {captured.join(', ')}</p>}
     </div>
   );
 }

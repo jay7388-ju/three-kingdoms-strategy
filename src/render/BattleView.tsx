@@ -21,6 +21,7 @@ export interface Highlight {
   threat?: Set<string>; // 적이 이번 차례에 닿을 수 있는 칸 (이동 + 공격 사거리)
   strike?: Set<string>; // 고른 부대가 이동해서 칠 수 있는 칸
   rangeFrom?: (x: number, y: number) => string[]; // 고른 부대가 그 자리에서 칠 수 있는 칸
+  tips?: Map<string, string>; // 칸 위에 적을 글 (예상 피해, 성공 확률)
   selected: string | null; // 선택한 부대 id
 }
 
@@ -321,6 +322,7 @@ function drawFort(g: Graphics, b: BattleState, art: boolean) {
 interface Token {
   node: Container;
   body: Container; // 흔들림·돌진은 이 안쪽만 움직인다
+  tag: Container; // 이름표: 다른 부대에 가리지 않게 모든 부대 위에 둔다
   flag: Graphics;
   tx: number; ty: number; // 가야 할 곳 (픽셀)
   shake: number; // 남은 흔들림 시간
@@ -409,6 +411,7 @@ function drawDots(t: Token, u: BattleUnit, input: SpriteInput, dir: number): num
 function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, face: (PortraitInput & { ruler: boolean }) | undefined) {
   const { body } = t;
   body.removeChildren().forEach((c) => c.destroy({ children: true }));
+  t.tag.removeChildren().forEach((c) => c.destroy());
   t.flag.clear();
   const hex = '#' + col.toString(16).padStart(6, '0');
   const dir = u.side === 'defend' ? -1 : 1; // 수비군은 왼쪽을 본다
@@ -432,10 +435,9 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   bars.rect(-w / 2, 26, (w * u.morale) / 100, 3).fill(0xe6b33a);
   if (u.confused > 0) for (let k = 0; k < 3; k++) bars.circle(-12 + k * 12, -34, 3.5).fill(0xf4d03f).stroke({ width: 1, color: INK });
   body.addChild(bars);
-  const name = new Text({ text: u.name.slice(0, 4), style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 11, fill: 0xffffff, stroke: { color: 0x1a120c, width: 3 } }), resolution: 3 });
+  const name = new Text({ text: u.name.slice(0, 6), style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 11, fill: 0xffffff, stroke: { color: 0x1a120c, width: 3 } }), resolution: 3 });
   name.anchor.set(0.5, 0);
-  name.position.set(0, 29);
-  body.addChild(name);
+  t.tag.addChild(name);
   // 병종 표지는 막대 왼쪽에: 바로 아래 칸에 부대가 있어도 가려지지 않는다
   const badge = new Graphics().svg(unitIconSvg(u.type));
   badge.position.set(-34, 13);
@@ -460,6 +462,7 @@ const WOOD_DARK = 0xb08a58;
 function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   const { body } = t;
   body.removeChildren().forEach((c) => c.destroy({ children: true }));
+  t.tag.removeChildren().forEach((c) => c.destroy());
   const g = new Graphics();
   if (selected) g.circle(0, 0, 27).fill({ color: 0xfff3c4, alpha: 0.35 }).stroke({ width: 3, color: 0xfff3c4 });
   // 그림자
@@ -502,9 +505,10 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
-  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; log0: string; fort?: Record<number, number> } | null>(null);
+  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number> } | null>(null);
+  const textScale = useRef(1);
   const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
@@ -543,8 +547,10 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const ring = new Graphics();
       const units = new Container();
       units.sortableChildren = true;
+      const tags = new Container();
+      const tips = new Container();
       const fx = new Container();
-      world.addChild(over, ring, units, fx);
+      world.addChild(over, ring, units, tags, tips, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
         const p = world.toLocal(e.global);
@@ -556,6 +562,10 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         const b = propsRef.current.battle;
         const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24));
         world.scale.set(s);
+        // 좁은 화면에서는 전장이 작아지므로 글자를 키워 읽히게 한다
+        textScale.current = Math.min(1.75, Math.max(1, 0.82 / s));
+        for (const t of tokens.values()) t.tag.scale.set(textScale.current);
+        for (const c of tips.children) c.scale.set(textScale.current);
         world.position.set((app.screen.width - b.width * T * s) / 2, (app.screen.height - b.height * T * s) / 2);
       };
       fit();
@@ -572,7 +582,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         hover(`${Math.floor(p.x / T)},${Math.floor(p.y / T)}`);
       });
       world.on('pointerleave', () => hover(null));
-      layersRef.current = { world, over, ring, works, fort, units, fx, app };
+      layersRef.current = { world, over, ring, works, fort, units, tags, tips, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
@@ -608,11 +618,12 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
           }
           t.phase += dt * 0.08;
           t.flag.skew.y = Math.sin(t.phase) * 0.06;
+          t.tag.position.set(t.node.x, t.node.y + 28);
           t.node.zIndex = t.node.y;
           if (t.fade > 0) {
             t.fade -= dt / 40;
-            t.node.alpha = Math.max(0, t.fade);
-            if (t.fade <= 0) { t.node.destroy({ children: true }); tokens.delete(id); }
+            t.node.alpha = t.tag.alpha = Math.max(0, t.fade);
+            if (t.fade <= 0) { t.node.destroy({ children: true }); t.tag.destroy({ children: true }); tokens.delete(id); }
           }
         }
         // 결전: 불타는 배에서 바람을 타고 날리는 불티와 강바람 결
@@ -796,9 +807,20 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     for (const key of highlight.attack) box(key, 0xa8322d, 0.25, 2.5);
     for (const key of highlight.special) box(key, 0x7d3c98, 0.25, 2.5);
 
+    // 칸 위의 글: 예상 피해, 성공 확률
+    L.tips.removeChildren().forEach((c) => c.destroy());
+    for (const [key, text] of highlight.tips ?? []) {
+      const [x, y] = key.split(',').map(Number);
+      const t = new Text({ text, style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 13, fill: 0xfff3c4, stroke: { color: 0x7a1712, width: 4 } }), resolution: 3 });
+      t.anchor.set(0.5, 0);
+      t.position.set(x * T + T / 2, y * T + 1);
+      t.scale.set(textScale.current);
+      L.tips.addChild(t);
+    }
+
     const tokens = tokensRef.current;
     const prev = prevRef.current;
-    const newLines = prev ? b.log.slice(0, Math.max(0, b.log.indexOf(prev.log0) === -1 ? b.log.length - prev.logLen : b.log.indexOf(prev.log0))) : [];
+    const newLines = prev ? b.log.slice(0, Math.max(0, b.log.length - prev.logLen)) : [];
     const fireHit = newLines.some((l) => (l.includes('화계') && l.includes('피해')) || l.includes('화공!') || l.startsWith('불타는 배') || l.includes('오소의 군량'));
 
     for (const u of b.units) {
@@ -815,7 +837,10 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         node.addChild(flag, body);
         node.position.set(px, py);
         L.units.addChild(node);
-        t = { node, body, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6, soldier: null, frames: [], troop: [], type: u.type, baseY: 18 };
+        const tag = new Container();
+        tag.scale.set(textScale.current);
+        L.tags.addChild(tag);
+        t = { node, body, tag, flag, tx: px, ty: py, shake: 0, lunge: null, fade: 0, phase: Math.random() * 6, soldier: null, frames: [], troop: [], type: u.type, baseY: 18 };
         tokens.set(u.id, t);
       }
       if (t.tx !== px || t.ty !== py) movedAny = true;
@@ -885,7 +910,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     }
     prevRef.current = {
       snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, done: u.done, routed: u.routed, side: u.side }])),
-      logLen: b.log.length, log0: b.log[0] ?? '',
+      logLen: b.log.length,
       fort: b.fort ? { ...b.fort.hp } : undefined,
     };
   }
