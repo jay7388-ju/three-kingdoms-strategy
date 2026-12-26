@@ -420,12 +420,16 @@ export function moveUnit(b0: BattleState, unitId: string, x: number, y: number):
   return b;
 }
 
+/** 피해를 알리는 줄을, 그 피해로 생긴 줄('무너졌다', '사로잡았다')보다 먼저 일어난 일로 적는다 */
+export const logBefore = (b: BattleState, before: number, msg: string) => { b.log.splice(b.log.length - before, 0, msg); };
+
 /** 공격 (근접이면 반격을 받는다). r은 난수 상태(게임 상태의 seed를 넘긴다). */
 export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: string): BattleState {
   const b = structuredClone(b0);
   const a = b.units.find((v) => v.id === unitId)!;
   const d = b.units.find((v) => v.id === targetId)!;
   if (a.done || b.result || !targetsFrom(b, a).some((t) => t.id === d.id)) return b0;
+  const before = b.log.length;
   const dmg = hit(b, r, a, d, 1);
   let msg = `${a.name} → ${d.name}: 병사 ${dmg.toLocaleString()} 피해`;
   if (!d.routed && dist(a, d) === 1 && UNIT_INFO[d.type].minRange <= 1) {
@@ -435,7 +439,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   if (!a.routed) a.morale = Math.min(100, a.morale + BATTLE.moraleWinGain);
   earn(a, 4 + dmg / 300 + (d.routed ? 10 : 0), { war: 1, leadership: 1 });
   earn(d, 2, { leadership: 1 });
-  b.log.unshift(msg);
+  logBefore(b, before, msg);
   a.moved = true;
   a.done = true;
   checkEnd(b);
@@ -469,10 +473,20 @@ export function checkEnd(b: BattleState) {
   }
 }
 
+/** 부대 하나가 움직일 때마다 그때의 전장을 받는다 (화면에서 한 부대씩 보여 줄 때) */
+export type OnStep = (b: BattleState) => void;
+
 /** AI가 한쪽 부대를 모두 움직인다 */
-export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
-  let b = b0;
+export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): BattleState {
+  let b = b0, told = b0;
+  const tell = () => {
+    if (!onStep || b === told) return;
+    onStep(b);
+    if (b.lastDuel) b = { ...b, lastDuel: null }; // 일기토는 그 장면에서 한 번만 보여 준다
+    told = b;
+  };
   for (const u0 of b0.units.filter((u) => u.side === side && !u.routed)) {
+    tell();
     if (b.result) break;
     let u = b.units.find((v) => v.id === u0.id)!;
     if (u.routed || u.done) continue;
@@ -501,7 +515,14 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
 
     if (side === 'defend' && u.confused <= 0) {
       const rb = aiRaid(b, r, u, spots);
-      if (rb) { b = rb; continue; }
+      if (rb) {
+        b = rb;
+        // 창고 앞을 막은 적 옆에 섰으면 그 적을 친다
+        const mu = b.units.find((v) => v.id === u0.id)!;
+        const foes = mu.done || b.result ? [] : targetsFrom(b, mu);
+        if (foes.length) b = attackUnit(b, r, mu.id, foes.reduce((a, c) => (estimateDamage(b, mu, c) > estimateDamage(b, mu, a) ? c : a)).id);
+        continue;
+      }
     }
 
     // 0) 병기는 성이 막혀 있으면 먼저 성문·성벽을 친다
@@ -582,6 +603,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side): BattleState {
     if (best[0] !== u.x || best[1] !== u.y) b = moveUnit(b, u.id, best[0], best[1]);
     if (!b.result) b = waitUnit(b, u.id);
   }
+  tell();
   return b;
 }
 
@@ -670,8 +692,8 @@ function reliefArrive(b: BattleState) {
 }
 
 /** 플레이어 차례가 끝나면: 상대 AI가 움직이고 다음 날이 된다 */
-export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): BattleState {
-  let b = runAI(b0, r, playerSide === 'attack' ? 'defend' : 'attack');
+export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side, onStep?: OnStep): BattleState {
+  let b = runAI(b0, r, playerSide === 'attack' ? 'defend' : 'attack', onStep);
   if (b.result) return b;
   b = structuredClone(b);
   b.day += 1;

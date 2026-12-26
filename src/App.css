@@ -845,3 +845,60 @@ html, body { overflow-x: clip; }
   .troop-totals b { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .troop-bar i { transition: none; } }
+
+/* 34단계: 전투 창은 내용만 넘기고 단추 줄은 늘 아래에 붙어 있다 */
+.panel.battle-panel { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.battle-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; display: flex; flex-direction: column; -webkit-overflow-scrolling: touch; }
+.battle-scroll > * { flex: none; }
+.battle-bar { flex: none; padding: 10px 20px 12px; border-top: 1px solid #2b252055; background: #efe3c8; box-shadow: 0 -4px 12px #0002; }
+.battle-bar .battle-actions { margin: 0; }
+.battle-bar .unit-actions { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed #2b252033; }
+.bar-text { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; }
+.battle-actions > .bar-text { flex: 1; margin: 0; font-size: 15px; }
+.map-wrap.battle .result { background: #1d1915d0; }
+.result-sum { margin-top: 12px; font-size: 14px; text-align: center; }
+.result-sum table { border-collapse: collapse; }
+.result-sum th, .result-sum td { padding: 3px 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.result-sum thead th { font-weight: 400; opacity: .8; }
+.result-sum tbody th { text-align: left; }
+.result-sum tbody tr { border-top: 1px solid #f1e6cf44; }
+.result-sum p { margin: 8px 0 0; }
+
+@media (max-width: 900px) {
+  /* 위 막대: 첫 줄에 날짜·세력·턴 종료, 둘째 줄에 나머지 단추 */
+  .topbar .wide { display: none; }
+  .topbar .end-turn { order: 1; }
+  .topbar .spacer { order: 2; flex: 0 0 100%; height: 0; margin-bottom: -6px; }
+  .topbar .ghost { order: 3; }
+  .battling .topbar .idle, .battling .topbar .end-turn { display: none; }
+  .duel { position: fixed; z-index: 30; }
+  .battle-scroll { padding: 10px 14px 14px; }
+  .battle-bar { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .battle-bar .battle-actions { gap: 6px; }
+  .battle-bar .battle-actions button { padding: 6px 10px; }
+  .result h2 { font-size: 38px; }
+  .result p { margin: 6px 0 0; }
+  .result-sum { font-size: 12.5px; margin-top: 6px; }
+  .result-sum th, .result-sum td { padding: 2px 7px; }
+}
+/* 세운 휴대폰: 전장 그림에 딱 맞춰 위아래 빈 띠를 없앤다 */
+@media (max-width: 900px) and (orientation: portrait) {
+  .map-wrap.battle { height: auto; }
+  .map-wrap.battle .map-host { flex: none; width: 100%; aspect-ratio: 856 / 648; max-height: 58dvh; }
+}
+/* 긴 세력 이름은 줄이고, 병력 숫자는 한 줄에 */
+@media (max-width: 900px) {
+  .troop-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .troop-totals p { flex-wrap: nowrap; white-space: nowrap; }
+  .troop-totals span { overflow: hidden; text-overflow: ellipsis; }
+}
+/* 눕힌 휴대폰: 위 막대는 한 줄, 단추 줄은 낮게 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar .spacer { order: 0; flex: 1; margin: 0; }
+  .topbar .ghost, .topbar .end-turn { order: 0; white-space: nowrap; }
+  .battle-bar { max-height: 62%; overflow-y: auto; padding: 6px 8px; }
+  .battle-bar .battle-actions button { min-height: 32px; padding: 3px 8px; font-size: 13px; }
+  .battle-bar .unit-actions { padding-bottom: 5px; margin-bottom: 5px; }
+  .bar-text { margin-bottom: 5px; font-size: 12.5px; }
+}

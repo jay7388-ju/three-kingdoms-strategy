@@ -3,7 +3,9 @@ import { BOND_RULES, partnerIds } from '../game/bonds';
 import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
-import { UNIT_INFO } from '../battle/rules';
+import { BATTLE, UNIT_INFO } from '../battle/rules';
+import { attackRatio } from '../game/ai';
+import { atWar } from '../game/diplomacy';
 import { forceOf, playerForce, type GameState } from '../game/state';
 import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
 import { reliefSources } from '../game/relief';
@@ -18,8 +20,14 @@ interface Props {
 
 export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const me = playerForce(state);
-  const targets = city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId !== me.id);
   const ready = state.officers.filter((o) => o.cityId === city.id && o.forceId === me.id && !state.acted.includes(o.id));
+  // 칠 수 있는 곳 가운데 가장 쉬운 도시를 먼저 고른다 (책사의 조언과 같은 기준)
+  const [targets] = useState(() => {
+    const go = [...ready].sort((a, b) => b.stats.leadership - a.stats.leadership).slice(0, BATTLE.maxUnits);
+    return city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId !== me.id)
+      .map((c) => ({ c, open: atWar(state, me.id, c.forceId), ratio: attackRatio(state, city, c, go) }))
+      .sort((a, b) => Number(b.open) - Number(a.open) || b.ratio - a.ratio).map((x) => x.c);
+  });
   const [target, setTarget] = useState(targets[0]?.id ?? '');
   const [picked, setPicked] = useState<Record<string, { on: boolean; type: UnitType; troops: number }>>(() => {
     const top = [...ready].sort((a, b) => b.stats.leadership - a.stats.leadership).slice(0, 3);
@@ -54,7 +62,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
       <h3>출진</h3>
       <label>목표 도시{' '}
         <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          {targets.map((c) => <option key={c.id} value={c.id}>{c.name} ({forceOf(state, c.forceId)?.name ?? '공백지'})</option>)}
+          {targets.map((c) => <option key={c.id} value={c.id}>{c.name} ({forceOf(state, c.forceId)?.name ?? '공백지'} · {c.troops.toLocaleString()}명)</option>)}
         </select>
       </label>
       {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />

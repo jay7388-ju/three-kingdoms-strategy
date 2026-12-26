@@ -103,14 +103,14 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     .sort((a, b) => b.cities - a.cities || b.troops - a.troops);
 
   return (
-    <div className="game">
+    <div className={`game ${state.battle ? 'battling' : ''}`}>
       <InkWipe key={state.battle ? 'battle' : 'map'} />
       {help && <HelpDialog topic={helpTopic} onClose={() => setHelp(false)} onTutorial={solo ? undefined : () => { resetTutorial(); setCoach(coach + 1); setHelp(false); }} />}
       {!state.outcome && !solo && <Tutorial key={coach} state={state} selected={selected} />}
       <header className="topbar">
         <SeasonBadge year={state.year} month={state.month} />
         <span className="player" style={{ color: player.color }}>{player.name}</span>
-        {!solo && <span className="idle">명령 대기 장수 {idle}명</span>}
+        {!solo && <span className="idle"><span className="wide">명령 </span>대기<span className="wide"> 장수</span> {idle}명</span>}
         <span className="spacer" />
         <button className="ghost" onClick={() => setHelp(true)} title="F1이나 ? 키로도 열려요">도움말</button>
         <SettingsButton />
@@ -123,7 +123,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <Ending state={state} onQuit={onQuit} />
       )}
       {state.solo?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(state.solo!.id, player.id, state.difficulty, { elite: state.solo!.elite }))} />}
-      {state.battle ? <BattleScreen state={state} setState={setState} /> : castleCity ? (
+      {state.battle ? <BattleScreen key={`${state.monthsPlayed} ${state.battle.fromCityId} ${state.battle.cityId}`} state={state} setState={setState} /> : castleCity ? (
         <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => setCastle(null)} />
       ) : (
       <main className="body">
