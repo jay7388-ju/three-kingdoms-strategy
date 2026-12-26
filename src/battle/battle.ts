@@ -113,6 +113,36 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
   return { tiles, keep };
 }
 
+/** 부대 하나를 만든다 */
+export const makeUnit = (p: UnitPlan, side: Side, id: string, x: number, y: number): BattleUnit => ({
+  id,
+  officerId: p.officerId,
+  name: p.name,
+  side,
+  type: p.type,
+  troops: p.troops,
+  maxTroops: p.troops,
+  morale: Math.min(100, 60 + Math.floor(p.training / 4)),
+  x,
+  y,
+  moved: false,
+  done: false,
+  routed: false,
+  leadership: p.leadership,
+  war: p.war,
+  intelligence: p.intelligence,
+  training: p.training,
+  confused: 0,
+  skills: p.skills ?? [],
+  moveBonus: (p.moveBonus ?? 0) + (p.type === 'cavalry' && (p.tier ?? 1) >= 3 ? 1 : 0),
+  tier: p.tier ?? 1,
+  ...(p.apt ? { apt: p.apt } : {}),
+  ...(p.ult ? { ult: p.ult, ultUsed: false } : {}),
+  ...(p.bonds?.length ? { bonds: p.bonds } : {}),
+  exp: 0,
+  growth: {},
+});
+
 export function createBattle(opts: {
   attackerForceId: string;
   defenderForceId: string | null;
@@ -149,34 +179,7 @@ export function createBattle(opts: {
   const mk = (p: UnitPlan, side: Side, i: number, n: number): BattleUnit => {
     const spots = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1]];
     const [dx, dy] = side === 'defend' ? spots[i % spots.length] : [0, 0];
-    return {
-      id: `${side}-${i}`,
-      officerId: p.officerId,
-      name: p.name,
-      side,
-      type: p.type,
-      troops: p.troops,
-      maxTroops: p.troops,
-      morale: Math.min(100, 60 + Math.floor(p.training / 4)),
-      x: side === 'attack' ? 1 : keep.x + dx,
-      y: side === 'attack' ? startY(i, n) : keep.y + dy,
-      moved: false,
-      done: false,
-      routed: false,
-      leadership: p.leadership,
-      war: p.war,
-      intelligence: p.intelligence,
-      training: p.training,
-      confused: 0,
-      skills: p.skills ?? [],
-      moveBonus: (p.moveBonus ?? 0) + (p.type === 'cavalry' && (p.tier ?? 1) >= 3 ? 1 : 0),
-      tier: p.tier ?? 1,
-      ...(p.apt ? { apt: p.apt } : {}),
-      ...(p.ult ? { ult: p.ult, ultUsed: false } : {}),
-      ...(p.bonds?.length ? { bonds: p.bonds } : {}),
-      exp: 0,
-      growth: {},
-    };
+    return makeUnit(p, side, `${side}-${i}`, side === 'attack' ? 1 : keep.x + dx, side === 'attack' ? startY(i, n) : keep.y + dy);
   };
   return {
     width: BATTLE.width,
@@ -644,6 +647,23 @@ function bestStructureHit(b: BattleState, u: BattleUnit, spots: Map<string, numb
 const nearest = (list: BattleUnit[], from: { x: number; y: number }) =>
   list.reduce((a, c) => (dist(c, from) < dist(a, from) ? c : a));
 
+/** 오늘 닿는 지원군을 전장 오른쪽 끝에 세운다. 자리는 들어오는 모서리에서 가까운 빈칸 */
+function reliefArrive(b: BattleState) {
+  const here = (b.relief ?? []).filter((r) => r.day <= b.day);
+  if (!here.length) return;
+  b.relief = b.relief!.filter((r) => r.day > b.day);
+  for (const { unit, north, from } of here) {
+    const corner = { x: b.width - 1, y: north ? 0 : b.height - 1 };
+    let best: { x: number; y: number } | null = null;
+    for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) {
+      if (unitAt(b, x, y) || !Number.isFinite(moveCost(tileAt(b, x, y), unit.type, unit.side))) continue;
+      if (!best || dist({ x, y }, corner) < dist(best, corner)) best = { x, y };
+    }
+    b.units.push({ ...unit, ...best });
+    b.log.unshift(`${from}에서 ${unit.name}의 지원군이 도착했다! (병사 ${unit.troops.toLocaleString()})`);
+  }
+}
+
 /** 플레이어 차례가 끝나면: 상대 AI가 움직이고 다음 날이 된다 */
 export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): BattleState {
   let b = runAI(b0, r, playerSide === 'attack' ? 'defend' : 'attack');
@@ -668,6 +688,7 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side): Battle
   } else {
     if (b.log[0]?.startsWith('──')) b.log[0] = `── ${b.day}일째 ──`; // 아무 일 없던 날은 줄을 합친다
     else b.log.unshift(`── ${b.day}일째 ──`);
+    reliefArrive(b);
   }
   return b;
 }

@@ -35,6 +35,7 @@ export interface GameState {
   monthsPlayed: number; // 시작 후 지난 달 수
   pacts?: import('./diplomacy').Pact[]; // 동맹·휴전
   offers?: import('./diplomacy').Offer[]; // AI가 플레이어에게 보낸 외교 제안
+  relieved?: string[]; // 이번 달에 지원군으로 나간 장수 id
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   shipments?: import('./transport').Shipment[]; // 먼 도시로 가고 있는 금·병량·병력
   wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
@@ -195,6 +196,7 @@ export function endTurn(state: GameState): GameState {
   }
 
   s.acted = [];
+  s.relieved = [];
   news.push(...travelMonth(s), ...transportMonth(s));
   s.monthsPlayed += 1;
   news.push(...expirePacts(s));

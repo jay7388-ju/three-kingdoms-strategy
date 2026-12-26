@@ -14,6 +14,7 @@ import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
 import { dropLevel } from './cityLevel';
+import { chooseRelief, returnRelief, sendRelief } from './relief';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
 export interface ExpeditionPick {
@@ -121,7 +122,9 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
   });
   const atk = forceOf(s, from.forceId)!;
   s.log = [`${j(atk.name, '이가')} ${from.name}에서 ${j(to.name, '으로')} 출진했다 (병사 ${total.toLocaleString()})`, ...s.log].slice(0, 80);
-  return s;
+  // 다른 세력의 도시는 이웃에서 지원군을 부른다 (내 도시는 전투 화면에서 직접 고른다)
+  const help = forceOf(s, to.forceId)?.isPlayer ? [] : chooseRelief(s);
+  return help.length ? sendRelief(s, help) : s;
 }
 
 /** 전황 기록: 처음 병력(maxTroops)과 남은 병력으로 피해를 센다 */
@@ -212,7 +215,8 @@ export function resolveBattle(state: GameState): GameState {
   const defForce = forceOf(s, b.defenderForceId);
   const survivors = (side: 'attack' | 'defend') => b.units.filter((u) => u.side === side && !u.routed);
   const atkTroops = survivors('attack').reduce((a, u) => a + u.troops, 0);
-  const defTroops = survivors('defend').reduce((a, u) => a + u.troops, 0);
+  // 지원군의 병사는 이 도시의 것이 아니라서 따로 돌려보낸다
+  const defTroops = survivors('defend').filter((u) => !u.homeCityId).reduce((a, u) => a + u.troops, 0);
   const news: string[] = [];
   reportWar(s, b, { captured: b.result === 'attackerWin' });
   // 성문·성벽이 부서진 정도는 도시에 남는다 (수비 측이 급히 손봐서 70%만). 보수 명령과 시간이 지나면 회복
@@ -225,6 +229,8 @@ export function resolveBattle(state: GameState): GameState {
     }
     if (all > 0) city.fortDamage = Math.min(0.8, Math.round(Math.max(gate * 0.6, lost / all) * 0.7 * 100) / 100);
   }
+  const goHome = returnRelief(s);
+  if (goHome && defForce?.isPlayer) news.push(goHome);
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
   const prisoners = keepCaptured(s, b, winSide, winForceId, news);

@@ -6,6 +6,7 @@ import type { UnitType } from '../battle/types';
 import { UNIT_INFO } from '../battle/rules';
 import { forceOf, playerForce, type GameState } from '../game/state';
 import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
+import { reliefSources } from '../game/relief';
 import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
 
 interface Props {
@@ -32,6 +33,8 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const tc = state.cities.find((c) => c.id === target);
   const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId && !o.captiveOf && !o.travel) : [];
 
+  const helpers = tc ? reliefSources(state, tc) : [];
+
   const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
 
   const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) =>
@@ -55,7 +58,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
         </select>
       </label>
       {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />
-        성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}</p>}
+        성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}{helpers.length > 0 && <><br />지원군: {helpers.map((h) => h.city.name).join(', ')}에서 {helpers[0].day}일째부터 올 수 있어요</>}</p>}
       <ul className="exp-list">
         {ready.map((o) => {
           const v = picked[o.id];

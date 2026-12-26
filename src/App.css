@@ -815,3 +815,15 @@ html, body { overflow-x: clip; }
 :root[data-fx=low] .draw-card.open.g-SS .draw-front { animation: none !important; box-shadow: 0 0 36px #d98be0cc; }
 :root[data-fx=low] .draw-turn, :root[data-fx=low] .draw-stick { transition: none; }
 @media (prefers-reduced-motion: reduce) { .draw, .draw-card.open.g-SS .draw-front { animation: none; } .draw-turn, .draw-stick { transition: none; } }
+
+/* 32단계: 지원군 */
+.duel-box.relief { max-height: 88dvh; overflow-y: auto; }
+.relief-list section { margin: 10px 0; padding: 8px 12px; border: 1px solid #2b252033; border-radius: 4px; background: #fff8e666; }
+.relief-list h3 { margin: 0; }
+.relief-list h3 small { font-size: 13px; font-weight: 400; }
+.relief-list select, .relief-list input[type=number] { font-family: inherit; font-size: 14px; padding: 2px 4px; }
+.relief-list input[type=number] { width: 80px; }
+.duel-box.relief .battle-actions { justify-content: center; }
+.relief-btn { margin: 4px 0 8px; }
+.relief-tag { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #1e6b3a; color: #fff; font-size: 11px; font-weight: 400; }
+@media (max-width: 900px) { .relief-wrap { position: fixed; z-index: 30; } }

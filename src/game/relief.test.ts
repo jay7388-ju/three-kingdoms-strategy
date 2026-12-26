@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { endBattleTurn } from '../battle/battle';
+import { SCENARIOS } from '../data/scenarios';
+import { startNextPending } from './ai';
+import { canSendRelief, chooseRelief, RELIEF, reliefDay, reliefSources, sendRelief } from './relief';
+import { cityById, createGame, endTurn, officerById, type GameState } from './state';
+import { expeditionFood, resolveBattle, startExpedition, type ExpeditionPick } from './war';
+
+/** 성에 원래 있던 병사 */
+const garrison = (s: GameState) => s.battle!.units.filter((u) => u.side === 'defend' && !u.homeCityId).reduce((a, u) => a + u.troops, 0);
+const total = (s: GameState) => s.cities.reduce((a, c) => a + c.troops, 0);
+
+/** 동탁의 낙양이 진류를 친다. 복양은 진류의 이웃. me가 조조면 내 방어전, 아니면 다른 세력끼리의 싸움 */
+function setup(me = 'caocao', troops = 8000) {
+  const s = createGame(SCENARIOS[0], 3, 'normal', me);
+  const to = cityById(s, 'chenliu');
+  const helper = cityById(s, to.neighbors.find((n) => n !== 'luoyang')!);
+  for (const c of s.cities) c.forceId = c.id === to.id || c.id === helper.id ? 'caocao' : 'dongzhuo';
+  Object.assign(to, { troops, training: 60 });
+  Object.assign(helper, { troops: 12000, food: 50000, training: 60 });
+  Object.assign(cityById(s, 'luoyang'), { troops: 60000, food: 90000, training: 60 });
+  const team = s.officers.filter((o) => o.forceId === 'caocao');
+  team.forEach((o, i) => { o.cityId = i < 2 ? helper.id : to.id; });
+  const foe = s.officers.filter((o) => o.forceId === 'dongzhuo').slice(0, 2);
+  for (const o of foe) o.cityId = 'luoyang';
+  const attack: ExpeditionPick[] = foe.map((o) => ({ officerId: o.id, type: 'spear', troops: 10000 }));
+  return { s, to: to.id, helper: helper.id, help: team.slice(0, 2).map((o) => o.id), attack };
+}
+
+describe('지원군', () => {
+  it('보내면 병사·병량·명령을 쓰고, 정한 날에 전장 오른쪽 끝에 닿는다', () => {
+    const { s, to, helper, help, attack } = setup();
+    let g = startExpedition(s, 'luoyang', to, attack);
+    expect(g.battle!.relief).toBeUndefined(); // 내 도시는 저절로 부르지 않는다
+    expect(reliefSources(g, cityById(g, to)).map((x) => x.city.id)).toEqual([helper]);
+    const picks: ExpeditionPick[] = [{ officerId: help[0], type: 'spear', troops: 5000 }];
+    const before = cityById(g, helper);
+    g = sendRelief(g, picks);
+    expect(cityById(g, helper)).toMatchObject({ troops: before.troops - 5000, food: before.food - expeditionFood(5000) });
+    expect(g.acted).toContain(help[0]);
+    expect(canSendRelief(g, [{ officerId: help[1], type: 'spear', troops: 1000 }])).not.toBeNull(); // 한 번만
+
+    const day = reliefDay(cityById(g, helper), cityById(g, to));
+    let b = g.battle!;
+    const r = { seed: 1 };
+    while (b.day < day) {
+      expect(b.units.some((u) => u.officerId === help[0])).toBe(false);
+      b = endBattleTurn(b, r, 'defend');
+    }
+    const u = b.units.find((x) => x.officerId === help[0])!;
+    expect(u).toMatchObject({ side: 'defend', troops: 5000, homeCityId: helper, x: b.width - 1, done: false });
+    expect(b.relief).toHaveLength(0);
+  });
+
+  it('이기든 지든 남은 병사는 떠나온 도시로 돌아가고, 도착 전에 끝나도 잃지 않는다', () => {
+    for (const result of ['attackerWin', 'defenderWin'] as const) for (const arrived of [false, true]) {
+      const { s, to, helper, help, attack } = setup();
+      let g = sendRelief(startExpedition(s, 'luoyang', to, attack), [{ officerId: help[0], type: 'archer', troops: 5000 }]);
+      if (arrived) {
+        g.battle!.day = RELIEF.farDays - 1;
+        for (const u of g.battle!.units) u.confused = 9; // 아무도 싸우지 않게
+        g = { ...g, battle: endBattleTurn(g.battle!, { seed: 1 }, 'defend') };
+        g.battle!.units.find((u) => u.officerId === help[0])!.troops = 4000;
+      }
+      // 성을 빼앗기면 그 성의 병사 절반도 이웃으로 물러난다 (전부터 있던 규칙). 지원군은 거기에 섞여 반으로 줄지 않는다
+      const fled = result === 'attackerWin' ? Math.floor(garrison(g) / 2) : 0;
+      g = resolveBattle({ ...g, battle: { ...g.battle!, result } });
+      expect(cityById(g, helper).troops).toBe((arrived ? 11000 : 12000) + fled);
+      expect(officerById(g, help[0])).toMatchObject({ cityId: helper, forceId: 'caocao' });
+      expect(cityById(g, to).forceId).toBe(result === 'attackerWin' ? 'dongzhuo' : 'caocao');
+      if (result === 'defenderWin') expect(cityById(g, to).troops).toBeLessThanOrEqual(8000);
+      expect(total(g)).toBeLessThanOrEqual(total(s));
+      expect(g.log.some((l) => l.includes('지원군'))).toBe(true);
+    }
+  });
+
+  it('무너진 지원군은 돌아오지 않고, 사로잡힌 장수는 포로 처리를 따른다', () => {
+    const { s, to, helper, help, attack } = setup();
+    const id = help.find((x) => !s.forces.some((f) => f.rulerId === x))!;
+    const g = sendRelief(startExpedition(s, 'luoyang', to, attack), [{ officerId: id, type: 'spear', troops: 5000 }]);
+    const b = g.battle!;
+    b.units.push({ ...b.relief![0].unit, troops: 0, routed: true });
+    b.relief = [];
+    b.captured.push({ officerId: id, bySide: 'attack' });
+    b.result = 'attackerWin';
+    const after = resolveBattle(g);
+    expect(cityById(after, helper).troops).toBe(7000 + Math.floor(garrison(g) / 2));
+    const o = officerById(after, id);
+    expect(cityById(after, o.cityId).forceId).toBe(o.captiveOf ?? o.forceId);
+  });
+
+  it('명령을 쓴 장수, 모자란 병사·병량, 병기, 너무 많은 부대, 둘째 날은 안 된다', () => {
+    const { s, to, helper, help, attack } = setup();
+    const g = startExpedition(s, 'luoyang', to, attack);
+    const p = (o: Partial<ExpeditionPick> = {}): ExpeditionPick => ({ officerId: help[0], type: 'spear', troops: 3000, ...o });
+    expect(canSendRelief(g, [p()])).toBeNull();
+    for (const bad of [[], [p({ troops: 500 })], [p({ troops: 12001 })], [p({ troops: NaN })], [p({ type: 'ram' })], [p(), p()], [p({ officerId: attack[0].officerId })]]) expect(canSendRelief(g, bad)).not.toBeNull();
+    expect(canSendRelief({ ...g, acted: [help[0]] }, [p()])).not.toBeNull();
+    expect(canSendRelief({ ...g, battle: { ...g.battle!, day: 2 } }, [p()])).not.toBeNull();
+    const poor = structuredClone(g);
+    cityById(poor, helper).food = 10;
+    expect(canSendRelief(poor, [p()])).toContain('병량');
+  });
+
+  it('다른 세력은 수비가 모자랄 때만 저절로 부르고, 한 장수는 한 달에 한 번만 나선다', () => {
+    const weak = setup('dongzhuo', 4000);
+    let g = startExpedition(weak.s, 'luoyang', weak.to, weak.attack);
+    expect(g.battle!.relief).toHaveLength(1);
+    const sent = g.battle!.relief![0].unit.officerId!;
+    expect(weak.help).toContain(sent);
+    expect(cityById(g, weak.helper).troops).toBeGreaterThan(0);
+    g = resolveBattle({ ...g, battle: { ...g.battle!, result: 'defenderWin' } });
+    expect(cityById(g, weak.helper).troops).toBe(12000);
+    const again = startExpedition({ ...g, acted: [] }, 'luoyang', weak.to, weak.attack);
+    expect(again.battle!.relief?.some((x) => x.unit.officerId === sent) ?? false).toBe(false);
+    expect(endTurn(g).relieved).toEqual([]);
+
+    const strong = setup('dongzhuo', 40000);
+    const h = startExpedition(strong.s, 'luoyang', strong.to, strong.attack);
+    expect(h.battle!.relief).toBeUndefined();
+    expect(chooseRelief(h)).toEqual([]);
+  });
+
+  it('쳐들어온 전투는 첫날에 지원군을 부를 수 있는 채로 시작한다', () => {
+    const { s, to, help, attack } = setup();
+    const g = startNextPending({ ...s, pendingAttacks: [{ fromCityId: 'luoyang', toCityId: to, picks: attack }] });
+    expect(canSendRelief(g, [{ officerId: help[0], type: 'spear', troops: 3000 }])).toBeNull();
+  });
+});

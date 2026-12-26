@@ -32,7 +32,7 @@ export interface BattleUnit {
   ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
   bonds?: string[]; // 인연 있는 장수 id들 (같은 편으로 전장에 있으면 공격이 세진다)
   ultUsed?: boolean; // 이번 전투에서 필살기를 썼는가
-  // 결전(적벽 등): 여러 세력·여러 도시의 부대가 한편으로 싸운다
+  // 결전(적벽 등)과 지원군: 여러 세력·여러 도시의 부대가 한편으로 싸운다
   forceId?: string; // 부대가 속한 세력 (없으면 공격·수비 세력)
   homeCityId?: string; // 병사를 보낸 도시. 끝나면 피해를 여기서 뺀다
   naval?: boolean; // 물에 익숙한 부대
@@ -84,6 +84,14 @@ export interface DepotState {
   burnt: boolean;
 }
 
+/** 길 위의 지원군 한 부대 (수비 쪽) */
+export interface ReliefUnit {
+  day: number; // 이날 아침에 도착한다
+  from: string; // 떠나온 도시 이름
+  north: boolean; // 전장 오른쪽 위로 들어오는가 (아니면 오른쪽 아래)
+  unit: BattleUnit;
+}
+
 export interface BattleState {
   width: number;
   height: number;
@@ -104,6 +112,8 @@ export interface BattleState {
   setpiece?: Setpiece;
   river?: RiverState;
   depot?: DepotState;
+  /** 오고 있는 지원군. 도착하면 units로 옮긴다. 없으면(undefined) 아직 부르지 않은 것 */
+  relief?: ReliefUnit[];
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
   fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
 }
