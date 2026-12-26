@@ -65,8 +65,8 @@
 .expedition-btn:hover { background: #a8322d; }
 .expedition { margin-top: 14px; padding: 10px 12px; border: 1px solid #2b252055; border-radius: 4px; background: #f6eedb; }
 .expedition h3 { margin-top: 0; }
-.expedition select, .expedition input[type=number] { font-family: inherit; font-size: 14px; padding: 2px 4px; }
-.expedition input[type=number] { width: 80px; }
+.expedition select, .expedition input.num { font-family: inherit; font-size: 14px; padding: 2px 4px; }
+.expedition input.num { width: 80px; }
 .exp-list { list-style: none; padding: 0; margin: 8px 0; }
 .exp-list li { padding: 4px 0; border-bottom: 1px dashed #2b252033; font-size: 14px; }
 .exp-list li .row { display: flex; gap: 6px; align-items: center; margin: 4px 0 2px 22px; }
@@ -821,8 +821,8 @@ html, body { overflow-x: clip; }
 .relief-list section { margin: 10px 0; padding: 8px 12px; border: 1px solid #2b252033; border-radius: 4px; background: #fff8e666; }
 .relief-list h3 { margin: 0; }
 .relief-list h3 small { font-size: 13px; font-weight: 400; }
-.relief-list select, .relief-list input[type=number] { font-family: inherit; font-size: 14px; padding: 2px 4px; }
-.relief-list input[type=number] { width: 80px; }
+.relief-list select, .relief-list input.num { font-family: inherit; font-size: 14px; padding: 2px 4px; }
+.relief-list input.num { width: 80px; }
 .duel-box.relief .battle-actions { justify-content: center; }
 .relief-btn { margin: 4px 0 8px; }
 .relief-tag { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #1e6b3a; color: #fff; font-size: 11px; font-weight: 400; }

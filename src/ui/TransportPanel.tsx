@@ -5,6 +5,7 @@ import { foodUpkeep, type GameState } from '../game/state';
 import { CARGO, cargoText, incoming, type Cargo, type CargoKey } from '../game/transport';
 import { reachable, travelMonths, travelText } from '../game/travel';
 import { statLine } from './commandTargets';
+import { NumberInput } from './NumberInput';
 
 export interface TransportPlan { officerId: string; to: string; cargo: Cargo }
 
@@ -33,7 +34,7 @@ export function TransportPanel({ state, city, free, plan, onSend }: { state: Gam
       {CARGO.map(({ key, name, unit }) => (
         <div key={key} className={`cargo ${cargo[key] ? 'on' : ''}`}>
           <b>{name}</b>
-          <input type="number" inputMode="numeric" aria-label={`보낼 ${name}`} min={0} max={city[key]} step={100} value={cargo[key] || ''} placeholder="0" onChange={(e) => set(key, Number(e.target.value))} />
+          <NumberInput label={`보낼 ${name}`} value={cargo[key]} onChange={(n) => set(key, n)} />
           <span className="cargo-quick">
             <button className="mini-btn" onClick={() => set(key, city[key] / 2)}>절반</button>
             <button className="mini-btn" onClick={() => set(key, city[key])}>전부</button>
