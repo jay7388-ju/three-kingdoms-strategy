@@ -3,7 +3,7 @@ import scenarioData from '../data/scenario-189.json';
 import type { Scenario } from '../data/types';
 import { cityById, createGame, officerById } from '../game/state';
 import { canExpedition, resolveBattle, startExpedition } from '../game/war';
-import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, strikeCells, targetsFrom, tileAt } from './battle';
+import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, sideTotal, strikeCells, targetsFrom, tileAt } from './battle';
 import { BATTLE } from './rules';
 import type { UnitType } from './types';
 
@@ -125,5 +125,15 @@ describe('공격 범위 표시', () => {
     const [x, y] = to.split(',').map(Number);
     const after = moveUnit(bt, u.id, x, y);
     expect([...strikeCells(after, after.units[0])].sort()).toEqual(rangeCells(after, after.units[0]).sort());
+  });
+});
+
+describe('양쪽 총 병력', () => {
+  it('무너진 부대는 병사가 남았어도 빼고 센다', () => {
+    const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'xuchang', cityDefense: 0, attackers: [unit('가', 'spear', 5000), unit('나', 'archer', 3000)], defenders: [unit('적', 'spear', 4000)] });
+    expect(sideTotal(bt, 'attack')).toEqual({ troops: 8000, units: 2 });
+    expect(sideTotal(bt, 'defend')).toEqual({ troops: 4000, units: 1 });
+    bt.units.find((u) => u.name === '나')!.routed = true;
+    expect(sideTotal(bt, 'attack')).toEqual({ troops: 5000, units: 1 });
   });
 });

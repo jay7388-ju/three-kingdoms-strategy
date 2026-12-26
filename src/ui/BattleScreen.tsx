@@ -3,7 +3,7 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, rangeCells, reachable, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, rangeCells, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName } from '../game/siege';
 import { HULAO_GATE, duelHelpers } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
@@ -217,6 +217,9 @@ export function BattleScreen({ state, setState }: Props) {
 
   const look = useMemo(() => ({ region: terrainProfile(city.x, city.y).region, season: seasonOf(state.month) as Season }), [city.x, city.y, state.month]);
 
+  const attackName = b.setpiece?.attackerName ?? atk?.name ?? '공격군';
+  const defendName = b.setpiece?.defenderName ?? def?.name ?? '수비군';
+
   const result = b.result;
   useEffect(() => { if (result) play(((result === 'attackerWin') === (mySide === 'attack')) ? 'victory' : 'defeat'); }, [result, mySide]);
 
@@ -225,7 +228,8 @@ export function BattleScreen({ state, setState }: Props) {
 
   return (
     <main className="body">
-      <div className="map-wrap">
+      <div className="map-wrap battle">
+        <TroopTotals b={b} attack={{ name: attackName, color: atk?.color }} defend={{ name: defendName, color: def?.color }} />
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} look={look} onTile={onTile}
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
@@ -249,8 +253,8 @@ export function BattleScreen({ state, setState }: Props) {
         {helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
         {callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
         <div className="sides">
-          <SideList title={b.setpiece?.attackerName ?? atk?.name ?? '공격군'} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
-          <SideList title={b.setpiece?.defenderName ?? def?.name ?? '수비군'} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
+          <SideList title={attackName} color={atk?.color} units={b.units.filter((u) => u.side === 'attack')} onPick={setSelId} sel={selId} />
+          <SideList title={defendName} color={def?.color} units={b.units.filter((u) => u.side === 'defend')} onPick={setSelId} sel={selId} />
         </div>
         {sel && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
         {sel && sel.side === mySide && !sel.done && !b.result && (
@@ -301,6 +305,26 @@ export function BattleScreen({ state, setState }: Props) {
         <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
       </aside>
     </main>
+  );
+}
+
+/** 지도 위에 늘 보이는 양쪽 총 병력 (공격군이 왼쪽, 전장과 같은 방향) */
+function TroopTotals({ b, attack, defend }: { b: BattleState; attack: { name: string; color?: string }; defend: { name: string; color?: string } }) {
+  const a = sideTotal(b, 'attack'), d = sideTotal(b, 'defend');
+  const sides = [{ key: 'attack', ...attack, ...a }, { key: 'defend', ...defend, ...d }];
+  return (
+    <div className="troop-totals">
+      {sides.map((s) => (
+        <p key={s.key} className={s.key}>
+          <span><i style={{ background: s.color ?? '#8a8178' }} />{s.name}</span>
+          <b>{s.troops.toLocaleString()}<small>명</small></b>
+          <small>{s.units}부대</small>
+        </p>
+      ))}
+      <div className="troop-bar" aria-hidden="true">
+        {sides.map((s) => <i key={s.key} style={{ flexGrow: s.troops, background: s.color ?? '#8a8178' }} />)}
+      </div>
+    </div>
   );
 }
 
