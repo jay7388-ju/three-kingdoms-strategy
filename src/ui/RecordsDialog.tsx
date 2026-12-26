@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { SCENARIOS } from '../data/scenarios';
 import { SOLO } from '../game/solo';
 import { medalOf, openRewards, recordKey, REWARDS, SOLO_IDS, TITLES, type SoloRecords } from '../game/soloRecords';
@@ -16,6 +17,7 @@ function Slot({ records, id, forceId, elite }: { records: SoloRecords; id: SoloI
 
 /** 제목 화면의 전적: 훈장, 칭호, 새 게임에 가져갈 수 있는 보상 */
 export function RecordsDialog({ records, onClose }: { records: SoloRecords; onClose: () => void }) {
+  useBack(true, onClose);
   const open = openRewards(records);
   return (
     <div className="duel" onClick={onClose}>

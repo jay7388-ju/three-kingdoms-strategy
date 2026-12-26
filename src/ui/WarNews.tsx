@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { pactBetween, pactName } from '../game/diplomacy';
 import { cityById, forceOf, type GameState, type WarReport } from '../game/state';
 
@@ -48,6 +49,7 @@ export function WarNews({ state }: { state: GameState }) {
 
 /** 세력 관계표: 모든 세력 쌍의 동맹·휴전·교전 (교전 중인 쌍 중 최근에 싸운 쌍은 표시) */
 export function RelationsDialog({ state, onClose }: { state: GameState; onClose: () => void }) {
+  useBack(true, onClose);
   const alive = state.forces.filter((f) => state.cities.some((c) => c.forceId === f.id))
     .sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer) || state.cities.filter((c) => c.forceId === b.id).length - state.cities.filter((c) => c.forceId === a.id).length);
   const fought = new Set((state.wars ?? []).filter((w) => w.turn >= state.monthsPlayed - 3 && w.defenderForceId)

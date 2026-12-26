@@ -1,8 +1,10 @@
+import { useBack } from '../app/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HELP, searchHelp, type HelpItem, type HelpSection, type HelpTopicId } from '../data/help';
 
 /** 도움말: 주제별로 보거나 낱말로 찾는다. topic은 지금 화면에 맞는 첫 주제 */
 export function HelpDialog({ topic, onClose, onTutorial }: { topic: HelpTopicId; onClose: () => void; onTutorial?: () => void }) {
+  useBack(true, onClose);
   const [current, setCurrent] = useState(topic);
   const [query, setQuery] = useState('');
   const text = useRef<HTMLDivElement>(null);

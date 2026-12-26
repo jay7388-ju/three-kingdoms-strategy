@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { native, useBack } from './app/native';
 import { SCENARIOS } from './data/scenarios';
 import type { CommandResult } from './game/commands';
 import { anySave, saveGame } from './game/save';
@@ -59,6 +60,21 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
   const city = state.cities.find((c) => c.id === selected) ?? null;
   const castleCity = state.cities.find((c) => c.id === castle?.id && c.forceId === player.id) ?? null; // 빼앗기면 저절로 지도로
+
+  useBack(!!city && !castleCity && !state.battle, () => setSelected(null)); // 휴대폰의 뒤로 가기
+
+  // 앱을 내리면 휴대폰이 언제든 앱을 끌 수 있으므로, 그때 자동 저장에 남긴다
+  const latest = useRef(state);
+  useEffect(() => { latest.current = state; }, [state]);
+  useEffect(() => {
+    if (!native()) return;
+    const onHide = () => {
+      const s = latest.current;
+      if (document.hidden && !s.solo && !s.outcome) saveGame(s, 'auto');
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
 
   // F1이나 ?로 도움말 열기 (글을 쓰는 중이면 그대로 둔다)
   useEffect(() => {

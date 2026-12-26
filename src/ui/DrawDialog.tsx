@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useEffect, useState } from 'react';
 import { play } from '../audio/sound';
 import { DRAW, drawCount, drawnOfficer, drawOfficers, newDraw, type Draw } from '../game/draw';
@@ -15,6 +16,7 @@ export const drawnFace = (id: string, color: string) =>
 
 /** 새 게임 장수 뽑기 창: 산가지로 인원수를 정하고, 그 수만큼 카드를 뒤집는다 */
 export function DrawDialog({ draw, color, onDraw, onClose }: { draw: Draw; color: string; onDraw: (d: Draw) => void; onClose: () => void }) {
+  useBack(true, onClose);
   const [stick, setStick] = useState<number | null>(null); // 방금 뽑은 산가지 (숫자를 보여 주는 동안)
   const count = draw.ids.length;
   const cards = count > 0 && stick === null;
