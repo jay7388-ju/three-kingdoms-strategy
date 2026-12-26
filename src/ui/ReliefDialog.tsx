@@ -5,6 +5,7 @@ import { canSendRelief, RELIEF, reliefSources, sendRelief } from '../game/relief
 import { ARMS, tierName, tiersOf } from '../game/siege';
 import { cityById, forceOf, type GameState } from '../game/state';
 import { expeditionFoodFor, MIN_UNIT_TROOPS, suggestType, type ExpeditionPick } from '../game/war';
+import { NumberInput } from './NumberInput';
 
 /** 방어 전투 첫날: 이웃한 우리 도시에서 지원군으로 보낼 장수와 병사를 고른다 */
 export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onSend: (s: GameState) => void; onClose: () => void }) {
@@ -49,7 +50,7 @@ export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onS
                             <select aria-label={`${o.name} 병종`} value={v.type} onChange={(e) => upd(o.id, { type: e.target.value as UnitType })}>
                               {ARMS.map((t) => <option key={t} value={t}>{tierName(t, tiersOf(src.city)[t])} · 적성 {aptitudeOf(o)[aptKeyOf(t)]}</option>)}
                             </select>
-                            <input type="number" inputMode="numeric" aria-label={`${o.name} 병력`} step={500} min={MIN_UNIT_TROOPS} max={src.city.troops} value={v.troops || ''} onChange={(e) => upd(o.id, { troops: Math.max(0, Math.floor(Number(e.target.value)) || 0) })} /> 명
+                            <NumberInput label={`${o.name} 병력`} step={500} value={v.troops} onChange={(troops) => upd(o.id, { troops })} /> 명
                           </span>
                         )}
                       </li>

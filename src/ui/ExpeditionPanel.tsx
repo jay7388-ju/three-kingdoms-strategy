@@ -10,6 +10,7 @@ import { forceOf, playerForce, type GameState } from '../game/state';
 import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
 import { reliefSources } from '../game/relief';
 import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
+import { NumberInput } from './NumberInput';
 
 interface Props {
   state: GameState;
@@ -80,7 +81,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
                       <option key={t} value={t}>{isEngine(t) ? `${ENGINE_INFO[t].name} (${enginesOf(city)[t]}대)` : tierName(t, tiersOf(city)[t])} · 적성 {aptitudeOf(o)[aptKeyOf(t)]}</option>
                     ))}
                   </select>
-                  <input type="number" step={500} min={MIN_UNIT_TROOPS} value={v.troops} onChange={(e) => upd(o.id, { troops: Math.max(0, Number(e.target.value) || 0) })} /> 명
+                  <NumberInput label={`${o.name} 병력`} step={500} value={v.troops} onChange={(troops) => upd(o.id, { troops })} /> 명
                 </span>
               )}
             </li>
