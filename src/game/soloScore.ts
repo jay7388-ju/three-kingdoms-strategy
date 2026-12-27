@@ -1,5 +1,5 @@
 // 단판(결전만 하기)의 점수와 맹장전. 전투만 보고 정한다
-import { HULAO_GATE } from '../battle/field';
+import { gateCell } from '../battle/field';
 import { burntShips } from '../battle/river';
 import type { BattleState, Side } from '../battle/types';
 import { playerForce, type GameState } from './state';
@@ -51,7 +51,7 @@ export function scoreSolo(s: GameState, b: BattleState): SoloScore {
     goals.push(side === 'attack' ? { label: burnt ? '오소의 군량을 잃음' : '오소의 군량을 지킴', points: burnt ? 0 : 10 } : { label: burnt ? '오소의 군량을 태움' : '오소를 태우지 못함', points: burnt ? 10 : 0 });
   } else if (b.setpiece?.id === 'hulao') {
     const lubu = share(b.units.filter((u) => u.officerId === 'lubu'));
-    const gate = b.fort ? (b.fort.hp[HULAO_GATE] ?? 0) / b.fort.max[HULAO_GATE] : 0;
+    const gate = b.fort ? (b.fort.hp[gateCell(b.fort)] ?? 0) / b.fort.max[gateCell(b.fort)] : 0;
     if (side === 'attack') goals.push(line('무너뜨린 여포군', 1 - lubu, 10));
     else goals.push(line('지킨 관문', gate, 10, 0.5), line('남은 여포군', lubu, 10, 0.5));
   } else {

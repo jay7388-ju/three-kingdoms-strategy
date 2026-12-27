@@ -6,11 +6,12 @@ import { governorOf, governorPool } from './governor';
 import { j } from './josa';
 import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
+import { goldToHarvest } from './market';
 import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
-import { cityById, forceOf, isRuler, type GameState } from './state';
+import { cityById, foodUpkeep, forceOf, isRuler, type GameState } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
-import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
+import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_WORTH } from './siege';
 
 const DELEGATE_FOCUS = 0.75; // 맡긴 도시에서 중점에 맞는 명령을 내릴 확률
 const DELEGATE_RICH = 2600; // 맡긴 도시의 금이 이보다 많으면 비싼 일(병종 강화·성 개축)도 한다
@@ -89,7 +90,10 @@ function focusCommand(s: GameState, o: Officer, c: City): { cmd: CommandId; targ
 }
 
 /** 맡긴 도시의 명령: 넷 중 셋은 중점에 맞게, 나머지는 도시 형편에 맞게. 병량이 급하면 농업이 먼저다 */
-function chooseDelegated(s: GameState, o: Officer, c: City) {
+function chooseDelegated(s: GameState, o: Officer, c: City): { cmd: CommandId; target?: string } | null {
+  // 병량이 두 달을 못 버티고 수확도 멀면 시장에서 산다. 다른 세력은 사지 않는다 (사게 하면 189년의 도시 함락이 셋 중 하나쯤 줄어든다)
+  const buy = c.food < foodUpkeep(c) * 2 ? goldToHarvest(s, c) : 0;
+  if (buy > 0) return { cmd: 'buyfood', target: String(buy) };
   if (!c.delegateFocus) return chooseCommand(s, o, c);
   const hungry = c.food < (c.troops / RULES.troopsPerFood) * 8;
   if (hungry || nextRandom(s) >= DELEGATE_FOCUS) return chooseCommand(s, o, c);
@@ -117,7 +121,7 @@ export function attackRatio(s: GameState, from: City, to: City, officers: Office
   const e = enginesOf(from);
   // 실제 공성 승률이 높아서(9할 넘음) 성벽 부담은 절반만 따진다
   const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
-  const tierMul = officers.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / officers.length;
+  const tierMul = officers.reduce((a, o) => a + TIER_WORTH[tiersOf(from)[suggestType(o)] - 1], 0) / officers.length;
   return (attackPower(from, officers) * tierMul) / (defensePower(s, to) * wall);
 }
 

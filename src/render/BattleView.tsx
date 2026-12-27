@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
 import { getSettings, play } from '../audio/sound';
 import { unitSprite, type SpriteInput } from './unitSprite';
@@ -6,11 +6,14 @@ import { loadUnitArt, officerMedal, troopArt } from './unitArt';
 import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
 import { TYPE_COLOR, unitIconSvg } from './unitIcon';
+import { rangeOf } from '../battle/battle';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
+import { SKY_TINT, type SkyId } from './fieldTheme';
 import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
 
 const T = 52; // 칸 크기
+const MAX_ZOOM = 3.2; // 전장 전체가 보이는 크기의 몇 배까지
 const INK = 0x2b2520;
 const TITLE_FONT = '"Song Myung", "Noto Serif KR", serif';
 
@@ -172,14 +175,13 @@ function drawMarks(b: BattleState, lines = true, camp: Sprite | null = null): Co
   return c;
 }
 
-/** 북군의 배: 묶인 배는 쇠사슬과 널빤지로 이어지고, 불이 붙으면 검게 그을린다 */
+/** 매어 둔 배: 적벽에서 묶인 배는 쇠사슬과 널빤지로 이어지고, 불이 붙으면 검게 그을린다 */
 function drawShips(g: Graphics, b: BattleState) {
-  if (!b.river) return;
   const ship = (x: number, y: number) => x >= 0 && y >= 0 && x < b.width && y < b.height && b.tiles[y * b.width + x] === 'ship';
   b.tiles.forEach((t, i) => {
     if (t !== 'ship') return;
     const x = i % b.width, y = Math.floor(i / b.width), px = x * T, py = y * T;
-    const lit = b.river!.fire[i] !== undefined;
+    const lit = b.river?.fire[i] !== undefined;
     const hull = lit ? 0x2e1d14 : 0x6b4526, deck = lit ? 0x4a2c1a : 0xa97a48;
     // 선체 (뱃머리는 오른쪽)
     g.moveTo(px + 3, py + 12).lineTo(px + T - 13, py + 10).quadraticCurveTo(px + T - 2, py + T / 2, px + T - 13, py + T - 8).lineTo(px + 3, py + T - 10).closePath().fill(hull).stroke({ width: 1.4, color: INK });
@@ -188,7 +190,7 @@ function drawShips(g: Graphics, b: BattleState) {
     // 돛대와 접은 돛
     g.moveTo(px + 13, py + 24).lineTo(px + 13, py - 3).stroke({ width: 2.4, color: 0x3a2616 });
     g.poly([px + 14, py - 1, px + 30, py + 3, px + 28, py + 13, px + 14, py + 15]).fill({ color: lit ? 0x7a4a2a : 0xe9dcbc, alpha: 0.95 }).stroke({ width: 1, color: INK, alpha: 0.7 });
-    if (b.river!.linked) {
+    if (b.river?.linked) {
       if (ship(x + 1, y)) g.moveTo(px + T - 8, py + T / 2).lineTo(px + T + 6, py + T / 2).stroke({ width: 3, color: 0x3a3a3e });
       if (ship(x, y + 1)) for (const cx of [px + 14, px + 32]) g.moveTo(cx, py + T - 10).lineTo(cx, py + T + 13).stroke({ width: 3, color: 0x3a3a3e });
     }
@@ -336,7 +338,7 @@ interface Token {
   type: UnitType;
 }
 
-interface Snap { troops: number; x: number; y: number; done: boolean; routed: boolean; side: string }
+interface Snap { troops: number; x: number; y: number; acted: boolean; routed: boolean; side: string }
 
 const WOOD = 0xd9b98a;
 const texOf = new WeakMap<HTMLCanvasElement, Texture>();
@@ -422,8 +424,10 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   if (selected) g.ellipse(0, 16, 24, 9).fill({ color: 0xfff3c4, alpha: 0.45 }).stroke({ width: 2.5, color: 0xfff3c4 });
   const rx = art ? 23 : 17, ry = art ? 8 : 6;
   g.ellipse(0, 17, rx, ry).fill({ color: 0x000000, alpha: 0.3 });
+  tierGlow(g, u, rx, ry);
   g.ellipse(0, 17, rx, ry).stroke({ width: 2, color: col, alpha: 0.9 });
   body.addChild(g);
+  if ((u.tier ?? 1) >= 3) eliteFlag(t.flag, col, dir);
   t.troop = [];
   t.soldier = null;
   const starX = art ? drawTroopArt(t, u, art, col, dir) : drawDots(t, u, input, dir);
@@ -443,6 +447,25 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   badge.position.set(-34, 13);
   body.addChild(badge);
   tierStars(body, u, starX, -26);
+}
+
+/** 발밑 빛: 2단계는 은빛 테, 3단계는 금빛으로 환하다 */
+function tierGlow(g: Graphics, u: BattleUnit, rx: number, ry: number) {
+  const tier = u.tier ?? 1;
+  if (tier < 2) return;
+  if (tier === 2) { g.ellipse(0, 17, rx + 3, ry + 2).stroke({ width: 1.8, color: 0xe8edf5, alpha: 0.85 }); return; }
+  for (const [grow, alpha] of [[9, 0.16], [6, 0.22], [3, 0.3]]) g.ellipse(0, 17, rx + grow, ry + grow * 0.6).fill({ color: 0xffd34d, alpha });
+  g.ellipse(0, 17, rx + 3, ry + 2).stroke({ width: 2, color: 0xffd34d, alpha: 0.95 });
+}
+
+/** 3단계 부대의 금빛 깃발: 세력색 천에 금테와 금 창끝. 뒤쪽에 서서 바람에 흔들린다 */
+function eliteFlag(g: Graphics, col: number, dir: number) {
+  const x = -dir * 6, w = -dir; // 앞을 보는 쪽의 반대로 나부낀다
+  g.moveTo(x, 8).lineTo(x, -41).stroke({ width: 2.4, color: INK }).moveTo(x, 8).lineTo(x, -41).stroke({ width: 1.2, color: 0xf2c94c });
+  g.poly([x, -48, x + 3, -42, x, -39, x - 3, -42]).fill(0xf2c94c).stroke({ width: 1, color: INK });
+  const cloth = [x, -41, x + w * 22, -38, x + w * 16, -31, x + w * 22, -25, x, -24];
+  g.poly(cloth).stroke({ width: 4, color: INK });
+  g.poly(cloth).fill(col).stroke({ width: 2.2, color: 0xf2c94c });
 }
 
 /** 병종 단계 표시: 2단계 은별 하나, 3단계 금별 둘 */
@@ -500,16 +523,75 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   // 깃발 (뒤쪽 왼편, 바람에 흔들린다)
   t.flag.clear();
   t.flag.moveTo(-16, -8).lineTo(-16, -38).stroke({ width: 1.6, color: INK });
-  t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: 1, color: INK });
+  const gold = (u.tier ?? 1) >= 3;
+  t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: gold ? 2 : 1, color: gold ? 0xf2c94c : INK });
+}
+
+/** 성벽 위의 발석차. 병종 그림이 없으면 간단한 나무틀로 대신한다 */
+function drawGun(box: Container, b: BattleState, color: string) {
+  box.removeChildren().forEach((c) => c.destroy());
+  const gun = b.fort?.gun;
+  if (!gun || gun.broken) return;
+  box.position.set((gun.at % b.width + 0.5) * T, (Math.floor(gun.at / b.width) + 1) * T);
+  const art = getSettings().units === 'art' ? troopArt('catapult', 1, color) : null;
+  if (art) {
+    const s = new Sprite(smooth(art));
+    s.anchor.set(0.5, 0.985);
+    s.scale.set(-0.27, 0.27);
+    s.position.set(0, -10);
+    box.addChild(s);
+    return;
+  }
+  const g = new Graphics();
+  g.moveTo(-14, -12).lineTo(14, -12).moveTo(-9, -12).lineTo(0, -32).lineTo(9, -12).stroke({ width: 4, color: 0x6b4a2a });
+  g.moveTo(14, -20).lineTo(-14, -42).stroke({ width: 3, color: 0x8a6236 }).circle(-15, -43, 5).fill(0x8f8b82).stroke({ width: 1, color: INK });
+  box.addChild(g);
+}
+
+/** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
+function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step: (dt: number) => void } {
+  const node = new Container();
+  node.eventMode = 'none';
+  const bits: { g: Graphics | Sprite; vx: number; vy: number }[] = [];
+  const add = (g: Graphics | Sprite, vx: number, vy: number) => { g.position.set(Math.random() * w, Math.random() * h); node.addChild(g); bits.push({ g, vx, vy }); };
+  if (sky === 'rain') for (let i = 0; i < 110; i++) add(new Graphics().moveTo(0, 0).lineTo(-3, 15).stroke({ width: 1.3, color: 0xe4eef8, alpha: 0.4 }), -3, 15);
+  if (sky === 'snow') for (let i = 0; i < 90; i++) add(new Graphics().circle(0, 0, 1.4 + Math.random() * 2).fill({ color: 0xffffff, alpha: 0.8 }), -0.3 - Math.random() * 0.6, 0.7 + Math.random() * 0.8);
+  if (sky === 'fog') {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d')!, grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(240,244,246,.42)'); grad.addColorStop(1, 'rgba(240,244,246,0)');
+    g.scale(2, 1); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    const t = Texture.from(c);
+    for (let i = 0; i < 12; i++) { const s = new Sprite(t); s.anchor.set(0.5); s.scale.set(1.5 + Math.random() * 1.2); add(s, 0.12 + Math.random() * 0.2, 0); }
+  }
+  const mask = new Graphics().rect(0, 0, w, h).fill(0xffffff);
+  if (bits.length) { node.addChild(mask); node.mask = mask; }
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pad = sky === 'fog' ? 440 : 16;
+  return {
+    node,
+    step: (dt) => {
+      if (still) return;
+      for (const { g, vx, vy } of bits) {
+        g.x += vx * dt; g.y += vy * dt;
+        if (g.x > w + pad) g.x = -pad; else if (g.x < -pad) g.x = w + pad;
+        if (g.y > h + 16) g.y = -16;
+      }
+    },
+  };
 }
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; gun: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
-  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number> } | null>(null);
+  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; gunDay?: number } | null>(null);
   const textScale = useRef(1);
+  const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
+  const [zoomed, setZoomed] = useState(false);
   const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
+  const offRef = useRef(() => {});
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
   useEffect(() => {
@@ -542,7 +624,16 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       }
       const works = new Container();
       const fort = new Graphics();
-      world.addChild(works, fort);
+      const gun = new Container(); // 성벽 위의 발석차
+      world.addChild(works, fort, gun);
+      // 하늘: 땅과 성에만 빛을 입히고, 비·눈은 부대 위로, 안개는 부대 아래로 옅게 지나간다
+      const sky = propsRef.current.look.sky ?? 'clear';
+      if (sky !== 'clear') {
+        const tint = new Graphics().rect(0, 0, b0.width * T, b0.height * T).fill(SKY_TINT[sky]);
+        tint.blendMode = 'multiply';
+        world.addChild(tint);
+      }
+      const weather = makeWeather(sky, b0.width * T, b0.height * T);
       const over = new Graphics();
       const ring = new Graphics();
       const units = new Container();
@@ -550,26 +641,97 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const tags = new Container();
       const tips = new Container();
       const fx = new Container();
-      world.addChild(over, ring, units, tags, tips, fx);
+      world.addChild(...(sky === 'fog' ? [weather.node, over, ring, units] : [over, ring, units, weather.node]), tags, tips, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
+        if (dragged) return; // 전장을 끌던 손을 뗀 것은 칸을 고른 것이 아니다
         const p = world.toLocal(e.global);
         const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
         const b = propsRef.current.battle;
         if (x >= 0 && y >= 0 && x < b.width && y < b.height) propsRef.current.onTile(x, y);
       });
+      // 카메라: 처음에는 전장 전체를 보이고, 두 손가락·휠·단추로 키우고 끌어서 옮긴다
+      const cam = camRef.current;
+      let dragged = false;
+      const place = (x: number, y: number) => {
+        const s = world.scale.x, w = b0.width * T * s, h = b0.height * T * s;
+        // 화면보다 작은 쪽은 가운데에, 큰 쪽은 가장자리까지만
+        const keep = (v: number, size: number, screen: number) => (size + 24 * s <= screen + 1 ? (screen - size) / 2 : Math.min(12 * s, Math.max(screen - size - 12 * s, v)));
+        world.position.set(keep(x, w, app.screen.width), keep(y, h, app.screen.height));
+      };
+      /** 화면의 (px, py)를 붙잡은 채 크기를 바꾼다 */
+      const zoomTo = (z: number, px: number, py: number) => {
+        const x = (px - world.x) / world.scale.x, y = (py - world.y) / world.scale.y;
+        cam.zoom = Math.min(MAX_ZOOM, Math.max(1, z));
+        if (cam.zoom < 1.02) cam.zoom = 1;
+        fit();
+        place(px - x * world.scale.x, py - y * world.scale.y);
+        setZoomed(cam.zoom > 1);
+      };
+      cam.by = (k) => {
+        zoomTo(cam.zoom * k, app.screen.width / 2, app.screen.height / 2);
+        // 단추로 키우면 고른 부대가 보이는 쪽으로
+        const { battle: b, highlight: h } = propsRef.current;
+        const u = k > 1 ? b.units.find((v) => v.id === h.selected) : undefined;
+        if (u) cam.show((u.x + 0.5) * T, (u.y + 0.5) * T);
+      };
+      cam.show = (x, y) => {
+        if (cam.zoom <= 1) return;
+        const s = world.scale.x, sx = world.x + x * s, sy = world.y + y * s, m = T * 1.5 * s;
+        if (sx > m && sy > m && sx < app.screen.width - m && sy < app.screen.height - m) return; // 이미 잘 보인다
+        place(app.screen.width / 2 - x * s, app.screen.height / 2 - y * s);
+      };
       const fit = () => {
         const b = propsRef.current.battle;
-        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24));
+        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24)) * cam.zoom;
         world.scale.set(s);
         // 좁은 화면에서는 전장이 작아지므로 글자를 키워 읽히게 한다
         textScale.current = Math.min(1.75, Math.max(1, 0.82 / s));
         for (const t of tokens.values()) t.tag.scale.set(textScale.current);
         for (const c of tips.children) c.scale.set(textScale.current);
-        world.position.set((app.screen.width - b.width * T * s) / 2, (app.screen.height - b.height * T * s) / 2);
+        place(world.x, world.y);
       };
       fit();
       app.renderer.on('resize', fit);
+      const fingers = new Map<number, { x: number; y: number }>();
+      const at = (ev: MouseEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+      let grab: { x: number; y: number; wx: number; wy: number } | null = null, pinch: { d: number; zoom: number } | null = null;
+      const hold = () => {
+        const [p, q] = [...fingers.values()];
+        pinch = p && q ? { d: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)), zoom: cam.zoom } : null;
+        grab = p && !q ? { ...p, wx: world.x, wy: world.y } : null;
+      };
+      app.canvas.addEventListener('pointerdown', (ev) => {
+        if (!fingers.size) dragged = false;
+        fingers.set(ev.pointerId, at(ev));
+        if (fingers.size > 1) dragged = true;
+        hold();
+      });
+      const drag = (ev: PointerEvent) => {
+        if (!fingers.has(ev.pointerId)) return;
+        const p = at(ev);
+        fingers.set(ev.pointerId, p);
+        const [a, c] = [...fingers.values()];
+        if (pinch && c) zoomTo(pinch.zoom * (Math.hypot(a.x - c.x, a.y - c.y) / pinch.d), (a.x + c.x) / 2, (a.y + c.y) / 2);
+        else if (grab && cam.zoom > 1) {
+          if (Math.hypot(p.x - grab.x, p.y - grab.y) > 8) dragged = true;
+          if (dragged) place(grab.wx + p.x - grab.x, grab.wy + p.y - grab.y);
+        }
+      };
+      const lift = (ev: PointerEvent) => { if (fingers.delete(ev.pointerId)) hold(); };
+      window.addEventListener('pointermove', drag);
+      window.addEventListener('pointerup', lift);
+      window.addEventListener('pointercancel', lift);
+      offRef.current = () => {
+        window.removeEventListener('pointermove', drag);
+        window.removeEventListener('pointerup', lift);
+        window.removeEventListener('pointercancel', lift);
+      };
+      app.canvas.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const p = at(ev);
+        zoomTo(cam.zoom * Math.exp(-ev.deltaY * 0.0015), p.x, p.y);
+      }, { passive: false });
       // 파란 칸에 마우스를 올리면 거기서 칠 수 있는 범위를 미리 보여 준다 (손가락은 올릴 수 없으니 뺀다)
       const hover = (key: string | null) => {
         if (hoverRef.current === key) return;
@@ -582,11 +744,12 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         hover(`${Math.floor(p.x / T)},${Math.floor(p.y / T)}`);
       });
       world.on('pointerleave', () => hover(null));
-      layersRef.current = { world, over, ring, works, fort, units, tags, tips, fx, app };
+      layersRef.current = { world, over, ring, works, fort, gun, units, tags, tips, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
         const dt = tk.deltaTime * (getSettings().speed === 2 ? 2.2 : 1); // 빠르게: 연출을 두 배 남짓 빨리
+        weather.step(tk.deltaTime);
         for (const [id, t] of tokens) {
           const k = 1 - Math.pow(0.82, dt);
           t.node.x += (t.tx - t.node.x) * k;
@@ -664,6 +827,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     })();
     return () => {
       destroyed = true;
+      offRef.current();
       layersRef.current = null;
       tokens.clear();
       prevRef.current = null;
@@ -673,6 +837,15 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
   useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile }; draw(); });
+
+  // 키워서 볼 때는 고른 부대나 지금 움직이는 적이 화면 밖에 있지 않게 한다
+  const focus = battle.units.find((u) => u.id === highlight.selected && !u.routed);
+  const focusAt = focus ? `${focus.x},${focus.y}` : null;
+  useEffect(() => {
+    if (!focusAt) return;
+    const [x, y] = focusAt.split(',').map(Number);
+    camRef.current.show((x + 0.5) * T, (y + 0.5) * T);
+  }, [focusAt, highlight.selected]);
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
@@ -712,35 +885,61 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     layersRef.current!.fx.addChild(g);
   }
 
+  function lobStone(x0: number, y0: number, x: number, y: number) {
+    const g = new Graphics();
+    g.circle(0, 0, 8).fill(0x8f8b82).stroke({ width: 1.5, color: INK }).circle(-2, -3, 3).fill(0xbdb8ac);
+    lob(g, x0, y0, x, y, 34, 0.32, false);
+  }
+
   /** 병종마다 다른 공격 연출. 쏘는 공격이면 true */
   function strike(from: Token, u: BattleUnit, x: number, y: number): boolean {
     const L = layersRef.current!;
     const dx = x - from.tx, dy = y - from.ty, len = Math.hypot(dx, dy) || 1;
+    const tier = u.tier ?? 1; // 단계가 높을수록 크고 화려하게
     if (u.type === 'catapult') {
       // 큰 돌이 높이 솟았다 떨어진다
       from.lunge = { dx: 0, dy: 0, t: 0 };
-      const g = new Graphics();
-      g.circle(0, 0, 8).fill(0x8f8b82).stroke({ width: 1.5, color: INK }).circle(-2, -3, 3).fill(0xbdb8ac);
-      lob(g, from.tx, from.ty - 24, x, y, 34, 0.32, false);
+      lobStone(from.tx, from.ty - 24, x, y);
       return true;
     }
     if (u.type === 'archer') {
-      // 화살비: 연노병은 두 배로 쏜다
+      // 화살비: 단계마다 굵어지고, 연노병은 금빛 화살을 두 차례 쏜다
       from.lunge = { dx: 0, dy: 0, t: 0 };
-      const n = (u.tier ?? 1) >= 3 ? 14 : 7;
-      for (let i = 0; i < n; i++) {
+      const volley = (n: number) => { for (let i = 0; i < n; i++) {
         const g = new Graphics();
-        g.moveTo(-9, 0).lineTo(7, 0).stroke({ width: 1.6, color: INK });
-        g.poly([10, 0, 5, -2.5, 5, 2.5]).fill(0xe2e6ee).poly([-10, -2, -6, 0, -10, 2]).fill(0xf4ecd8);
+        g.moveTo(-9, 0).lineTo(7, 0).stroke({ width: tier >= 2 ? 2.2 : 1.6, color: INK });
+        g.poly([10, 0, 5, -2.5, 5, 2.5]).fill(tier >= 3 ? 0xffd34d : 0xe2e6ee).poly([-10, -2, -6, 0, -10, 2]).fill(0xf4ecd8);
         lob(g, from.tx + (Math.random() - 0.5) * 30, from.ty - 14 + (Math.random() - 0.5) * 12, x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 22, 22 + Math.random() * 10, 0.22, true);
-      }
+      } };
+      volley([7, 10, 12][tier - 1]);
+      if (tier >= 3) setTimeout(() => { if (layersRef.current === L) volley(8); }, getSettings().speed === 2 ? 110 : 230);
       return true;
     }
     // 기병·충차는 깊이 들이받고, 창병은 제자리에서 창을 내지른다
     const reach = u.type === 'cavalry' ? 0.6 : u.type === 'ram' ? 0.45 : 0.2;
     from.lunge = { dx: dx * reach, dy: dy * reach, t: 0 };
-    if (u.type === 'cavalry') for (let i = 0; i < 12; i++) dust(from.tx + dx * 0.05 * i, from.ty + dy * 0.05 * i + 18);
-    if (u.type === 'spear') for (const off of [-9, 0, 9]) {
+    if (u.type === 'cavalry') {
+      const n = [12, 20, 28][tier - 1];
+      for (let i = 0; i < n; i++) dust(from.tx + (dx * 0.6 * i) / n, from.ty + (dy * 0.6 * i) / n + 18);
+      // 철기병부터는 돌격의 바람 줄기가 뒤에 남는다
+      if (tier >= 2) for (const off of tier >= 3 ? [-15, -7, 1, 9] : [-11, 3]) {
+        const g = new Graphics();
+        g.poly([24, 0, -30, -1.8, -30, 1.8]).fill({ color: tier >= 3 ? 0xffd34d : 0xffffff, alpha: 0.85 });
+        g.rotation = Math.atan2(dy, dx);
+        g.position.set(from.tx + dx * 0.2 - (dy / len) * off, from.ty + dy * 0.2 + (dx / len) * off);
+        Object.assign(g, { life: 22, vx: (dx / len) * 2.2, vy: (dy / len) * 2.2 });
+        L.fx.addChild(g);
+      }
+    }
+    if (u.type === 'spear' && tier >= 3) {
+      // 극병: 둘레를 크게 베는 금빛 궤적
+      const g = new Graphics(), a = Math.atan2(dy, dx);
+      g.arc(0, 0, 36, a - 1.5, a + 1.5).stroke({ width: 9, color: 0xffd34d, alpha: 0.55, cap: 'round' }).arc(0, 0, 36, a - 1.3, a + 1.3).stroke({ width: 3, color: 0xffffff, alpha: 0.95, cap: 'round' });
+      g.position.set(from.tx, from.ty);
+      Object.assign(g, { life: 26, vy: 0 });
+      L.fx.addChild(g);
+    }
+    if (u.type === 'spear') for (const off of tier >= 2 ? [-14, -7, 0, 7, 14] : [-9, 0, 9]) {
       const g = new Graphics();
       g.poly([22, 0, 10, -3.5, -20, -1, -20, 1, 10, 3.5]).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 1, color: 0x5a6a80 });
       g.rotation = Math.atan2(dy, dx);
@@ -789,6 +988,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     let movedAny = false;
     const art = getSettings().units !== 'token' && layWorks(L.works, b, T);
     drawFort(L.fort, b, art);
+    drawGun(L.gun, b, '#' + colors.defend.toString(16).padStart(6, '0'));
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
       const [x, y] = key.split(',').map(Number);
@@ -870,13 +1070,17 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
           if (a.side === u.side || a.routed) continue;
           const d = Math.abs(a.x - u.x) + Math.abs(a.y - u.y);
           const ta = tokens.get(a.id);
-          if (!ta || d > UNIT_INFO[a.type].range) continue;
+          if (!ta || d > rangeOf(a)) continue;
           const pa = prev.snap.get(a.id);
-          const score = d - (pa && !pa.done && a.done ? 10 : 0);
+          const score = d - (pa && !pa.acted && (a.done || a.spent) ? 10 : 0);
           if (!best || score < best.score) best = { t: ta, score, unit: a };
         }
         hits++;
-        if (best) {
+        const g = b.fort?.gun;
+        if (g && g.target === u.id && g.day > (prev.gunDay ?? 0)) {
+          lobStone((g.at % b.width + 0.5) * T, (Math.floor(g.at / b.width) + 0.2) * T, t.tx, t.ty);
+          arrows++;
+        } else if (best) {
           if (strike(best.t, best.unit, t.tx, t.ty)) arrows++;
         }
       }
@@ -894,7 +1098,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         // 방금 행동을 마친 공격군 가운데 닿는 부대가 친 것으로 본다
         const by = b.units.find((a) => {
           const d = Math.abs(a.x - (i % b.width)) + Math.abs(a.y - Math.floor(i / b.width));
-          return a.side === 'attack' && !a.routed && a.done && !prev.snap.get(a.id)?.done && d <= UNIT_INFO[a.type].range && d >= UNIT_INFO[a.type].minRange;
+          return a.side === 'attack' && !a.routed && (a.done || a.spent) && !prev.snap.get(a.id)?.acted && d <= rangeOf(a) && d >= UNIT_INFO[a.type].minRange;
         });
         const tb = by && tokens.get(by.id);
         if (tb && strike(tb, by, cx, cy)) arrows++;
@@ -909,12 +1113,21 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       if (b.units.some((u) => u.routed && !prev.snap.get(u.id)?.routed)) setTimeout(() => play('rout'), 300);
     }
     prevRef.current = {
-      snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, done: u.done, routed: u.routed, side: u.side }])),
+      snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, acted: u.done || !!u.spent, routed: u.routed, side: u.side }])),
       logLen: b.log.length,
       fort: b.fort ? { ...b.fort.hp } : undefined,
+      gunDay: b.fort?.gun?.day,
     };
   }
 
-  return <div ref={hostRef} className="map-host" />;
+  return (
+    <div className="map-host battle-host">
+      <div ref={hostRef} className="battle-canvas" />
+      <div className="battle-zoom">
+        <button aria-label="전장 크게 보기" title="크게 (휠이나 두 손가락으로도 돼요)" onClick={() => camRef.current.by(1.5)}>＋</button>
+        <button aria-label="전장 작게 보기" title="작게" disabled={!zoomed} onClick={() => camRef.current.by(1 / 1.5)}>－</button>
+      </div>
+    </div>
+  );
 }
 

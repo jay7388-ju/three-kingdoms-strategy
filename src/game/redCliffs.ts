@@ -1,5 +1,6 @@
 // 적벽대전: 10월에 전운이 돌고 → 석 달 동안 준비(계략) → 12월 결전 → 뒷이야기(화용도, 형주 다툼)
 // 208년의 조조만이 아니라, 북쪽을 통일한 세력이 장강까지 내려오면 어느 판에서나 벌어진다.
+import { isSailor, RIVER_FORCES } from './war';
 import { burntShips, createRiverBattle } from '../battle/river';
 import type { BattleState } from '../battle/types';
 import type { Officer } from '../data/types';
@@ -38,8 +39,8 @@ export const CLIFFS = {
   seasick: -6,
   /** 북군 병력 상한 (남군의 몇 배까지) */
   ratio: {
-    south: { easy: 1.22, normal: 1.36, hard: 1.46 }, // 플레이어가 남군
-    north: { easy: 1.52, normal: 1.4, hard: 1.3 }, // 플레이어가 북군
+    south: { easy: 1.11, normal: 1.25, hard: 1.29 }, // 플레이어가 남군
+    north: { easy: 1.36, normal: 1.3, hard: 1.24 }, // 플레이어가 북군
   } as Record<'south' | 'north', Record<Difficulty, number>>,
   slack: 0.2, // 남군이 군사를 많이 모았으면 이 비율을 이만큼까지 낮출 수 있다
 };
@@ -47,8 +48,6 @@ export const CLIFFS = {
 const NORTH = ['beiping', 'nanpi', 'ye', 'pingyuan', 'beihai', 'jinyang', 'luoyang', 'changan', 'chenliu', 'puyang', 'xuchang', 'runan', 'xiaopei', 'xiapi', 'shouchun', 'wan'];
 const BASES = ['jiangling', 'xiangyang', 'jiangxia', 'lujiang', 'shouchun', 'xiapi']; // 장강에 배를 띄울 수 있는 곳
 const SOUTH = ['jiangling', 'jiangxia', 'lujiang', 'changsha', 'jianye', 'wu', 'kuaiji', 'yuzhang', 'lingling', 'guiyang', 'xiangyang'];
-const NAVAL = ['caimao', 'wenpin', 'guanyu', 'ganning', 'huanggai', 'zhouyu', 'lusu', 'chengpu', 'handang', 'lumeng', 'luxun', 'taishici', 'zhoutai', 'jiangqin', 'lingtong', 'xusheng', 'dingfeng', 'sunquan', 'sunjian', 'sunce', 'sunshangxiang'];
-const RIVER_FORCES = ['sunquan', 'sunjian'];
 
 const officer = (s: GameState, id: string | undefined): Officer | undefined => s.officers.find((o) => o.id === id);
 const owned = (s: GameState, f: string) => s.cities.filter((c) => c.forceId === f);
@@ -298,7 +297,7 @@ export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const ratio = CLIFFS.ratio[role ?? 'south'][s.difficulty ?? 'normal'];
   south = capTroops(south, total(north) / (ratio - CLIFFS.slack));
   north = capTroops(north, total(south) * ratio);
-  const naval = (p: (typeof south)[number]) => NAVAL.includes(p.officerId ?? '') || RIVER_FORCES.includes(p.forceId ?? '') || undefined;
+  const naval = (p: (typeof south)[number]) => isSailor(p.officerId, p.forceId) || undefined;
   const me = playerForce(s).id;
   const lead = c.south.includes(me) ? me : c.south[0];
   const front = southCities(s, c, lead)[0];

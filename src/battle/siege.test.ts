@@ -5,7 +5,7 @@ import { cityById, createGame } from '../game/state';
 import { runCommand } from '../game/commands';
 import { startExpedition } from '../game/war';
 import { autoBattle } from '../game/ai';
-import { attackStructure, createBattle, estimateDamage, keepBlocked, reachable, runAI, structuresFrom } from './battle';
+import { attackStructure, createBattle, estimateDamage, gateFront, keepBlocked, reachable, runAI, structuresFrom, targetsFrom } from './battle';
 import type { BattleState, UnitType } from './types';
 import { structureMax, wallLevel } from '../game/siege';
 
@@ -51,21 +51,49 @@ describe('성벽·성문', () => {
     expect(keepBlocked(nb)).toBe(false);
   });
 
+  it('성문은 앞 세 칸에서 함께 치고, 성벽은 곧게 붙어야 친다. 결전의 관문은 바로 앞에서만 친다', () => {
+    const b = fortBattle([unit('창', 'spear'), unit('기', 'cavalry'), unit('발', 'catapult')]);
+    const [sp, cav, cat] = b.units, front = gateFront(b), k = b.keep;
+    expect(front).toEqual([-1, 0, 1].map((d) => ({ x: k.x - 3, y: k.y + d })));
+    for (const c of front) for (const u of [sp, cav]) expect(structuresFrom(b, u, c.x, c.y).filter((t) => t.kind === 'gate')).toHaveLength(1);
+    // 비스듬한 성벽은 못 친다: 문 바로 앞에서는 문만, 성 밖 모서리에서는 아무것도
+    expect(structuresFrom(b, sp, k.x - 3, k.y)).toHaveLength(1);
+    expect(structuresFrom(b, sp, k.x - 3, k.y - 3)).toEqual([]);
+    expect(structuresFrom(b, cat, k.x - 3, k.y).some((t) => t.kind === 'gate')).toBe(false); // 발석차는 여전히 2칸부터
+    const set = { ...b, setpiece: { id: 'hulao' } as BattleState['setpiece'] };
+    expect(gateFront(set)).toEqual([{ x: k.x - 3, y: k.y }]);
+    expect(structuresFrom(set, sp, k.x - 3, k.y - 1).some((t) => t.kind === 'gate')).toBe(false);
+  });
+
   it('토성은 병기 없이도 며칠이면 뚫리고, 충차가 있으면 견고한 성도 빨리 뚫린다', () => {
     const plain = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('궁', 'archer')]));
     expect(plain).toBeLessThanOrEqual(12);
-    const strongNoSiege = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('궁', 'archer')], 3, 1500, 2200));
+    const strongNoSiege = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('창3', 'spear')], 3, 1500, 2200));
     const strongRam = daysToBreach(fortBattle([unit('창1', 'spear'), unit('충', 'ram', 1000), unit('발', 'catapult', 1000)], 3, 1500, 2200));
     expect(strongRam).toBeLessThan(strongNoSiege);
     expect(strongRam).toBeLessThanOrEqual(14);
   });
 
-  it('높은 단계 병종이 더 세다 (극병은 기병 상대로 30% 넘게 강하다)', () => {
+  it('성벽이 서 있으면 창은 너머를 못 찌르고 화살은 약해진다', () => {
+    const b = fortBattle([unit('창', 'spear'), unit('궁', 'archer')]);
+    const [sp, ar, foe] = b.units, k = b.keep;
+    Object.assign(foe, k);
+    Object.assign(ar, { x: k.x - 3, y: k.y });
+    Object.assign(sp, { x: k.x, y: k.y + 2 }); // 성벽 바로 밖: 본성까지 2칸
+    expect(targetsFrom(b, sp)).toEqual([]);
+    expect(targetsFrom(b, ar)).toHaveLength(1);
+    const through = estimateDamage(b, ar, foe);
+    for (const i of Object.keys(b.fort!.hp)) b.tiles[Number(i)] = 'castle';
+    expect(targetsFrom(b, sp)).toHaveLength(1);
+    expect(estimateDamage(b, ar, foe)).toBeGreaterThan(through * 1.3);
+  });
+
+  it('높은 단계 병종이 더 세다 (극병은 기병 상대로 20% 넘게 강하다)', () => {
     const b = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0,
       attackers: [unit('1', 'spear', 5000, 1), unit('3', 'spear', 5000, 3)], defenders: [unit('적', 'cavalry')] });
     const [t1, t3, foe] = b.units;
     expect(t3.tier).toBe(3);
-    expect(estimateDamage(b, t3, foe)).toBeGreaterThan(estimateDamage(b, t1, foe) * 1.3);
+    expect(estimateDamage(b, t3, foe)).toBeGreaterThan(estimateDamage(b, t1, foe) * 1.2);
   });
 
   it('AI끼리의 공성전도 끝까지 가고, 부서진 정도가 도시에 남는다', () => {

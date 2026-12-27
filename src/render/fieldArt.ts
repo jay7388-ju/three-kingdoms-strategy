@@ -4,9 +4,11 @@
 import type { RegionId } from '../data/terrain';
 import type { BattleState, Terrain } from '../battle/types';
 import { FIELD_PACK, type PropName } from './fieldPack';
+import { isNavalLayout } from '../battle/maps';
+import { THEMES, type SkyId, type Theme, type ThemeId } from './fieldTheme';
 
 export type Season = '봄' | '여름' | '가을' | '겨울';
-export interface FieldLook { region: RegionId; season: Season }
+export interface FieldLook { region: RegionId; season: Season; theme?: ThemeId; sky?: SkyId }
 export interface PackImages { ground?: HTMLImageElement; water?: HTMLImageElement; props?: HTMLImageElement; scene?: HTMLImageElement }
 
 /** 칸 크기에 곱하는 해상도. 휴대폰은 화면이 작으니 낮춰서 빨리 그린다 */
@@ -49,15 +51,16 @@ const REGION_LOOK: Record<RegionId, { low: number; mid: number; high: number; di
   none: { low: 0x6c9147, mid: 0x8bab57, high: 0xacba6a, dirt: 0xb59663, rock: 0x9c9180, rockDark: 0x5a534b, leaf: [0x4a7537, 0x5e8b3f, 0x3d6733], water: 0x76a1a6, deep: 0x457482, trees: ['forest', 'forest', 'pine'] },
 };
 function paletteOf(look: FieldLook): Palette {
-  const p = REGION_LOOK[look.region];
+  const p = look.theme ? THEMES[look.theme] : REGION_LOOK[look.region];
   const warm = look.region === 'south' || look.region === 'basin';
   let c = { low: rgb(p.low), mid: rgb(p.mid), high: rgb(p.high) };
-  let leaf = p.leaf.map(rgb), snow = 0, crop: RGB = rgb(0x8fbf4f);
+  // 꽃나무는 봄에만 분홍이고 다른 철에는 푸르다
+  let leaf = (look.theme === 'blossom' && look.season !== '봄' ? THEMES.meadow : p).leaf.map(rgb), snow = 0, crop: RGB = rgb(0x8fbf4f);
   const all = (to: number, t: number) => { c = { low: mix(c.low, rgb(to), t), mid: mix(c.mid, rgb(to), t), high: mix(c.high, rgb(to), t) }; };
-  if (look.season === '봄') { all(0xb6cc6a, 0.12); leaf = leaf.map((l) => mix(l, rgb(0x9cc058), 0.22)); }
+  if (look.season === '봄') { all(0xb6cc6a, 0.12); if (look.theme !== 'blossom') leaf = leaf.map((l) => mix(l, rgb(0x9cc058), 0.22)); }
   if (look.season === '여름') { all(0x4f8a3a, 0.16); crop = rgb(0x5fa342); }
   if (look.season === '가을') {
-    all(0xc9a650, warm ? 0.25 : 0.42);
+    all(0xc9a650, look.theme ? 0.22 : warm ? 0.25 : 0.42);
     leaf = [mix(leaf[0], rgb(0xc4602c), 0.75), mix(leaf[1], rgb(0xdda53a), 0.8), mix(leaf[2], rgb(0x9c4a2a), 0.55)];
     crop = rgb(0xe0b84a);
   }
@@ -228,8 +231,10 @@ function seasonAtlas(im: HTMLImageElement, look: FieldLook, p: Palette): HTMLCan
     for (let i = 0; i < q.length; i += 4) { const k = (q[i] * 0.3 + q[i + 1] * 0.59 + q[i + 2] * 0.11) / 105; for (let e = 0; e < 3; e++) q[i + e] += (p.rock[e] * k - q[i + e]) * 0.4; }
     g.putImageData(id, box[0], box[1]);
   }
-  if (look.season !== '가을' && look.season !== '겨울') return c;
-  const fall = look.season === '가을';
+  const winter = look.season === '겨울';
+  // 물든 잎: 가을이거나, 잎 빛이 따로 있는 땅
+  const fall = !winter && (look.season === '가을' || !!(look.theme && THEMES[look.theme].tint));
+  if (!fall && !winter) return c;
   for (const n of ['forest', 'pine', 'bamboo', 'reeds', 'rock', 'village', 'camp'] as const) {
     const box = FIELD_PACK.props[n];
     if (!box || (fall && n !== 'forest' && n !== 'reeds')) continue;
@@ -253,8 +258,11 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
   const out = canvas(PW, PH);
   const o = out.getContext('2d')!;
   if (pack.scene) { o.drawImage(pack.scene, 0, 0, PW, PH); return out; }
-  const look: FieldLook = { ...look0, region: (b.setpiece && SCENE_REGION[b.setpiece.id]) || look0.region };
+  const look: FieldLook = { ...look0, region: (b.setpiece && SCENE_REGION[b.setpiece.id]) || look0.region, theme: b.setpiece ? undefined : look0.theme };
+  const theme: Partial<Theme> = look.theme ? THEMES[look.theme] : {};
   const p = paletteOf(look);
+  // 붉은 흙의 흙탕물은 전장을 통째로 덮으면 물로 안 보인다
+  if (isNavalLayout(b.layout) && look.theme === 'redearth') { p.water = rgb(0x6fa3a6); p.deep = rgb(0x35697c); }
   let seed = 7;
   for (const ch of b.cityId + (b.setpiece?.id ?? '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
   const r = rng(seed), ox = r() * 200, oy = r() * 200;
@@ -283,8 +291,9 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
   const roadDist = (x: number, y: number) => Math.min(9, ...road.map(([a, c]) => Math.abs(a - x) + Math.abs(c - y)));
   const farms: { x: number; y: number; w: number; h: number }[] = [];
   const pass = b.setpiece?.id === 'hulao';
-  if (!pass) for (const [w, h] of look.region === 'arid' || look.region === 'plateau' ? [[2, 1]] : [[2, 2], [2, 1]]) {
-    const f = pick(w, h, (x, y) => -Math.abs(x - 11) * 0.35 - roadDist(x, y) * 0.4);
+  const beds = theme.farms !== undefined ? Array.from({ length: theme.farms }, (_, i) => (i % 3 === 2 ? [3, 1] : i % 2 ? [2, 1] : [2, 2])) : look.region === 'arid' || look.region === 'plateau' ? [[2, 1]] : [[2, 2], [2, 1]];
+  if (!pass) for (const [w, h] of beds) {
+    const f = pick(w, h, (x, y) => -Math.abs(x - W * 0.7) * 0.35 - roadDist(x, y) * 0.4);
     if (f) farms.push({ x: f[0], y: f[1], w, h });
   }
   const villages: Pt[] = [];
@@ -336,6 +345,9 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
     return { px, mean: sum.map((v) => v / n) as RGB };
   };
   const tex = texture(pack.ground), sea = texture(pack.water);
+  // 풀밭 그림을 곱하므로, 풀빛이 아닌 땅에서는 밝기만 살려야 엉뚱한 색(보랏빛)이 돌지 않는다
+  const gray = theme.gray ? 0.85 : 0;
+  const texLum = tex ? tex.mean[0] + tex.mean[1] + tex.mean[2] : 1;
 
   // ── 칸 → 부드러운 지도 ──
   const grid = (f: (t: Terrain, i: number) => number) => {
@@ -419,7 +431,10 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
     } else {
       const t = clamp((big - 0.28) * 2.1), g0 = t < 0.5 ? p.low : p.mid, g1 = t < 0.5 ? p.mid : p.high, tt = (t % 0.5) * 2;
       R = g0[0] + (g1[0] - g0[0]) * tt; G = g0[1] + (g1[1] - g0[1]) * tt; B = g0[2] + (g1[2] - g0[2]) * tt;
-      if (tex) { const a = i * 4; R *= 0.45 + (0.55 * tex.px[a]) / tex.mean[0]; G *= 0.45 + (0.55 * tex.px[a + 1]) / tex.mean[1]; B *= 0.45 + (0.55 * tex.px[a + 2]) / tex.mean[2]; }
+      if (tex) {
+        const a = i * 4, k = (gray * (tex.px[a] + tex.px[a + 1] + tex.px[a + 2])) / texLum, own = 1 - gray;
+        R *= 0.45 + 0.55 * (k + (own * tex.px[a]) / tex.mean[0]); G *= 0.45 + 0.55 * (k + (own * tex.px[a + 1]) / tex.mean[1]); B *= 0.45 + 0.55 * (k + (own * tex.px[a + 2]) / tex.mean[2]);
+      }
       else { const k = 1 + (small - 0.5) * 0.26 + (grain - 0.5) * 0.1; R *= k; G *= k; B *= k; }
       C[0] = R; C[1] = G; C[2] = B;
       if (lBare[z2] > 0) lay(C, p.dirt[0], p.dirt[1], p.dirt[2], lBare[z2]);
@@ -533,7 +548,9 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
       if (has('rock') && r() < 0.5) putPic('rock', x + 0.25 + r() * 0.5, y + 0.55 + r() * 0.3, 0.42);
       else for (let k = 0; k < 2; k++) put(r() < 0.5 ? 'bush' : 'rock', x + 0.1 + r() * 0.8, y + 0.3 + r() * 0.6, 0.8);
     } else if (t === 'plain' && !fords.has(i) && !onRoad.has(i) && !used.has(i)) {
-      if (pack.props) { if (r() < 0.14) putPic('rock', x + 0.2 + r() * 0.6, y + 0.4 + r() * 0.5, 0.26 + r() * 0.16); continue; }
+      if (pack.props) { if (r() < (theme.rocks ?? 0.14)) putPic('rock', x + 0.2 + r() * 0.6, y + 0.4 + r() * 0.5, 0.26 + r() * 0.16);
+        if (theme.tufts && has('reeds') && r() < theme.tufts) putPic('reeds', x + 0.2 + r() * 0.6, y + 0.5 + r() * 0.4, 0.45 + r() * 0.25);
+        continue; }
       if (r() < 0.55) for (let k = 0; k < 1 + r() * 3; k++) put(r() < 0.75 ? 'bush' : 'rock', x + r(), y + r(), 0.7 + r() * 0.5);
       if (r() < 0.12) put(p.trees[Math.floor(r() * 3)] as 'forest', x + 0.15 + r() * 0.7, y + 0.35 + r() * 0.5, 0.85);
       if (!p.snow && look.region !== 'arid' && r() < 0.35) { // 들꽃
@@ -547,7 +564,7 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
     else for (const [a, c, k] of [[0.26, 0.42, 0.8], [0.76, 0.5, 0.8], [0.46, 0.9, 0.95]]) put('house', x + a, y + c, k);
   }
   // 물가의 갈대
-  if (has('reeds')) for (let y = 0; y < H; y++) for (let x = 2; x < W; x++) if (free(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => at(x + a, y + c) === 'river') && r() < 0.3) putPic('reeds', x + 0.5, y + 0.85, 0.8);
+  if (has('reeds')) for (let y = 0; y < H; y++) for (let x = 2; x < W; x++) if (free(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => at(x + a, y + c) === 'river' || (!b.river && at(x + a, y + c) === 'water')) && r() < (theme.reeds ?? 0.3)) putPic('reeds', x + 0.5, y + 0.85, 0.8);
   // 공격군 뒤쪽의 진영 장막
   if (at(0, 0) === 'plain' && !b.river) for (const v of [2.35, 9.3]) if (has('camp')) putPic('camp', 0.55, v + 0.6, 1.25); else { put('tent', 0.3, v, 1); put('tent', 0.62, v + 0.38, 0.85); }
   things.sort((a, c) => a.y - c.y).forEach((t) => t.draw());

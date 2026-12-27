@@ -67,6 +67,8 @@
 .expedition h3 { margin-top: 0; }
 .expedition select, .expedition input.num { font-family: inherit; font-size: 14px; padding: 2px 4px; }
 .expedition input.num { width: 80px; }
+.same-troops { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 10px 0 4px; padding: 6px 8px; border: 1px solid #2b252033; border-radius: 4px; background: #f1e6cf88; font-size: 14px; }
+.same-troops > span { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .exp-list { list-style: none; padding: 0; margin: 8px 0; }
 .exp-list li { padding: 4px 0; border-bottom: 1px dashed #2b252033; font-size: 14px; }
 .exp-list li .row { display: flex; gap: 6px; align-items: center; margin: 4px 0 2px 22px; }
@@ -592,6 +594,18 @@ html, body { overflow-x: clip; }
 
 /* 적벽대전 */
 .event-text { white-space: pre-line; }
+
+/* 41단계: 화면이 낮아도 사건·포로 창이 잘리지 않고, 사건 창의 단추는 늘 아래에 보인다 */
+.duel-box.event, .duel-box.prisoner { max-height: calc(100% - 24px); overflow-y: auto; }
+.duel-box.event .battle-actions { position: sticky; bottom: 0; z-index: 2; margin-bottom: 0; padding: 6px 0; background: #e9dec5; }
+@media (max-height: 620px) {
+  .event-scene { height: 120px; margin-bottom: 6px; }
+  .event-cast { padding-bottom: 4px; }
+  .event-cast .portrait { zoom: .62; }
+  .duel-box.event h2 { margin-bottom: 6px; font-size: 22px; }
+  .duel-box.event .event-text { margin: 6px 0; line-height: 1.55; }
+}
+@media (max-height: 420px) { .event-scene { height: 92px; } .event-cast .portrait { zoom: .45; } }
 .river-line { margin: 6px 0 10px; padding: 8px 10px; background: #dfe8e6aa; border: 1px solid #2b252033; border-radius: 4px; }
 .river-line p { margin: 2px 0; font-size: 13.5px; }
 .burn-bar { display: inline-block; width: 90px; height: 7px; margin-left: 6px; background: #2b252033; border-radius: 4px; overflow: hidden; vertical-align: middle; }
@@ -746,7 +760,7 @@ html, body { overflow-x: clip; }
 /* 지도 왼쪽 위: 내 성 표시 설명 */
 .map-legend { position: absolute; left: 10px; top: 10px; display: flex; gap: 12px; padding: 5px 10px; font-size: 13px; font-weight: 700; color: #2b2520; background: rgba(243, 233, 210, 0.88); border: 1px solid #8a7452; border-radius: 4px; pointer-events: none; }
 .map-legend i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: 50%; }
-.map-legend .own { background: #ffe08a; border: 2.5px solid #ffcf3f; outline: 1px solid #2b2520; }
+.map-legend .own { width: 20px; height: 13px; border-radius: 3px; vertical-align: -1px; background: #ffd84f; border: 1px solid #fff6d0; outline: 1.5px solid #2b2520; }
 .map-legend .lv { width: 15px; height: 15px; font: 800 11px/15px system-ui, sans-serif; text-align: center; color: #fff; background: #2b2520; border-radius: 3px; }
 .map-legend .lent { width: 20px; height: 15px; font: 900 11px/15px system-ui, sans-serif; text-align: center; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #ffcf3f, 0 0 0 3px #2b2520; }
 
@@ -831,6 +845,11 @@ html, body { overflow-x: clip; }
 /* 전투 지도 위의 양쪽 총 병력 */
 .map-wrap.battle { flex-direction: column; }
 .map-wrap.battle .map-host { min-height: 0; }
+.battle-host { position: relative; }
+.battle-canvas { position: absolute; inset: 0; overflow: hidden; }
+.battle-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.battle-zoom button { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; border-radius: 50%; border: 1px solid #c9a24a; background: #2b2520cc; color: #f3e9d2; cursor: pointer; }
+.battle-zoom button:disabled { opacity: .4; cursor: default; }
 .troop-totals { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; padding: 8px 16px 9px; background: #1c1612; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
 .troop-totals p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; font-size: 15px; }
 .troop-totals p.defend { justify-content: flex-end; }
@@ -884,7 +903,7 @@ html, body { overflow-x: clip; }
 /* 세운 휴대폰: 전장 그림에 딱 맞춰 위아래 빈 띠를 없앤다 */
 @media (max-width: 900px) and (orientation: portrait) {
   .map-wrap.battle { height: auto; }
-  .map-wrap.battle .map-host { flex: none; width: 100%; aspect-ratio: 856 / 648; max-height: 58dvh; }
+  .map-wrap.battle .map-host { flex: none; width: 100%; aspect-ratio: 1064 / 804; max-height: 58dvh; }
 }
 /* 긴 세력 이름은 줄이고, 병력 숫자는 한 줄에 */
 @media (max-width: 900px) {

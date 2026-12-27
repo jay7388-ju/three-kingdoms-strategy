@@ -12,14 +12,16 @@ import type { CityTask } from '../game/cityAdvice';
 import { cityCaps, promotion } from '../game/cityLevel';
 import { governorOf, governorPerk } from '../game/governor';
 import { RULES } from '../game/rules';
-import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
+import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierPerks, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { travelText } from '../game/travel';
 import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
+import { Toast, type ToastMsg } from './Toast';
 import { MovePanel } from './MovePanel';
+import { BuyFoodPanel } from './BuyFoodPanel';
 import { TransportPanel, type TransportPlan } from './TransportPanel';
 import { cargoText, incoming } from '../game/transport';
 import { OfficerDialog } from './OfficerDialog';
@@ -35,6 +37,8 @@ import './castle.css';
 
 /** 단추 대신 그림 카드로 고르는 명령 */
 const CARD_CMDS: CommandId[] = ['forge', 'upgrade', 'promote'];
+/** 장수 목록 대신 따로 만든 창에서 정하는 명령 */
+const PANEL_CMDS: CommandId[] = ['move', 'transport', 'buyfood'];
 
 // 게임의 계절(1~3월 봄, 4~6월 여름, 7~9월 가을, 10~12월 겨울)과 맞춘다
 const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' }) as const)[seasonOf(m)];
@@ -42,9 +46,9 @@ const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'a
 export function CastleScreen({ state, city, building, onResult, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onExit: () => void }) {
   const [bld, setBld] = useState<BuildingId | null>(building ?? null);
   const [cmd, setCmd] = useState<CommandId | null>(null);
-  const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종
+  const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종, 조언이 정해 준 병량 살 금
   const [officerId, setOfficerId] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
   const [advised, setAdvised] = useState<string | null>(null); // 책사의 조언을 따라왔으면 추천받은 장수
   const [plan, setPlan] = useState<TransportPlan | null>(null); // 조언이 미리 채워 준 수송
   const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
@@ -76,7 +80,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
     play('click');
     if (a.cmd === 'reward') { choose(null); setAdvised(a.officerId); return; }
     // 병기·병종은 대상을 먼저, 등용·휴전은 장수를 먼저 골라 둔다 (성공 확률을 보고 대상을 누르게)
-    const byCard = CARD_CMDS.includes(a.cmd);
+    const byCard = CARD_CMDS.includes(a.cmd) || a.cmd === 'buyfood';
     choose(a.cmd, byCard ? a.target ?? null : null);
     if (!byCard && NEEDS_TARGET.includes(a.cmd)) setOfficerId(a.officerId);
     if (a.cargo && a.target) setPlan({ officerId: a.officerId, to: a.target, cargo: a.cargo });
@@ -145,7 +149,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
       <div className="map-wrap castle-wrap">
         {svg}
         <button className="castle-exit" onClick={onExit}>← 지도로</button>
-        {msg && <div className={`toast ${msg.ok ? '' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div>}
+        <Toast msg={msg} onClose={() => setMsg(null)} />
       </div>
       <aside className="panel" ref={panelRef}>
         <header className="castle-title">
@@ -214,7 +218,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                   <button key={c} disabled={!!why} className={cmd === c ? 'on' : ''} title={why ?? info.desc}
                     onClick={() => choose(cmd === c ? null : c)}>
                     {info.label}
-                    <small>{cost ? `금 ${cost.toLocaleString()}` : info.stat === '-' ? '무료' : info.stat}</small>
+                    <small>{c === 'buyfood' ? `금 1에 병량 ${RULES.foodPerGold}` : cost ? `금 ${cost.toLocaleString()}` : info.stat === '-' ? '무료' : info.stat}</small>
                   </button>
                 );
               })}
@@ -225,7 +229,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                   const t = tiersOf(city)[a];
                   return (
                     <UnitCard key={a} type={a} tier={t} color={color} name={TIER_NAMES[a][t - 1]} count={`${t}단계`}
-                      desc={t < 3 ? `다음은 ${TIER_NAMES[a][t]}: ${TIER_PERK[a][t]}` : TIER_PERK[a][2]}
+                      desc={t < 3 ? `다음은 ${TIER_NAMES[a][t]}: ${TIER_PERK[a][t]}` : tierPerks(a, 3).join('. ')}
                       action={`강화 · 금 ${(TIER_COST[t] ?? 0).toLocaleString()}`} off={t >= 3 ? '최고 단계' : whyCmd('upgrade', a)} on={cmd === 'upgrade' && target === a}
                       onClick={() => (target === a ? choose(null) : choose('upgrade', a))} />
                   );
@@ -234,7 +238,8 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
             )}
             {cmd === 'move' && <div ref={pickRef}><MovePanel state={state} city={city} free={free} onMove={(ids, to) => finish(moveOfficers(state, ids, to))} /></div>}
             {cmd === 'transport' && <div ref={pickRef}><TransportPanel key={plan ? `${plan.to}-${plan.officerId}` : 'new'} state={state} city={city} free={free} plan={plan ?? undefined} onSend={(p) => finish(sendCargo(state, p.officerId, p.to, p.cargo))} /></div>}
-            {cmd && cmd !== 'move' && cmd !== 'transport' && !selected && (
+            {cmd === 'buyfood' && <div ref={pickRef}><BuyFoodPanel key={`${target}-${advised}`} state={state} city={city} free={free} gold={target ? Number(target) : undefined} officerId={advised ?? undefined} onBuy={(id, gold) => finish(runCommand(state, id, 'buyfood', String(gold)))} /></div>}
+            {cmd && !PANEL_CMDS.includes(cmd) && !selected && (
               <div className="targets" ref={pickRef}>
                 <p>{cmd === 'appoint' ? '누구를 태수로 세울까요?' : '누구에게 맡길까요?'} <small>{COMMANDS.find((x) => x.id === cmd)!.stat} 높은 순</small></p>
                 {able.length === 0 && <p className="small">이 명령을 할 수 있는 장수가 없어요</p>}
@@ -248,7 +253,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                 ))}
               </div>
             )}
-            {cmd && cmd !== 'move' && cmd !== 'transport' && selected && (
+            {cmd && !PANEL_CMDS.includes(cmd) && selected && (
               <div className="targets" ref={pickRef}>
                 <p>{selected.name}: {TARGET_PROMPT[cmd]}</p>
                 {targets.map((tg) => <button key={tg.id} disabled={!!tg.off} onClick={() => run(selected, cmd, tg.id)}>{tg.label}</button>)}

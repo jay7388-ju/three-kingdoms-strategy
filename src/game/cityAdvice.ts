@@ -7,6 +7,7 @@ import { COMMANDS, KEY_STAT, canCommand, costOf, recruitChance, recruitTargets, 
 import { pactChance, pactTargets } from './diplomacy';
 import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
+import { foodFor, goldToHarvest } from './market';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, TIER_NAMES, WALL_LEVELS, fortDamage, tiersOf, wallLevel } from './siege';
 import { cityById, foodUpkeep, forceOf, isRuler, playerForce, type GameState } from './state';
@@ -16,7 +17,7 @@ import { reachable, travelMonths, travelText } from './travel';
 export interface CityTask {
   cmd: CommandId;
   officerId: string; // 맡길 장수 (포상이면 받을 장수)
-  target?: string;
+  target?: string; // 병량 사기면 쓸 금
   cargo?: Cargo; // 수송이면 보낼 양
   urgent?: boolean;
   title: string;
@@ -44,15 +45,17 @@ const AID_MIN = { food: 500, troops: 2000 }; // 이보다 적으면 보내라고
 const floor100 = (n: number) => Math.floor(n / 100) * 100;
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
+/** 누가 맡아도 결과가 같은 일은 개발에 덜 아까운 장수에게 */
+const spareFit = (o: Officer) => 1 - o.stats.politics / 200;
+
 /** 이 도시에서 도와줄 만한 우리 도시: 병량이 모자란 곳에는 남는 병량을, 위협받는 접경에는 뒤쪽의 병력을 보낸다 */
 function aid(s: GameState, c: City): Want[] {
   const out: Want[] = [];
   const toHarvest = (RULES.harvestMonth - s.month + 12) % 12;
   const spareFood = floor100(c.food - foodUpkeep(c) * (toHarvest + SPARE_MONTHS));
   const spareTroops = isBorder(s, c) ? 0 : floor100(c.troops / 2);
-  const fit = (o: Officer) => 1 - o.stats.politics / 200; // 누가 맡아도 같으니 개발에 덜 아까운 장수
   const push = (to: City, cargo: Cargo, months: number, why: string) => out.push({
-    cmd: 'transport', target: to.id, cargo, urgent: true, what: `${to.name}에 ${cargo.food ? '병량' : '병력'} 보내기`, why, fit, note: () => `${cargoText(cargo)}, ${travelText(months)}`,
+    cmd: 'transport', target: to.id, cargo, urgent: true, what: `${to.name}에 ${cargo.food ? '병량' : '병력'} 보내기`, why, fit: spareFit, note: () => `${cargoText(cargo)}, ${travelText(months)}`,
   });
   for (const { city: to, steps } of reachable(s, c)) {
     if (incoming(s, to).length) continue; // 이미 가고 있으면 기다린다
@@ -73,6 +76,12 @@ function wants(s: GameState, c: City): Want[] {
   const out: Want[] = [];
   const caps = cityCaps(c);
   const left = foodLasts(s, c);
+
+  // 수확 전에 병량이 떨어지면 병사가 달아나니 무엇보다 먼저 산다 (포상할 금은 남긴다)
+  if (left !== null && left < 3 && !incoming(s, c).some((x) => x.food > 0)) {
+    const gold = goldToHarvest(s, c, c.gold - RULES.rewardCost);
+    if (gold > 0 && foodFor(gold) >= foodUpkeep(c)) out.push({ cmd: 'buyfood', target: String(gold), urgent: true, why: `병량이 ${left < 1 ? '이번 달에 떨어져요' : `${left}달치뿐이에요`}. 시장에서 바로 살 수 있어요.`, fit: spareFit, note: () => `금 ${gold.toLocaleString()}으로 병량 ${foodFor(gold).toLocaleString()}` });
+  }
 
   // 쳐들어올 만한 적. 아직 공격받지 않는 기간이면 급하지 않으니 뒤로 미룬다
   const threat = threatTo(s, c);

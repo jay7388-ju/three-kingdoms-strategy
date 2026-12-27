@@ -1,13 +1,15 @@
-import type { Terrain, UnitType } from './types';
+import type { DefensePlan, Terrain, UnitType } from './types';
 
 export const BATTLE = {
-  width: 16,
-  height: 12,
+  width: 20,
+  height: 15,
   maxDays: 30,
   maxUnits: 5, // 한쪽 최대 부대 수
   baseDamage: 0.22, // 공격력 대비 피해 비율
-  counterRate: 0.5, // 근접 공격을 받으면 이만큼 반격
+  counterRate: 0.5, // 자기 사거리 안에서 맞으면 이만큼 반격
   rangedRate: 0.8, // 궁병 원거리 공격 배율
+  spearReachRate: 0.6, // 창병이 2칸 밖에서 찌를 때 배율
+  overWallRate: 0.55, // 공격군 궁병이 성벽 너머로 쏠 때 배율
   counterBonus: 1.3, // 상성 우세
   counterPenalty: 0.8, // 상성 열세
   moraleLossPerTroopShare: 60, // 병력 1% 잃을 때 사기 0.6 감소
@@ -16,6 +18,37 @@ export const BATTLE = {
   duelCaptureBonus: 0.35, // 일기토에서 져서 무너지면 추가 확률
   tacticRange: 3, // 계략 사거리
   duelRounds: 10,
+};
+
+/** 성벽 위의 수비용 발석차 */
+export const WALL_GUN = {
+  range: 5,
+  minRange: 2, // 바로 옆에 붙은 적은 못 쏜다
+  troops: [150, 190, 230], // 성 단계별 피해
+  maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
+  engineShare: 0.25, // 충차·발석차에는 더 아프다
+  morale: 2,
+};
+
+/** 수비 AI의 방침 (stance.ts) */
+export const STANCE = {
+  /** 수비 병력 ÷ 공격 병력이 from 이상일 때 방침마다 고를 무게 */
+  mix: [
+    { from: 0.9, weight: { castle: 1, field: 4, choke: 3, ambush: 3, raid: 2, chase: 0 } },
+    { from: 0.6, weight: { castle: 3, field: 1, choke: 3, ambush: 3, raid: 3, chase: 0 } },
+    { from: 0, weight: { castle: 6, field: 0, choke: 1, ambush: 1, raid: 2, chase: 0 } },
+  ] as { from: number; weight: Record<DefensePlan, number> }[],
+  temper: 2, // 용맹한 장수는 출성·기습을, 지략가는 길목·매복을 이만큼 더 고른다
+  fieldAt: 0.6, // 들판에서 맞설 자리: 공격군이 오는 길의 이만큼
+  fieldReach: 6, // 맡은 자리에서 이만큼까지 나가 싸운다
+  chokeReach: 3,
+  springAt: 4, // 숨은 자리에 적이 이만큼 다가오면 덮친다
+  raidAt: 5,
+  raidTaste: 400, // 기습 부대가 궁병·병기를 고를 때 더하는 점수
+  tired: 0.4, // 병력이 처음의 이만큼도 안 남은 부대는 성으로 돌아온다
+  shaken: 30, // 사기가 이보다 낮아도
+  fallbackAt: 0.55, // 병력 비가 이보다 낮아지면 모두 성으로
+  chaseAt: 1.3, // 이만큼 앞서면 성을 나와 몰아친다
 };
 
 export type TacticId = 'fire' | 'confuse' | 'rally';
@@ -29,6 +62,11 @@ export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: bool
 export const RIVER = {
   maxDays: 18,
   waterAtk: 0.85, // 물에 서툰 부대가 배 위에서 칠 때
+  boat: { naval: 5, other: 4 }, // 수상전에서 배로 하루에 가는 칸 수 (병종과 상관없다)
+  cavalryAfloat: 0.8, // 수상전에서 기병이 물 위에서 칠 때
+  boatDef: 1.25, // 수상전에서 작은 배에 탄 부대가 받는 피해 배수
+  deckDef: 0.7, // 수상전에서 매어 둔 큰 배 위의 부대가 받는 피해 배수
+  fleetRoam: 6, // 수비 함대가 성에서 이만큼까지 나간다
   fireRange: 2, // 화공선이 닿는 거리
   defectorRange: 4, // 거짓 항복한 장수
   fireBase: 0.4, // 화공 성공률 = 이 값 + 지력/300 + (거짓 항복·화신·수군)
@@ -50,11 +88,24 @@ export const SETPIECE = {
 };
 
 export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; minRange: number; atk: number; def: number; beats: UnitType | null }> = {
-  spear: { name: '창병', move: 4, range: 1, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
-  cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.2, def: 0.95, beats: 'archer' },
-  archer: { name: '궁병', move: 3, range: 2, minRange: 1, atk: 0.9, def: 0.85, beats: 'spear' },
+  spear: { name: '창병', move: 4, range: 2, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
+  cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.3, def: 0.95, beats: 'archer' },
+  archer: { name: '궁병', move: 3, range: 3, minRange: 1, atk: 0.9, def: 0.85, beats: 'spear' },
   ram: { name: '충차', move: 3, range: 1, minRange: 1, atk: 0.35, def: 0.75, beats: null },
-  catapult: { name: '발석차', move: 2, range: 4, minRange: 2, atk: 0.6, def: 0.6, beats: null },
+  catapult: { name: '발석차', move: 2, range: 5, minRange: 2, atk: 0.6, def: 0.6, beats: null },
+};
+
+/** 병종 단계(1~3)의 힘. 고유 능력은 아래 단계 것도 그대로 지닌다 */
+export const TIER = {
+  // 단계별 공격 배율. 고유 능력이 센 병종은 덜 오른다
+  atk: { spear: [1, 1.05, 1.1], cavalry: [1, 1.03, 1.05], archer: [1, 1.02, 1.05], ram: [1, 1, 1], catapult: [1, 1, 1] } as Record<UnitType, number[]>,
+  def: [1, 1.05, 1.1], // 단계별 방어 배율
+  sweepRate: 0.4, // 극병: 곁에 붙은 다른 적에게 주는 피해
+  chargePerTile: 0.03, // 철기병·호표기: 이번 차례에 달려온 한 칸마다 피해 증가
+  chargeMax: 0.15,
+  againMove: 1, // 호표기: 공격한 뒤 다시 움직이는 거리
+  bowRange: 1, // 장궁병·연노병: 늘어나는 사거리
+  secondShot: 0.15, // 연노병: 두 번째 화살의 피해
 };
 
 /**
@@ -95,5 +146,5 @@ export const TERRAIN_DEFENSE: Record<Terrain, number> = {
 };
 
 export const TERRAIN_NAME: Record<Terrain, string> = {
-  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문', water: '강물', ship: '배', cliff: '절벽',
+  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문', water: '물 위', ship: '배', cliff: '절벽',
 };

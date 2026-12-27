@@ -1,3 +1,5 @@
+import type { LayoutId } from './maps';
+
 export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship' | 'cliff';
 export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
@@ -27,6 +29,8 @@ export interface BattleUnit {
   growth: Partial<Record<'leadership' | 'war' | 'intelligence' | 'politics' | 'charisma', number>>;
   duelWins?: number;
   moveBonus?: number; // 명마: 이동력 추가
+  run?: number; // 이번 차례에 달려온 칸 수 (철기병의 돌격)
+  spent?: boolean; // 이번 차례 공격을 마치고 이동만 남았다 (호표기)
   tier?: number; // 병종 단계 1~3
   apt?: 'S' | 'A' | 'B' | 'C'; // 이 병종의 적성
   ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
@@ -92,6 +96,23 @@ export interface ReliefUnit {
   unit: BattleUnit;
 }
 
+/** 성문 옆 성벽 위의 발석차. 날마다 한 번 저절로 쏜다. 선 자리의 성벽이 무너지면 함께 부서진다 */
+export interface WallGun {
+  at: number; // 칸 번호
+  day: number; // 마지막으로 쏜 날
+  target: string | null; // 마지막으로 맞힌 부대 (화면 연출용)
+  broken: boolean;
+}
+
+/** 수비 AI의 방침 (stance.ts). chase는 싸움 중에 앞설 때만 나온다 */
+export type DefensePlan = 'castle' | 'field' | 'choke' | 'ambush' | 'raid' | 'chase';
+export interface DefenseState {
+  plan: DefensePlan;
+  first: DefensePlan; // 처음 고른 방침
+  posts: Record<string, { x: number; y: number }>; // 성 밖으로 나간 부대 → 설 자리
+  sprung: boolean; // 매복이 드러났는가
+}
+
 export interface BattleState {
   width: number;
   height: number;
@@ -105,6 +126,7 @@ export interface BattleState {
   cityId: string; // 공격 대상 도시
   cityDefense: number;
   keep: { x: number; y: number }; // 본성 칸
+  layout?: LayoutId; // 공성전 전장의 틀 (예전 저장에는 없다)
   log: string[];
   captured: Capture[]; // 전투 중 사로잡은 장수
   lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토
@@ -114,6 +136,8 @@ export interface BattleState {
   depot?: DepotState;
   /** 오고 있는 지원군. 도착하면 units로 옮긴다. 없으면(undefined) 아직 부르지 않은 것 */
   relief?: ReliefUnit[];
+  /** 수비 AI가 정한 방침. 수비를 사람이 맡았거나 결전이면 없다 */
+  defense?: DefenseState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
-  fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
+  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; gun?: WallGun };
 }

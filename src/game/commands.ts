@@ -11,11 +11,12 @@ import { isRecluse } from './story';
 import { governorPerk, governorScore } from './governor';
 import { depart, reachable, travelMonths } from './travel';
 import { CARGO, cargoText, unload, type Cargo } from './transport';
+import { foodFor } from './market';
 import { searchItem } from './items';
 import { GROWTH, gainExp, hasSkill, type StatKey } from './growth';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, WALL_LEVELS, WALL_UPGRADE_COST, enginesOf, tiersOf, wallLevel, type Arm, type Engine } from './siege';
 
-export type CommandId = 'farm' | 'trade' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'transport' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote' | 'appoint';
+export type CommandId = 'farm' | 'trade' | 'buyfood' | 'wall' | 'draft' | 'train' | 'search' | 'recruit' | 'move' | 'transport' | 'alliance' | 'truce' | 'marriage' | 'sow' | 'rumor' | 'reward' | 'fortify' | 'forge' | 'upgrade' | 'promote' | 'appoint';
 
 export interface CommandInfo {
   id: CommandId;
@@ -28,6 +29,7 @@ export interface CommandInfo {
 export const COMMANDS: CommandInfo[] = [
   { id: 'farm', label: '농업 개발', stat: '정치', cost: RULES.devCost, desc: '농업을 올려 가을 수확을 늘린다' },
   { id: 'trade', label: '상업 개발', stat: '정치', cost: RULES.devCost, desc: '상업을 올려 매달 금 수입을 늘린다' },
+  { id: 'buyfood', label: '병량 사기', stat: '-', cost: 0, desc: `금으로 병량을 산다. 금 1에 병량 ${RULES.foodPerGold}이다` },
   { id: 'wall', label: '성벽 보수', stat: '정치', cost: RULES.devCost, desc: '방어를 올리고 부서진 성문·성벽을 고친다' },
   { id: 'fortify', label: '성 개축', stat: '정치', cost: 0, desc: '성을 한 단계 높인다 (토성 → 석성 → 견고한 성). 성문·성벽 내구도가 크게 오른다' },
   { id: 'forge', label: '병기 제작', stat: '지력', cost: 0, desc: '공성 병기를 만든다. 충차는 성문을, 발석차는 멀리서 성벽과 적을 친다' },
@@ -60,9 +62,10 @@ export const KEY_STAT: Partial<Record<CommandId, (o: Officer) => number>> = {
   sow: (o) => o.stats.intelligence, rumor: (o) => o.stats.intelligence, appoint: governorScore,
 };
 
-/** 성 개축·병기·병종 강화의 금 (대상에 따라 다르다) */
+/** 성 개축·병기·병종 강화·병량 사기의 금 (대상에 따라 다르다) */
 export function costOf(c: City, cmd: CommandId, target?: string): number {
   if (cmd === 'fortify') return WALL_UPGRADE_COST[wallLevel(c)] ?? 0;
+  if (cmd === 'buyfood') return Number(target ?? 0); // 대상이 곧 쓸 금이다
   if (cmd === 'promote') return promotion(c)?.info.cost ?? 0;
   if (cmd === 'forge') return target ? ENGINE_INFO[target as Engine]?.cost ?? 0 : Math.min(...ENGINES.map((e) => ENGINE_INFO[e].cost));
   if (cmd === 'upgrade') return target ? TIER_COST[tiersOf(c)[target as Arm]] ?? 0 : Math.min(...ARMS.map((a) => TIER_COST[tiersOf(c)[a]] ?? Infinity));
@@ -120,6 +123,8 @@ export function canCommand(s: GameState, officerId: string, cmd: CommandId, targ
     if (locks.every((x) => x)) return locks[0];
   }
   if (cmd === 'forge' && ENGINES.reduce((a, e) => a + enginesOf(c)[e], 0) >= 6) return '병기를 더 둘 곳이 없다 (최대 6대)';
+  if (cmd === 'buyfood' && target !== undefined && !(Number.isInteger(cost) && cost > 0)) return '쓸 금이 올바르지 않다';
+  if (cmd === 'buyfood' && c.gold < 1) return '병량을 살 금이 없다';
   if (c.gold < cost) return `금이 부족하다 (${cost} 필요)`;
   const caps = cityCaps(c), land = devCaps(c);
   const capWhy = (name: string, cap: number, top: number) => (cap < top && cityLevel(c) < maxCityLevel(c) ? `지금 레벨의 ${name} 상한(${cap})에 이르렀다. 승격하면 더 올릴 수 있다` : cap < top ? `이 도시의 ${name} 상한(${cap})에 이르렀다` : `이 땅의 ${name} 상한(${cap})에 이르렀다`);
@@ -200,7 +205,7 @@ export function sendCargo(state: GameState, officerId: string, destId: string, c
 
 /**
  * 명령 실행. 원래 상태는 건드리지 않고 새 상태를 돌려준다.
- * targetId: 등용(재야 장수 id), 이동(도시 id), 포상(장수 id)에 쓴다.
+ * targetId: 등용(재야 장수 id), 이동(도시 id), 포상(장수 id), 병량 사기(쓸 금)에 쓴다.
  */
 export function runCommand(state: GameState, officerId: string, cmd: CommandId, targetId?: string): CommandResult {
   const why = canCommand(state, officerId, cmd, targetId);
@@ -227,6 +232,13 @@ export function runCommand(state: GameState, officerId: string, cmd: CommandId, 
         fixed = c.fortDamage ? ', 성문·성벽 일부 수리' : ', 성문·성벽 수리 완료';
       }
       return finish(s, o, `${c.name}: ${o.name}의 ${name} 개발로 ${name} ${before} → ${c[key]}${fixed}`, { politics: 1 });
+    }
+    case 'buyfood': {
+      if (!targetId) return { state, ok: false, message: '쓸 금을 정해야 한다' };
+      const gold = costOf(c, cmd, targetId), food = foodFor(gold);
+      c.gold -= gold;
+      c.food += food;
+      return finish(s, o, `${c.name}: ${j(o.name, '이가')} 금 ${gold.toLocaleString()}으로 병량 ${j(food.toLocaleString(), '을를')} 샀다`);
     }
     case 'draft': {
       c.gold -= RULES.draftCost;
