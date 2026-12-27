@@ -4,8 +4,10 @@ import { aptitudeOf, aptKeyOf } from '../game/officers';
 import { canSendRelief, RELIEF, reliefSources, sendRelief } from '../game/relief';
 import { ARMS, tierName, tiersOf } from '../game/siege';
 import { cityById, forceOf, type GameState } from '../game/state';
-import { expeditionFoodFor, MIN_UNIT_TROOPS, suggestType, type ExpeditionPick } from '../game/war';
+import { expeditionFoodFor, suggestType, type ExpeditionPick } from '../game/war';
 import { NumberInput } from './NumberInput';
+import { SameTroops } from './SameTroops';
+import { troopsAfterToggle } from './evenTroops';
 
 /** 방어 전투 첫날: 이웃한 우리 도시에서 지원군으로 보낼 장수와 병사를 고른다 */
 export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onSend: (s: GameState) => void; onClose: () => void }) {
@@ -13,15 +15,17 @@ export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onS
   const to = cityById(state, b.cityId);
   const sources = reliefSources(state, to);
   const [picks, setPicks] = useState<ExpeditionPick[]>([]);
+  /** 도시마다 「모두 같게」로 맞춘 숫자. 한 부대만 따로 고치면 풀린다 */
+  const [same, setSame] = useState<Record<string, number>>({});
   const why = canSendRelief(state, picks);
   const sum = (side: 'attack' | 'defend') => b.units.filter((u) => u.side === side).reduce((a, u) => a + u.troops, 0);
 
   const upd = (id: string, patch: Partial<ExpeditionPick>) => setPicks(picks.map((p) => (p.officerId === id ? { ...p, ...patch } : p)));
-  /** 넣거나 빼면 그 도시 병력의 절반을 고른 부대끼리 고르게 나눈다 */
+  /** 넣거나 빼면 그 도시 병력의 절반을 고른 부대끼리 고르게 나눈다 (모두 같게 맞춘 숫자가 있으면 그대로 둔다) */
   const toggle = (id: string, type: UnitType, from: (typeof sources)[number]) => {
     const next = picks.some((p) => p.officerId === id) ? picks.filter((p) => p.officerId !== id) : [...picks, { officerId: id, type, troops: 0 }];
     const here = next.filter((p) => from.officers.some((o) => o.id === p.officerId));
-    const each = Math.max(MIN_UNIT_TROOPS, Math.floor(from.city.troops / 2 / Math.max(1, here.length) / 100) * 100);
+    const each = troopsAfterToggle(same[from.city.id] ?? 0, from.city.troops, from.city.troops / 2, here.length);
     setPicks(next.map((p) => (here.includes(p) ? { ...p, troops: each } : p)));
   };
 
@@ -39,6 +43,10 @@ export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onS
               <section key={src.city.id}>
                 <h3>{src.city.name} <small>{src.day}일째 도착 · 병사 {src.city.troops.toLocaleString()}{sent > 0 && ` → ${Math.max(0, src.city.troops - sent).toLocaleString()} 남음`}{sent > 0 && ` · 병량 ${expeditionFoodFor(src.city, mine).toLocaleString()} 사용`}</small></h3>
                 {next && <p className="warn">이 도시도 곧 공격받아요. 지킬 병사를 남겨 두세요.</p>}
+                <SameTroops values={mine.map((p) => p.troops)} available={src.city.troops} label={`${src.city.name} 모두 같게`} onSet={(troops) => {
+                  setSame({ ...same, [src.city.id]: troops });
+                  setPicks(picks.map((p) => (mine.includes(p) ? { ...p, troops } : p)));
+                }} />
                 <ul className="exp-list">
                   {src.officers.map((o) => {
                     const v = picks.find((p) => p.officerId === o.id);
@@ -50,7 +58,7 @@ export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onS
                             <select aria-label={`${o.name} 병종`} value={v.type} onChange={(e) => upd(o.id, { type: e.target.value as UnitType })}>
                               {ARMS.map((t) => <option key={t} value={t}>{tierName(t, tiersOf(src.city)[t])} · 적성 {aptitudeOf(o)[aptKeyOf(t)]}</option>)}
                             </select>
-                            <NumberInput label={`${o.name} 병력`} step={500} value={v.troops} onChange={(troops) => upd(o.id, { troops })} /> 명
+                            <NumberInput label={`${o.name} 병력`} step={500} value={v.troops} onChange={(troops) => { setSame({ ...same, [src.city.id]: 0 }); upd(o.id, { troops }); }} /> 명
                           </span>
                         )}
                       </li>
