@@ -74,12 +74,12 @@ describe('성벽·성문', () => {
     expect(estimateDamage(b, ar, foe)).toBeGreaterThan(through * 1.3);
   });
 
-  it('높은 단계 병종이 더 세다 (극병은 기병 상대로 30% 넘게 강하다)', () => {
+  it('높은 단계 병종이 더 세다 (극병은 기병 상대로 20% 넘게 강하다)', () => {
     const b = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0,
       attackers: [unit('1', 'spear', 5000, 1), unit('3', 'spear', 5000, 3)], defenders: [unit('적', 'cavalry')] });
     const [t1, t3, foe] = b.units;
     expect(t3.tier).toBe(3);
-    expect(estimateDamage(b, t3, foe)).toBeGreaterThan(estimateDamage(b, t1, foe) * 1.3);
+    expect(estimateDamage(b, t3, foe)).toBeGreaterThan(estimateDamage(b, t1, foe) * 1.2);
   });
 
   it('AI끼리의 공성전도 끝까지 가고, 부서진 정도가 도시에 남는다', () => {

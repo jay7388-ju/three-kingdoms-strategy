@@ -3,11 +3,11 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateDamage, estimateStructure, moveUnit, rangeCells, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
-import { WALL_LEVELS, tierName } from '../game/siege';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
-import { RIVER, TACTICS, TERRAIN_NAME, UNIT_INFO, type TacticId } from '../battle/rules';
+import { RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { DuelDialog } from './DuelDialog';
@@ -42,6 +42,9 @@ interface Props {
   state: GameState;
   setState: (s: GameState) => void;
 }
+
+/** 호표기는 공격한 뒤 한 번 더 움직이므로 고른 채로 둔다 */
+const movesAgain = (u: BattleUnit) => u.type === 'cavalry' && (u.tier ?? 1) >= 3;
 
 const hex = (c: string | undefined, fallback = 0x8a8178) => (c ? parseInt(c.slice(1), 16) : fallback);
 
@@ -130,7 +133,7 @@ export function BattleScreen({ state, setState }: Props) {
     const set = new Set<string>();
     for (const u of list) {
       // 다음 차례를 미리 보는 것이라 움직이기 전으로 본다. 혼란에 빠진 부대는 제자리에서만 친다
-      const fresh = { ...u, moved: u.confused > 0, done: false };
+      const fresh = { ...u, moved: u.confused > 0, done: false, spent: false };
       set.add(`${u.x},${u.y}`);
       for (const key of reachable(b, fresh).keys()) set.add(key);
       for (const key of strikeCells(b, fresh)) set.add(key);
@@ -156,12 +159,12 @@ export function BattleScreen({ state, setState }: Props) {
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
       // 공격 범위: 지금 자리의 사거리는 테두리로, 이동해서 칠 수 있는 칸은 옅은 붉은색으로
-      h.rangeFrom = (x, y) => rangeCells(b, sel, x, y);
-      if (!sel.moved && !showThreat) h.strike = strikeCells(b, sel);
+      if (!sel.spent) h.rangeFrom = (x, y) => rangeCells(b, sel, x, y);
+      if (!sel.moved && !sel.spent && !showThreat) h.strike = strikeCells(b, sel);
       // 칠 수 있는 곳 위에 예상 피해를 적는다
       for (const t of targetsFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
-        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(t.troops, estimateDamage(b, sel, t)).toLocaleString()}`);
+        h.tips!.set(`${t.x},${t.y}`, `약 ${forecast(b, sel, t).dealt.toLocaleString()}`);
       }
       for (const t of structuresFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
@@ -195,7 +198,7 @@ export function BattleScreen({ state, setState }: Props) {
       if (u && u.side !== mySide && highlight.attack.has(`${x},${y}`) && targetsFrom(b, sel).some((t) => t.id === u.id)) {
         apply((bb, r) => attackUnit(bb, r, sel.id, u.id));
         setUndo(null);
-        setSelId(null);
+        if (!movesAgain(sel)) setSelId(null);
         return;
       }
       // 성문·성벽 치기
@@ -203,12 +206,13 @@ export function BattleScreen({ state, setState }: Props) {
         apply((bb, r) => attackStructure(bb, r, sel.id, x, y));
         setUndo(null);
         play('hit');
-        setSelId(null);
+        if (!movesAgain(sel)) setSelId(null);
         return;
       }
       if (!u && highlight.move.has(`${x},${y}`)) {
-        setUndo({ battle: b, unitId: sel.id });
+        setUndo(sel.spent ? null : { battle: b, unitId: sel.id });
         apply((bb) => moveUnit(bb, sel.id, x, y));
+        if (sel.spent) setSelId(null); // 공격 뒤의 이동으로 하루를 마친다
         return;
       }
     }
@@ -298,6 +302,7 @@ export function BattleScreen({ state, setState }: Props) {
     : mode?.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요'
     : mode?.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}`
     : mode ? `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`
+    : sel.spent ? `공격을 마쳤어요. 파란 칸으로 ${TIER.againMove}칸까지 더 움직일 수 있어요. 그대로 있으려면 「대기」를 눌러요`
     : highlight.attack.size > 0 ? '빨간 칸을 누르면 공격해요. 숫자는 예상 피해예요'
     : sel.moved ? '지금 자리에서 칠 수 있는 적이 없어요' : '파란 칸을 눌러 이동해요. 붉은 테두리는 공격 범위, 옅은 붉은 칸은 이동하면 칠 수 있는 곳이에요';
 
@@ -526,14 +531,16 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
     <div className="unit-card">
       <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
-      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{UNIT_INFO[u.type].range}</p>
+      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
+      {tierPerks(u.type, u.tier).map((p) => <p key={p} className="skills-line">★ {p}</p>)}
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
       {(u.apt || u.ult) && <p className="skills-line">{u.apt && <>적성 <b className={`apt apt-${u.apt}`}>{u.apt}</b></>}{u.ult && <> · 필살기 <b>{u.ult.name}</b> <small>{u.ultUsed ? '(사용함)' : `— ${ULT_KIND[u.ult.kind].desc}`}</small></>}</p>}
       {mates.length > 0 && <p className="bond-line">인연: {mates.map((m) => m.name).join(', ')} — 함께 싸워 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
       {(u.skills ?? []).length > 0 && <p className="skills-line">특기 {(u.skills ?? []).map((id) => SKILLS[id as SkillId]?.name).filter(Boolean).join(' · ')}</p>}
-      {mine && enemies.map((t) => (
-        <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {estimateDamage(b, u, t).toLocaleString()}</p>
-      ))}
+      {mine && enemies.map((t) => {
+        const f = forecast(b, u, t);
+        return <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {f.dealt.toLocaleString()}{f.sweep > 0 ? ` · 곁의 적 ${f.sweep.toLocaleString()}` : ''}{f.taken > 0 ? ` · 되받는 피해 ${f.taken.toLocaleString()}` : ''}</p>;
+      })}
       {mine && structuresFrom(b, u).map((t) => (
         <p key={'s' + t.i} className="est">→ {t.kind === 'gate' ? '성문' : '성벽'} ({b.fort!.hp[t.i]}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
       ))}

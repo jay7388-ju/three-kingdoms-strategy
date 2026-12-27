@@ -92,7 +92,7 @@ export const fireRange = (b: BattleState, u: BattleUnit) => (b.river?.defector &
 
 /** 화공선을 보낼 수 있는 배 칸 */
 export function fireTargets(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number }[] {
-  if (!b.river || b.river.wind !== 'se' || u.side !== 'defend' || !u.officerId) return [];
+  if (!b.river || b.river.wind !== 'se' || u.side !== 'defend' || !u.officerId || u.spent) return [];
   const range = fireRange(b, u);
   return b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined && dist(xy(b, i), { x, y }) <= range ? [xy(b, i)] : []));
 }

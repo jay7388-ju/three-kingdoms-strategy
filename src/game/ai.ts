@@ -10,7 +10,7 @@ import { nextRandom } from './random';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, forceOf, isRuler, type GameState } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
-import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_ATK } from './siege';
+import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_WORTH } from './siege';
 
 const DELEGATE_FOCUS = 0.75; // 맡긴 도시에서 중점에 맞는 명령을 내릴 확률
 const DELEGATE_RICH = 2600; // 맡긴 도시의 금이 이보다 많으면 비싼 일(병종 강화·성 개축)도 한다
@@ -117,7 +117,7 @@ export function attackRatio(s: GameState, from: City, to: City, officers: Office
   const e = enginesOf(from);
   // 실제 공성 승률이 높아서(9할 넘음) 성벽 부담은 절반만 따진다
   const wall = 1 + (wallStrength(to) - 1) * (e.ram + e.catapult > 0 ? 0.25 : 0.5);
-  const tierMul = officers.reduce((a, o) => a + TIER_ATK[tiersOf(from)[suggestType(o)] - 1], 0) / officers.length;
+  const tierMul = officers.reduce((a, o) => a + TIER_WORTH[tiersOf(from)[suggestType(o)] - 1], 0) / officers.length;
   return (attackPower(from, officers) * tierMul) / (defensePower(s, to) * wall);
 }
 

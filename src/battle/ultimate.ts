@@ -1,7 +1,6 @@
 // 9단계 2차: 명장 필살기. 전투마다 한 번, 쓰면 그날 행동을 마친다 (단기 돌파류는 한 번 더 움직인다)
-import { alive, checkEnd, earn, estimateDamage, hit, logBefore, targetsFrom } from './battle';
+import { alive, checkEnd, earn, estimateDamage, hit, logBefore, rangeOf, targetsFrom } from './battle';
 import { igniteUnder } from './river';
-import { UNIT_INFO } from './rules';
 import type { BattleState, BattleUnit } from './types';
 import { ULT_KIND } from '../game/officers';
 import { j } from '../game/josa';
@@ -10,7 +9,7 @@ type Rng = { seed: number };
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const foes = (b: BattleState, u: BattleUnit) => alive(b, u.side === 'attack' ? 'defend' : 'attack');
 
-export const canUltimate = (b: BattleState, u: BattleUnit) => !!u.ult && !u.ultUsed && !u.done && !u.routed && u.confused <= 0 && !b.result;
+export const canUltimate = (b: BattleState, u: BattleUnit) => !!u.ult && !u.ultUsed && !u.done && !u.spent && !u.routed && u.confused <= 0 && !b.result;
 
 /** 필살기 대상 (대상 없이 쓰는 필살기는 빈 목록) */
 export function ultTargets(b: BattleState, u: BattleUnit): BattleUnit[] {
@@ -18,7 +17,7 @@ export function ultTargets(b: BattleState, u: BattleUnit): BattleUnit[] {
   switch (u.ult.kind) {
     case 'smash': return targetsFrom(b, u).filter((t) => dist(t, u) === 1);
     case 'charge': return targetsFrom(b, u);
-    case 'volley': return foes(b, u).filter((t) => dist(t, u) <= Math.max(2, UNIT_INFO[u.type].range + 1) && dist(t, u) >= 1);
+    case 'volley': return foes(b, u).filter((t) => dist(t, u) <= Math.max(2, rangeOf(u) + 1) && dist(t, u) >= 1);
     case 'fire': return foes(b, u).filter((t) => dist(t, u) <= 3);
     default: return [];
   }
