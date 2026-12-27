@@ -51,7 +51,10 @@ describe('책사의 조언', () => {
     s.month = 9;
     c.troops = 20000;
     c.food = foodUpkeep(c) * 2;
+    c.gold = 0;
     expect(adviceFor(s).find((a) => a.id === `food-${c.id}`)).toMatchObject({ urgent: true, building: 'fields' });
+    c.gold = 3000; // 금이 있으면 병량을 살 수 있는 시장으로 보낸다
+    expect(adviceFor(s).find((a) => a.id === `food-${c.id}`)).toMatchObject({ urgent: true, building: 'market' });
     c.food = foodUpkeep(c) * 12;
     expect(adviceFor(s).some((a) => a.id === `food-${c.id}`)).toBe(false);
   });

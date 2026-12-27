@@ -4,19 +4,16 @@ import { j } from '../game/josa';
 import { foodUpkeep, type GameState } from '../game/state';
 import { CARGO, cargoText, incoming, type Cargo, type CargoKey } from '../game/transport';
 import { reachable, travelMonths, travelText } from '../game/travel';
-import { statLine } from './commandTargets';
 import { NumberInput } from './NumberInput';
+import { WhoSelect, leastNeeded } from './WhoSelect';
 
 export interface TransportPlan { officerId: string; to: string; cargo: Cargo }
-
-const total = (o: Officer) => Object.values(o.stats).reduce((a, b) => a + b, 0);
 
 /** 수송: 보낼 금·병량·병력을 정하고, 받을 도시와 맡을 장수를 골라 보낸다. plan은 책사의 조언이 미리 채워 준 값 */
 export function TransportPanel({ state, city, free, plan, onSend }: { state: GameState; city: City; free: Officer[]; plan?: TransportPlan; onSend: (p: TransportPlan) => void }) {
   const [cargo, setCargo] = useState<Cargo>(plan?.cargo ?? { gold: 0, food: 0, troops: 0 });
   const [to, setTo] = useState<string | null>(plan?.to ?? null);
-  // 누가 맡아도 결과가 같으니, 다른 일에 덜 아까운 장수를 먼저 골라 둔다
-  const list = [...free].sort((a, b) => total(a) - total(b));
+  const list = leastNeeded(free);
   const [who, setWho] = useState<string | null>(plan?.officerId ?? list[0]?.id ?? null);
   const ways = reachable(state, city);
   const way = ways.find((x) => x.city.id === to);
@@ -59,12 +56,7 @@ export function TransportPanel({ state, city, free, plan, onSend }: { state: Gam
           );
         })}
       </div>
-      <label className="cargo-who"><span>맡을 장수</span>
-        <select value={who ?? ''} onChange={(e) => setWho(e.target.value)}>
-          {list.map((o) => <option key={o.id} value={o.id}>{o.name} ({statLine(o)})</option>)}
-        </select>
-        <small>이번 달 명령을 하나 쓰고 도시에 남아요. 누가 맡아도 결과는 같아요.</small>
-      </label>
+      <WhoSelect list={list} value={who} onChange={setWho} />
       {!missing && <p className="cargo-sum">{text}<small> {travelText(travelMonths(way!.steps))}</small></p>}
       <button className="move-go" disabled={!!missing} onClick={() => onSend({ officerId: who!, to: to!, cargo })}>
         {missing ?? `${j(way!.city.name, '으로')} 보내기`}
