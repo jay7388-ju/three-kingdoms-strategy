@@ -4,6 +4,7 @@ import { terrainProfile } from '../data/terrain';
 import { createBattle, distanceField } from './battle';
 import { LAYOUT_NAME, makeField, START_X, type LayoutId } from './maps';
 import { BATTLE } from './rules';
+import { SKY_NAME, skyOf, themeOf, THEMES } from '../render/fieldTheme';
 
 const cities = SCENARIOS[0].cities;
 const field = (c: (typeof cities)[number], want?: LayoutId) => makeField(c.id, terrainProfile(c.x, c.y), want);
@@ -16,6 +17,14 @@ describe('공성전 전장', () => {
     const of = new Map(cities.map((c) => [c.id, field(c).layout]));
     const roads = cities.flatMap((c) => c.neighbors.filter((n) => n > c.id).map((n) => of.get(c.id) === of.get(n)));
     expect(roads.filter(Boolean).length / roads.length).toBeLessThan(0.1);
+  });
+  it('지형 틀과 땅 겉모습이 둘 다 같은 도시는 없고, 하늘은 싸움마다 달라진다', () => {
+    const themes = cities.map((c) => themeOf(c.id, terrainProfile(c.x, c.y).region));
+    expect(new Set(themes).size).toBe(Object.keys(THEMES).length);
+    expect(new Set(cities.map((c, i) => `${field(c).layout} ${themes[i]}`)).size).toBe(cities.length);
+    const skies = Array.from({ length: 360 }, (_, i) => skyOf('ye', 189 + Math.floor(i / 12), 1 + (i % 12), i % 12 > 9));
+    expect(new Set(skies).size).toBe(Object.keys(SKY_NAME).length);
+    expect(skyOf('ye', 190, 3, false)).toBe(skyOf('ye', 190, 3, false));
   });
   it('어느 도시에 어느 틀을 써도 공격군과 지원군이 본성까지 갈 수 있다', () => {
     for (const c of cities) for (const id of Object.keys(LAYOUT_NAME) as LayoutId[]) {
