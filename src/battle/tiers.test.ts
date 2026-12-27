@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attackUnit, createBattle, endBattleTurn, estimateDamage, forecast, moveUnit, rangeCells, reachable, runAI, strikeCells, targetsFrom } from './battle';
-import { TIER, UNIT_INFO } from './rules';
+import { TIER } from './rules';
 import { availableTactics, duelTargets } from './tactics';
 import type { BattleUnit, UnitType } from './types';
 
@@ -90,7 +90,7 @@ describe('병종 단계의 고유 능력', () => {
     const u = n.units[0];
     expect(n.units[1].troops).toBeLessThan(5000);
     expect(u.done).toBe(true);
-    expect(Math.abs(u.x - 8) + Math.abs(u.y - 5)).toBeGreaterThan(UNIT_INFO.spear.range);
+    expect(Math.abs(u.x - 8) + Math.abs(u.y - 5)).toBe(1 + TIER.againMove); // 창끝이 약해지는 거리로 물러선다
     expect(steps.length).toBe(2); // 치는 장면과 물러나는 장면
   });
 
