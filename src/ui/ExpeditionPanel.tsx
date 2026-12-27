@@ -11,6 +11,8 @@ import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExped
 import { reliefSources } from '../game/relief';
 import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
 import { NumberInput } from './NumberInput';
+import { SameTroops } from './SameTroops';
+import { troopsAfterToggle } from './evenTroops';
 
 interface Props {
   state: GameState;
@@ -36,6 +38,9 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
     return Object.fromEntries(ready.map((o) => [o.id, { on: top.includes(o), type: suggestType(o), troops: Math.max(MIN_UNIT_TROOPS, each) }]));
   });
 
+  /** 「모두 같게」로 맞춘 숫자. 한 부대만 따로 고치면 0으로 풀린다 */
+  const [same, setSame] = useState(0);
+
   const picks: ExpeditionPick[] = Object.entries(picked).filter(([, v]) => v.on).map(([id, v]) => ({ officerId: id, type: v.type, troops: v.troops }));
   const total = picks.reduce((a, p) => a + p.troops, 0);
   const why = target ? canExpedition(state, city.id, target, picks) : '공격할 이웃 도시가 없다';
@@ -46,17 +51,23 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
 
   const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
 
-  const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) =>
+  const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) => {
+    if ('troops' in patch) setSame(0);
     setPicked((p) => {
       const next = { ...p, [id]: { ...p[id], ...patch } };
-      // 출진 장수를 넣거나 빼면 병력을 다시 고르게 나눈다
+      // 출진 장수를 넣거나 빼면 병력을 다시 고르게 나눈다 (모두 같게 맞춘 숫자가 있으면 그대로 둔다)
       if ('on' in patch) {
         const on = Object.keys(next).filter((k) => next[k].on);
-        const each = Math.max(MIN_UNIT_TROOPS, Math.floor((city.troops * 0.9) / Math.max(1, on.length) / 100) * 100);
+        const each = troopsAfterToggle(same, city.troops, city.troops * 0.9, on.length);
         for (const k of on) next[k] = { ...next[k], troops: each };
       }
       return next;
     });
+  };
+  const setAll = (troops: number) => {
+    setSame(troops);
+    setPicked((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.on ? { ...v, troops } : v])));
+  };
 
   return (
     <div className="expedition">
@@ -68,6 +79,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
       </label>
       {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />
         성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}{helpers.length > 0 && <><br />지원군: {helpers.map((h) => h.city.name).join(', ')}에서 {helpers[0].day}일째부터 올 수 있어요</>}</p>}
+      <SameTroops values={picks.map((p) => p.troops)} available={city.troops} onSet={setAll} />
       <ul className="exp-list">
         {ready.map((o) => {
           const v = picked[o.id];

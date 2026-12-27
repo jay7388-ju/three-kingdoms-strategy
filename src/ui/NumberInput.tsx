@@ -6,16 +6,18 @@ interface Props {
   label: string;
   /** 위·아래 화살표 키로 바꾸는 크기 */
   step?: number;
+  /** 비어 있을 때 보이는 글자 */
+  placeholder?: string;
 }
 
 /**
  * 병력·금·병량을 적는 칸. 0이면 비워 두어, 다 지우고 새 숫자를 바로 적을 수 있다.
  * type=number는 지운 자리에 0이 남고 '05000'처럼 보여서 쓰지 않는다.
  */
-export function NumberInput({ value, onChange, label, step = 100 }: Props) {
+export function NumberInput({ value, onChange, label, step = 100, placeholder = '0' }: Props) {
   return (
     <input
-      type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" className="num" aria-label={label} placeholder="0"
+      type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" className="num" aria-label={label} placeholder={placeholder}
       value={value || ''}
       onFocus={(e) => e.target.select()}
       onChange={(e) => onChange(readCount(e.target.value))}

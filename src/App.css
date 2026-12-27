@@ -67,6 +67,8 @@
 .expedition h3 { margin-top: 0; }
 .expedition select, .expedition input.num { font-family: inherit; font-size: 14px; padding: 2px 4px; }
 .expedition input.num { width: 80px; }
+.same-troops { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 10px 0 4px; padding: 6px 8px; border: 1px solid #2b252033; border-radius: 4px; background: #f1e6cf88; font-size: 14px; }
+.same-troops > span { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .exp-list { list-style: none; padding: 0; margin: 8px 0; }
 .exp-list li { padding: 4px 0; border-bottom: 1px dashed #2b252033; font-size: 14px; }
 .exp-list li .row { display: flex; gap: 6px; align-items: center; margin: 4px 0 2px 22px; }
