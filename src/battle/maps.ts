@@ -6,29 +6,30 @@ import { BATTLE, moveCost } from './rules';
 import type { Terrain } from './types';
 
 type Rng = { seed: number };
-export type LayoutId = 'river' | 'bend' | 'diagonal' | 'delta' | 'valley' | 'lake' | 'coast' | 'gorge' | 'pass' | 'fort' | 'woods' | 'ponds' | 'terrace' | 'open';
+export type LayoutId = 'river' | 'bend' | 'diagonal' | 'delta' | 'valley' | 'lake' | 'coast' | 'gorge' | 'pass' | 'fort' | 'woods' | 'ponds' | 'terrace' | 'open' | 'island' | 'fork' | 'riverside' | 'maze' | 'basin' | 'twin';
 export interface Field { tiles: Terrain[]; keep: { x: number; y: number }; layout: LayoutId }
 
 export const LAYOUT_NAME: Record<LayoutId, string> = {
   river: '강 건너 성', bend: '강이 감싼 성', diagonal: '비껴 흐르는 강', delta: '두 갈래 강', valley: '물길 골짜기', lake: '호숫가 성', coast: '바닷가 성',
   gorge: '좁은 협곡', pass: '갈라진 고갯길', fort: '산에 기댄 성', woods: '숲속 오솔길', ponds: '늪과 못', terrace: '층층 언덕', open: '너른 들판',
+  island: '물로 둘러싼 성', fork: '갈라지는 강', riverside: '굽은 강변', maze: '바위 미로', basin: '산에 갇힌 분지', twin: '쌍봉우리',
 };
 
 /** 도시마다 어울리는 틀. 이웃한 도시끼리 되도록 다르게 했다 */
 const CITY_LAYOUT: Record<string, LayoutId> = {
-  beiping: 'pass', xiangping: 'woods', nanpi: 'ponds', ye: 'open', pingyuan: 'woods', beihai: 'coast', jinyang: 'valley',
-  luoyang: 'bend', changan: 'diagonal', tianshui: 'gorge', wuwei: 'fort', chenliu: 'river', puyang: 'delta', xuchang: 'open',
-  runan: 'ponds', xiaopei: 'terrace', xiapi: 'ponds', shouchun: 'diagonal', lujiang: 'lake', wan: 'terrace', xiangyang: 'bend',
-  jiangling: 'delta', jiangxia: 'river', changsha: 'diagonal', lingling: 'valley', guiyang: 'pass', jianye: 'bend', wu: 'delta',
-  kuaiji: 'coast', yuzhang: 'lake', hanzhong: 'gorge', chengdu: 'river', jiangzhou: 'bend', yongan: 'valley', jianning: 'fort', nanhai: 'woods',
+  beiping: 'pass', xiangping: 'woods', nanpi: 'ponds', ye: 'open', pingyuan: 'twin', beihai: 'coast', jinyang: 'valley',
+  luoyang: 'bend', changan: 'diagonal', tianshui: 'gorge', wuwei: 'maze', chenliu: 'river', puyang: 'fork', xuchang: 'open',
+  runan: 'ponds', xiaopei: 'terrace', xiapi: 'ponds', shouchun: 'diagonal', lujiang: 'lake', wan: 'terrace', xiangyang: 'island',
+  jiangling: 'delta', jiangxia: 'river', changsha: 'fork', lingling: 'valley', guiyang: 'pass', jianye: 'bend', wu: 'delta',
+  kuaiji: 'coast', yuzhang: 'lake', hanzhong: 'basin', chengdu: 'riverside', jiangzhou: 'island', yongan: 'valley', jianning: 'fort', nanhai: 'twin',
 };
 
 /** 표에 없는 도시: 땅에 맞는 틀 가운데 하나 */
 function fitting(p: FieldProfile): LayoutId[] {
   if (p.lake) return ['lake'];
-  if (p.river > 0) return p.mountains >= 2 ? ['valley', 'gorge', 'diagonal'] : ['river', 'bend', 'diagonal', 'delta'];
+  if (p.river > 0) return p.mountains >= 2 ? ['valley', 'gorge', 'diagonal'] : ['river', 'bend', 'diagonal', 'delta', 'island', 'fork', 'riverside'];
   if (p.coast) return ['coast'];
-  if (p.mountains >= 1) return ['gorge', 'pass', 'fort'];
+  if (p.mountains >= 1) return ['gorge', 'pass', 'fort', 'maze', 'basin', 'twin'];
   return p.forest >= 2 ? ['woods', 'terrace'] : ['open', 'ponds', 'terrace', 'woods'];
 }
 
@@ -180,6 +181,54 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       for (let i = 0; i < 4; i++) clump('forest', 6);
       for (let i = 0; i < 3; i++) clump('hill', 6);
       if (profile.mountains) edgeRidge(nextRandom(r) < 0.5);
+      break;
+  }
+  const bridge = (x0: number, x1: number, y0: number, y1: number) => rect(x0, y0, x1, y1, 'plain');
+  switch (layout) {
+    case 'island': { // 해자가 성을 빙 두른다. 다리 넷
+      scatter(4);
+      if (profile.mountains) edgeRidge(true);
+      const x0 = wide ? 11 : 12;
+      rect(x0, 2, 12, 12, 'river'); rect(12, 2, W - 1, 2, 'river'); rect(12, 12, W - 1, 12, 'river');
+      for (const [a, b] of [[4, 6], [8, 10]]) { const y = randInt(r, a, b); bridge(x0, 12, y, y); }
+      for (const y of [2, 12]) { const x = randInt(r, 14, 17); bridge(x, x, y, y); }
+      break;
+    }
+    case 'fork': // 위에서 온 강이 가운데서 두 갈래로 갈라진다
+      keepY = 4;
+      scatter(3);
+      stream(() => 10, 2, [[1, 3], [5, 6]], 0, 7);
+      stream((y) => 10 - Math.floor((y - 7) * 0.8), 2, [[9, 12]], 8);
+      stream((y) => 10 + Math.floor((y - 7) * 0.7), 2, [[9, 12]], 8);
+      break;
+    case 'riverside': // 길 한쪽을 따라 흐르다 위로 꺾이는 강, 맞은쪽은 산
+      keepY = 8;
+      scatter(3);
+      massif(false, 5, 13, (x) => 1 + Number(x > 6 && x < 12) + Number(profile.mountains > 0 && x > 7 && x < 11));
+      rect(START_X + 1, 4, 11, wide ? 5 : 4, 'river'); rect(11, 0, wide ? 12 : 11, wide ? 5 : 4, 'river');
+      for (const [a, b] of [[4, 5], [7, 9]]) { const x = randInt(r, a, b); bridge(x, x, 4, 5); }
+      { const y = randInt(r, 1, 2); bridge(11, 12, y, y); }
+      break;
+    case 'maze': // 바위 기둥이 엇갈려 서 있다
+      scatter(2);
+      for (let k = 0; k < 3; k++) for (let y = k % 2 ? -1 : 1; y < H; y += 5) rect(4 + k * 4, y, 5 + k * 4, y + 2, 'mountain');
+      for (let i = 0; i < 4; i++) clump('hill', 3);
+      break;
+    case 'basin': // 산이 둥글게 두른 분지를 지나간다. 문은 사방에 하나씩
+      scatter(3);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const d = Math.hypot((x - 8.5) / 5, (y - 7) / 6);
+        if (d > 0.78 && d < 1.08) set(x, y, 'mountain');
+      }
+      bridge(3, 5, 6, 8); bridge(12, 14, 6, 8); bridge(8, 9, 0, 3); bridge(8, 9, 11, 14);
+      if (profile.river) stream(() => 9, 1, [[4, 6], [8, 10]]);
+      break;
+    case 'twin': // 두 봉우리 사이의 길과 바깥 길 둘
+      scatter(3);
+      for (const cy of [3, 11]) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x - 9, (y - cy) * 1.2);
+        if (d <= 2.3) set(x, y, 'mountain'); else if (d <= 3.4) set(x, y, 'hill');
+      }
       break;
   }
   if (profile.coast && layout !== 'coast') for (let x = 3; x < W - 5; x++) set(x, H - 1, 'river');

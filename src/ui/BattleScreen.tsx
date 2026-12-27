@@ -32,6 +32,7 @@ const afterBattle = (s: GameState) => {
 import { j } from '../game/josa';
 import { SKILLS, type SkillId } from '../game/growth';
 import { LAYOUT_NAME } from '../battle/maps';
+import { SKY_NAME, skyOf, themeOf, THEMES } from '../render/fieldTheme';
 import { describeProfile, terrainProfile } from '../data/terrain';
 
 /** 적의 차례에 보여 줄 한 장면: 부대 하나가 움직인 뒤의 전장 */
@@ -274,7 +275,12 @@ export function BattleScreen({ state, setState }: Props) {
 
   const colors = useMemo(() => ({ attack: hex(atk?.color), defend: hex(def?.color), forces: Object.fromEntries(state.forces.map((f) => [f.id, hex(f.color)])) }), [atk?.color, def?.color, state.forces]);
 
-  const look = useMemo(() => ({ region: terrainProfile(city.x, city.y).region, season: seasonOf(state.month) as Season }), [city.x, city.y, state.month]);
+  const look = useMemo(() => {
+    const { region } = terrainProfile(city.x, city.y), season = seasonOf(state.month) as Season;
+    const snowy = season === '겨울' && region !== 'south' && region !== 'basin';
+    // 결전은 이야기에 맞춘 땅과 하늘이 따로 있다
+    return b.setpiece ? { region, season } : { region, season, theme: themeOf(city.id, region), sky: skyOf(city.id, state.year, state.month, snowy) };
+  }, [city.id, city.x, city.y, state.year, state.month, b.setpiece]);
 
   const attackName = b.setpiece?.attackerName ?? atk?.name ?? '공격군';
   const defendName = b.setpiece?.defenderName ?? def?.name ?? '수비군';
@@ -324,7 +330,7 @@ export function BattleScreen({ state, setState }: Props) {
           <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
           {sel && !busy && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
           {b.depot && <DepotLine b={b} mine={mySide} />}
-          {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}</p>}
+          {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}{look.theme && look.sky ? <><br />땅: {THEMES[look.theme].name} · 하늘: {SKY_NAME[look.sky]}</> : null}</p>}
           {b.fort && <FortLine b={b} />}
           {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
           {!busy && helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}

@@ -9,6 +9,7 @@ import { TYPE_COLOR, unitIconSvg } from './unitIcon';
 import { rangeOf } from '../battle/battle';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
+import { SKY_TINT, type SkyId } from './fieldTheme';
 import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
 
 const T = 52; // 칸 크기
@@ -527,6 +528,40 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: gold ? 2 : 1, color: gold ? 0xf2c94c : INK });
 }
 
+/** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
+function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step: (dt: number) => void } {
+  const node = new Container();
+  node.eventMode = 'none';
+  const bits: { g: Graphics | Sprite; vx: number; vy: number }[] = [];
+  const add = (g: Graphics | Sprite, vx: number, vy: number) => { g.position.set(Math.random() * w, Math.random() * h); node.addChild(g); bits.push({ g, vx, vy }); };
+  if (sky === 'rain') for (let i = 0; i < 110; i++) add(new Graphics().moveTo(0, 0).lineTo(-3, 15).stroke({ width: 1.3, color: 0xe4eef8, alpha: 0.4 }), -3, 15);
+  if (sky === 'snow') for (let i = 0; i < 90; i++) add(new Graphics().circle(0, 0, 1.4 + Math.random() * 2).fill({ color: 0xffffff, alpha: 0.8 }), -0.3 - Math.random() * 0.6, 0.7 + Math.random() * 0.8);
+  if (sky === 'fog') {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d')!, grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(240,244,246,.42)'); grad.addColorStop(1, 'rgba(240,244,246,0)');
+    g.scale(2, 1); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    const t = Texture.from(c);
+    for (let i = 0; i < 12; i++) { const s = new Sprite(t); s.anchor.set(0.5); s.scale.set(1.5 + Math.random() * 1.2); add(s, 0.12 + Math.random() * 0.2, 0); }
+  }
+  const mask = new Graphics().rect(0, 0, w, h).fill(0xffffff);
+  if (bits.length) { node.addChild(mask); node.mask = mask; }
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pad = sky === 'fog' ? 440 : 16;
+  return {
+    node,
+    step: (dt) => {
+      if (still) return;
+      for (const { g, vx, vy } of bits) {
+        g.x += vx * dt; g.y += vy * dt;
+        if (g.x > w + pad) g.x = -pad; else if (g.x < -pad) g.x = w + pad;
+        if (g.y > h + 16) g.y = -16;
+      }
+    },
+  };
+}
+
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
@@ -570,6 +605,14 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const works = new Container();
       const fort = new Graphics();
       world.addChild(works, fort);
+      // 하늘: 땅과 성에만 빛을 입히고, 비·눈은 부대 위로, 안개는 부대 아래로 옅게 지나간다
+      const sky = propsRef.current.look.sky ?? 'clear';
+      if (sky !== 'clear') {
+        const tint = new Graphics().rect(0, 0, b0.width * T, b0.height * T).fill(SKY_TINT[sky]);
+        tint.blendMode = 'multiply';
+        world.addChild(tint);
+      }
+      const weather = makeWeather(sky, b0.width * T, b0.height * T);
       const over = new Graphics();
       const ring = new Graphics();
       const units = new Container();
@@ -577,7 +620,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const tags = new Container();
       const tips = new Container();
       const fx = new Container();
-      world.addChild(over, ring, units, tags, tips, fx);
+      world.addChild(...(sky === 'fog' ? [weather.node, over, ring, units] : [over, ring, units, weather.node]), tags, tips, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
         if (dragged) return; // 전장을 끌던 손을 뗀 것은 칸을 고른 것이 아니다
@@ -685,6 +728,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
         const dt = tk.deltaTime * (getSettings().speed === 2 ? 2.2 : 1); // 빠르게: 연출을 두 배 남짓 빨리
+        weather.step(tk.deltaTime);
         for (const [id, t] of tokens) {
           const k = 1 - Math.pow(0.82, dt);
           t.node.x += (t.tx - t.node.x) * k;
