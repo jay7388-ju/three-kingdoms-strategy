@@ -831,6 +831,11 @@ html, body { overflow-x: clip; }
 /* 전투 지도 위의 양쪽 총 병력 */
 .map-wrap.battle { flex-direction: column; }
 .map-wrap.battle .map-host { min-height: 0; }
+.battle-host { position: relative; }
+.battle-canvas { position: absolute; inset: 0; overflow: hidden; }
+.battle-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.battle-zoom button { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; border-radius: 50%; border: 1px solid #c9a24a; background: #2b2520cc; color: #f3e9d2; cursor: pointer; }
+.battle-zoom button:disabled { opacity: .4; cursor: default; }
 .troop-totals { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; padding: 8px 16px 9px; background: #1c1612; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
 .troop-totals p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; font-size: 15px; }
 .troop-totals p.defend { justify-content: flex-end; }
@@ -884,7 +889,7 @@ html, body { overflow-x: clip; }
 /* 세운 휴대폰: 전장 그림에 딱 맞춰 위아래 빈 띠를 없앤다 */
 @media (max-width: 900px) and (orientation: portrait) {
   .map-wrap.battle { height: auto; }
-  .map-wrap.battle .map-host { flex: none; width: 100%; aspect-ratio: 856 / 648; max-height: 58dvh; }
+  .map-wrap.battle .map-host { flex: none; width: 100%; aspect-ratio: 1064 / 804; max-height: 58dvh; }
 }
 /* 긴 세력 이름은 줄이고, 병력 숫자는 한 줄에 */
 @media (max-width: 900px) {

@@ -1,3 +1,5 @@
+import type { LayoutId } from './maps';
+
 export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship' | 'cliff';
 export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
@@ -105,6 +107,7 @@ export interface BattleState {
   cityId: string; // 공격 대상 도시
   cityDefense: number;
   keep: { x: number; y: number }; // 본성 칸
+  layout?: LayoutId; // 공성전 전장의 틀 (예전 저장에는 없다)
   log: string[];
   captured: Capture[]; // 전투 중 사로잡은 장수
   lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토

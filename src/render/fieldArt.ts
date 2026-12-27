@@ -284,7 +284,7 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
   const farms: { x: number; y: number; w: number; h: number }[] = [];
   const pass = b.setpiece?.id === 'hulao';
   if (!pass) for (const [w, h] of look.region === 'arid' || look.region === 'plateau' ? [[2, 1]] : [[2, 2], [2, 1]]) {
-    const f = pick(w, h, (x, y) => -Math.abs(x - 11) * 0.35 - roadDist(x, y) * 0.4);
+    const f = pick(w, h, (x, y) => -Math.abs(x - W * 0.7) * 0.35 - roadDist(x, y) * 0.4);
     if (f) farms.push({ x: f[0], y: f[1], w, h });
   }
   const villages: Pt[] = [];

@@ -9,12 +9,12 @@ import { toughen } from './soloScore';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 export const HULAO = {
-  maxDays: 18,
+  maxDays: 19,
   gate: 300,
   wall: 1500,
   /** 연합군은 동탁군의 몇 배까지 */
-  ratio: { coalition: { easy: 1.3, normal: 1.17, hard: 1.08 }, dongzhuo: { easy: 1.08, normal: 1.17, hard: 1.3 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
-  soloDefend: { easy: 0.88, normal: 0.96, hard: 1.04 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
+  ratio: { coalition: { easy: 1.1, normal: 0.99, hard: 0.96 }, dongzhuo: { easy: 1.08, normal: 1.17, hard: 1.3 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
+  soloDefend: { easy: 0.84, normal: 0.88, hard: 0.99 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
 };
 const LEAGUE = ['liubei', 'caocao', 'sunjian', 'yuanshao', 'gongsunzan', 'yuanshu', 'taoqian'];
 const officer = (s: GameState, id: string) => s.officers.find((o) => o.id === id);

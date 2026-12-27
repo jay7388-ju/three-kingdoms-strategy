@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
 import { getSettings, play } from '../audio/sound';
 import { unitSprite, type SpriteInput } from './unitSprite';
@@ -11,6 +11,7 @@ import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
 
 const T = 52; // 칸 크기
+const MAX_ZOOM = 3.2; // 전장 전체가 보이는 크기의 몇 배까지
 const INK = 0x2b2520;
 const TITLE_FONT = '"Song Myung", "Noto Serif KR", serif';
 
@@ -509,7 +510,10 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number> } | null>(null);
   const textScale = useRef(1);
+  const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
+  const [zoomed, setZoomed] = useState(false);
   const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
+  const offRef = useRef(() => {});
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
   useEffect(() => {
@@ -553,23 +557,94 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       world.addChild(over, ring, units, tags, tips, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
+        if (dragged) return; // 전장을 끌던 손을 뗀 것은 칸을 고른 것이 아니다
         const p = world.toLocal(e.global);
         const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
         const b = propsRef.current.battle;
         if (x >= 0 && y >= 0 && x < b.width && y < b.height) propsRef.current.onTile(x, y);
       });
+      // 카메라: 처음에는 전장 전체를 보이고, 두 손가락·휠·단추로 키우고 끌어서 옮긴다
+      const cam = camRef.current;
+      let dragged = false;
+      const place = (x: number, y: number) => {
+        const s = world.scale.x, w = b0.width * T * s, h = b0.height * T * s;
+        // 화면보다 작은 쪽은 가운데에, 큰 쪽은 가장자리까지만
+        const keep = (v: number, size: number, screen: number) => (size + 24 * s <= screen + 1 ? (screen - size) / 2 : Math.min(12 * s, Math.max(screen - size - 12 * s, v)));
+        world.position.set(keep(x, w, app.screen.width), keep(y, h, app.screen.height));
+      };
+      /** 화면의 (px, py)를 붙잡은 채 크기를 바꾼다 */
+      const zoomTo = (z: number, px: number, py: number) => {
+        const x = (px - world.x) / world.scale.x, y = (py - world.y) / world.scale.y;
+        cam.zoom = Math.min(MAX_ZOOM, Math.max(1, z));
+        if (cam.zoom < 1.02) cam.zoom = 1;
+        fit();
+        place(px - x * world.scale.x, py - y * world.scale.y);
+        setZoomed(cam.zoom > 1);
+      };
+      cam.by = (k) => {
+        zoomTo(cam.zoom * k, app.screen.width / 2, app.screen.height / 2);
+        // 단추로 키우면 고른 부대가 보이는 쪽으로
+        const { battle: b, highlight: h } = propsRef.current;
+        const u = k > 1 ? b.units.find((v) => v.id === h.selected) : undefined;
+        if (u) cam.show((u.x + 0.5) * T, (u.y + 0.5) * T);
+      };
+      cam.show = (x, y) => {
+        if (cam.zoom <= 1) return;
+        const s = world.scale.x, sx = world.x + x * s, sy = world.y + y * s, m = T * 1.5 * s;
+        if (sx > m && sy > m && sx < app.screen.width - m && sy < app.screen.height - m) return; // 이미 잘 보인다
+        place(app.screen.width / 2 - x * s, app.screen.height / 2 - y * s);
+      };
       const fit = () => {
         const b = propsRef.current.battle;
-        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24));
+        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24)) * cam.zoom;
         world.scale.set(s);
         // 좁은 화면에서는 전장이 작아지므로 글자를 키워 읽히게 한다
         textScale.current = Math.min(1.75, Math.max(1, 0.82 / s));
         for (const t of tokens.values()) t.tag.scale.set(textScale.current);
         for (const c of tips.children) c.scale.set(textScale.current);
-        world.position.set((app.screen.width - b.width * T * s) / 2, (app.screen.height - b.height * T * s) / 2);
+        place(world.x, world.y);
       };
       fit();
       app.renderer.on('resize', fit);
+      const fingers = new Map<number, { x: number; y: number }>();
+      const at = (ev: MouseEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+      let grab: { x: number; y: number; wx: number; wy: number } | null = null, pinch: { d: number; zoom: number } | null = null;
+      const hold = () => {
+        const [p, q] = [...fingers.values()];
+        pinch = p && q ? { d: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)), zoom: cam.zoom } : null;
+        grab = p && !q ? { ...p, wx: world.x, wy: world.y } : null;
+      };
+      app.canvas.addEventListener('pointerdown', (ev) => {
+        if (!fingers.size) dragged = false;
+        fingers.set(ev.pointerId, at(ev));
+        if (fingers.size > 1) dragged = true;
+        hold();
+      });
+      const drag = (ev: PointerEvent) => {
+        if (!fingers.has(ev.pointerId)) return;
+        const p = at(ev);
+        fingers.set(ev.pointerId, p);
+        const [a, c] = [...fingers.values()];
+        if (pinch && c) zoomTo(pinch.zoom * (Math.hypot(a.x - c.x, a.y - c.y) / pinch.d), (a.x + c.x) / 2, (a.y + c.y) / 2);
+        else if (grab && cam.zoom > 1) {
+          if (Math.hypot(p.x - grab.x, p.y - grab.y) > 8) dragged = true;
+          if (dragged) place(grab.wx + p.x - grab.x, grab.wy + p.y - grab.y);
+        }
+      };
+      const lift = (ev: PointerEvent) => { if (fingers.delete(ev.pointerId)) hold(); };
+      window.addEventListener('pointermove', drag);
+      window.addEventListener('pointerup', lift);
+      window.addEventListener('pointercancel', lift);
+      offRef.current = () => {
+        window.removeEventListener('pointermove', drag);
+        window.removeEventListener('pointerup', lift);
+        window.removeEventListener('pointercancel', lift);
+      };
+      app.canvas.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const p = at(ev);
+        zoomTo(cam.zoom * Math.exp(-ev.deltaY * 0.0015), p.x, p.y);
+      }, { passive: false });
       // 파란 칸에 마우스를 올리면 거기서 칠 수 있는 범위를 미리 보여 준다 (손가락은 올릴 수 없으니 뺀다)
       const hover = (key: string | null) => {
         if (hoverRef.current === key) return;
@@ -664,6 +739,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     })();
     return () => {
       destroyed = true;
+      offRef.current();
       layersRef.current = null;
       tokens.clear();
       prevRef.current = null;
@@ -673,6 +749,15 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
   useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile }; draw(); });
+
+  // 키워서 볼 때는 고른 부대나 지금 움직이는 적이 화면 밖에 있지 않게 한다
+  const focus = battle.units.find((u) => u.id === highlight.selected && !u.routed);
+  const focusAt = focus ? `${focus.x},${focus.y}` : null;
+  useEffect(() => {
+    if (!focusAt) return;
+    const [x, y] = focusAt.split(',').map(Number);
+    camRef.current.show((x + 0.5) * T, (y + 0.5) * T);
+  }, [focusAt, highlight.selected]);
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
@@ -915,6 +1000,14 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     };
   }
 
-  return <div ref={hostRef} className="map-host" />;
+  return (
+    <div className="map-host battle-host">
+      <div ref={hostRef} className="battle-canvas" />
+      <div className="battle-zoom">
+        <button aria-label="전장 크게 보기" title="크게 (휠이나 두 손가락으로도 돼요)" onClick={() => camRef.current.by(1.5)}>＋</button>
+        <button aria-label="전장 작게 보기" title="작게" disabled={!zoomed} onClick={() => camRef.current.by(1 / 1.5)}>－</button>
+      </div>
+    </div>
+  );
 }
 

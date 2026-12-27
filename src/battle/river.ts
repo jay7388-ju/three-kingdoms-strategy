@@ -12,30 +12,31 @@ const xy = (b: BattleState, i: number) => ({ x: i % b.width, y: Math.floor(i / b
 export type RiverPlan = UnitPlan & Pick<BattleUnit, 'forceId' | 'homeCityId' | 'naval' | 'atkMul'> & { moraleBonus?: number };
 
 /** 자리: 북군은 배 위, 남군은 나루와 본영 */
-const NORTH_SPOTS = [[5, 6], [5, 4], [5, 8], [4, 5], [4, 7], [4, 3]];
-const SOUTH_SPOTS = [[12, 6], [12, 2], [12, 9], [14, 6], [13, 3], [13, 7]];
+const NORTH_SPOTS = [[6, 7], [6, 5], [6, 9], [5, 6], [5, 8], [5, 4]];
+const SOUTH_SPOTS = [[15, 7], [15, 3], [15, 11], [18, 7], [16, 4], [16, 8]];
 
 /** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 셋)과 본영 */
 export function riverField(linked: boolean): { tiles: Terrain[]; keep: { x: number; y: number } } {
   const { width: W, height: H } = BATTLE;
   const tiles: Terrain[] = Array(W * H).fill('water');
   const set = (x: number, y: number, t: Terrain) => { tiles[y * W + x] = t; };
-  const landings = [2, 6, 9];
+  const landings = [3, 7, 11];
   for (let y = 0; y < H; y++) {
     set(0, y, 'plain');
-    set(1, y, y < 2 || y > 9 ? 'forest' : 'plain');
-    for (let x = 2; x <= 5; x++) {
-      const corner = (x === 5 || x === 2) && (y === 1 || y === 10);
-      if (y >= 1 && y <= 10 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
+    set(1, y, 'plain');
+    set(2, y, y < 3 || y > 11 ? 'forest' : 'plain');
+    for (let x = 3; x <= 6; x++) {
+      const corner = (x === 6 || x === 3) && (y === 2 || y === 12);
+      if (y >= 2 && y <= 12 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
     }
     // 남안: 물가는 절벽이고 나루로만 오른다
-    set(11, y, landings.includes(y) ? 'plain' : 'mountain');
-    for (let x = 12; x < W; x++) set(x, y, 'plain');
+    set(14, y, landings.includes(y) ? 'plain' : 'mountain');
+    for (let x = 15; x < W; x++) set(x, y, 'plain');
   }
-  for (const [x, y] of [[12, 0], [13, 0], [14, 1], [12, 4], [13, 10], [12, 11], [15, 11], [14, 10]]) set(x, y, 'forest');
-  for (const [x, y] of [[13, 4], [13, 8], [15, 3], [12, 8]]) set(x, y, 'hill');
+  for (const [x, y] of [[15, 0], [16, 0], [18, 1], [15, 5], [16, 12], [15, 14], [19, 14], [18, 13], [19, 10]]) set(x, y, 'forest');
+  for (const [x, y] of [[16, 5], [16, 9], [19, 4], [15, 9], [17, 11]]) set(x, y, 'hill');
   for (const [x, y] of NORTH_SPOTS) set(x, y, 'ship'); // 북군은 모두 배 위에서 시작한다
-  const keep = { x: 14, y: 6 };
+  const keep = { x: 18, y: 7 };
   set(keep.x, keep.y, 'keep');
   return { tiles, keep };
 }
@@ -52,6 +53,7 @@ export function createRiverBattle(opts: {
 }): BattleState {
   const b = createBattle({ ...opts, cityDefense: 0, attackers: opts.north, defenders: opts.south });
   const { tiles, keep } = riverField(opts.river.linked);
+  delete b.layout;
   b.tiles = tiles;
   b.keep = keep;
   b.maxDays = RIVER.maxDays;
