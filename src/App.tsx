@@ -5,6 +5,7 @@ import { anySave, saveGame } from './game/save';
 import { SaveDialog } from './ui/SaveDialog';
 import { CastleScreen } from './ui/CastleScreen';
 import { TitleScreen } from './ui/TitleScreen';
+import { Toast, type ToastMsg } from './ui/Toast';
 import { SeasonBadge } from './ui/SeasonBadge';
 import { createGame, playerForce, type GameState } from './game/state';
 import { advanceMonth } from './game/turn';
@@ -47,7 +48,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [castle, setCastle] = useState<{ id: string; building?: BuildingId } | null>(null); // 성 안 화면에 들어간 도시 (와 먼저 열 건물)
   const [help, setHelp] = useState(false);
   const [coach, setCoach] = useState(0); // 처음 안내를 다시 켤 때마다 하나씩 오른다
-  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  const [toast, setToast] = useState<ToastMsg | null>(null);
   // 주소에 ?debug를 붙이면 콘솔에서 window.__state로 상태를 볼 수 있다 (자동 테스트용)
   useEffect(() => {
     if (location.search.includes('debug')) Object.assign(window, { __state: state, __setState: setState });
@@ -84,6 +85,20 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     return c.forceId === player.id && !c.delegated; // 맡긴 도시의 장수는 세지 않는다
   }).length;
 
+  // 사건 창은 지도에만 뜬다. 닫지 않고 달을 넘기면 창이 쌓여 닫아도 또 나오므로, 먼저 보게 한다
+  const eventOpen = (state.eventQueue ?? []).length > 0;
+  const endTurn = () => {
+    if (eventOpen) { setCastle(null); return; }
+    play('turn');
+    const next = advanceMonth(state);
+    setState(next);
+    saveGame(next, 'auto');
+    const ended = delegationEndedMessage(state, next);
+    setToast(ended ? { text: ended, ok: true } : null);
+    if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null);
+    if (next.eventQueue?.length) setCastle(null); // 성 안에 있었으면 지도로 나와 사건을 본다
+  };
+
   const onResult = (r: CommandResult) => {
     setState(r.state);
     setToast({ text: r.message, ok: r.ok });
@@ -117,22 +132,22 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         {!solo && <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>}
         {!solo && <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>}
-        {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome} onClick={() => { play('turn'); const next = advanceMonth(state); setState(next); saveGame(next, 'auto'); const ended = delegationEndedMessage(state, next); setToast(ended ? { text: ended, ok: true } : null); if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null); }}>턴 종료</button>}
+        {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome || (eventOpen && !castleCity)} title={eventOpen ? '사건 창을 먼저 닫아 주세요' : undefined} onClick={endTurn}>턴 종료</button>}
       </header>
       {state.outcome && (
         <Ending state={state} onQuit={onQuit} />
       )}
       {state.solo?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(state.solo!.id, player.id, state.difficulty, { elite: state.solo!.elite }))} />}
       {state.battle ? <BattleScreen key={`${state.monthsPlayed} ${state.battle.fromCityId} ${state.battle.cityId}`} state={state} setState={setState} /> : castleCity ? (
-        <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => setCastle(null)} />
+        <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => { setCastle(null); setToast(null); }} />
       ) : (
       <main className="body">
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} onEnterCity={(id) => { if (state.cities.find((c) => c.id === id)?.forceId === player.id) setCastle({ id }); }} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
-          {(state.eventQueue ?? []).length > 0 ? <EventDialog state={state} setState={setState} />
+          {eventOpen ? <EventDialog state={state} setState={setState} />
             : !state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
-          {toast && <div className={`toast ${toast.ok ? '' : 'bad'}`} onClick={() => setToast(null)}>{toast.text}</div>}
+          <Toast msg={toast} onClose={() => setToast(null)} />
         </div>
         <aside className="panel">
           {city ? (
