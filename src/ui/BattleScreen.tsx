@@ -3,13 +3,14 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
-import { RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, type TacticId } from '../battle/rules';
+import { RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
+import { PLAN_INFO } from '../battle/stance';
 import { DuelDialog } from './DuelDialog';
 import { ReliefDialog } from './ReliefDialog';
 import { canCallRelief, reliefSources } from '../game/relief';
@@ -84,6 +85,12 @@ export function BattleScreen({ state, setState }: Props) {
         setCut({ officerId: u?.officerId ?? null, title: '지원군', sub: `${rm[1]}에서 ${rm[2]} 도착 · ${rm[3]}`, side: u?.side === mySide ? 'left' : 'right' });
         break;
       }
+      const pm = line.match(/^【수비】 (.+)의 (.+?)! (.+)$/);
+      if (pm) {
+        const u = b.units.find((x) => x.side === 'defend' && x.name === pm[1]);
+        setCut({ officerId: u?.officerId ?? null, title: pm[2], sub: pm[3], side: mySide === 'defend' ? 'left' : 'right' });
+        break;
+      }
       const um = line.match(/^【필살기】 (.+)의 (.+?)! (.+)$/);
       if (um) {
         const u = b.units.find((x) => x.name === um[1]);
@@ -131,6 +138,7 @@ export function BattleScreen({ state, setState }: Props) {
     const list = sel && sel.side !== mySide ? [sel] : showThreat ? enemies : [];
     if (!list.length || b.result) return undefined;
     const set = new Set<string>();
+    if (showThreat && mySide === 'attack') for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (gunReaches(b, x, y)) set.add(`${x},${y}`);
     for (const u of list) {
       // 다음 차례를 미리 보는 것이라 움직이기 전으로 본다. 혼란에 빠진 부대는 제자리에서만 친다
       const fresh = { ...u, moved: u.confused > 0, done: false, spent: false };
@@ -333,6 +341,7 @@ export function BattleScreen({ state, setState }: Props) {
           {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}{look.theme && look.sky ? <><br />땅: {THEMES[look.theme].name} · 하늘: {SKY_NAME[look.sky]}</> : null}</p>}
           {isNaval(b) && <p className="small">{NAVAL_HINT}</p>}
           {b.fort && <FortLine b={b} />}
+          {b.defense && mySide === 'attack' && !b.result && <p className="small">적의 방침: {b.defense.plan === 'ambush' && !b.defense.sprung ? '움직임이 보이지 않아요' : <><b>{PLAN_INFO[b.defense.plan].name}</b> · {PLAN_INFO[b.defense.plan].desc}</>}</p>}
           {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
           {!busy && helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
           {!busy && callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
@@ -507,6 +516,7 @@ function FortLine({ b }: { b: BattleState }) {
     <p className="small fort-line">
       {WALL_LEVELS[b.fort!.level - 1].name} · 성문 {gate === undefined ? <b className="warn-text">무너짐</b> : `${gate} / ${b.fort!.max[gateId]}`}
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
+      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `· ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요`}</>}
     </p>
   );
 }
