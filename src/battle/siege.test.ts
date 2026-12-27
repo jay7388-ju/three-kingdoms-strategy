@@ -5,7 +5,7 @@ import { cityById, createGame } from '../game/state';
 import { runCommand } from '../game/commands';
 import { startExpedition } from '../game/war';
 import { autoBattle } from '../game/ai';
-import { attackStructure, createBattle, estimateDamage, keepBlocked, reachable, runAI, structuresFrom } from './battle';
+import { attackStructure, createBattle, estimateDamage, keepBlocked, reachable, runAI, structuresFrom, targetsFrom } from './battle';
 import type { BattleState, UnitType } from './types';
 import { structureMax, wallLevel } from '../game/siege';
 
@@ -54,10 +54,24 @@ describe('성벽·성문', () => {
   it('토성은 병기 없이도 며칠이면 뚫리고, 충차가 있으면 견고한 성도 빨리 뚫린다', () => {
     const plain = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('궁', 'archer')]));
     expect(plain).toBeLessThanOrEqual(12);
-    const strongNoSiege = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('궁', 'archer')], 3, 1500, 2200));
+    const strongNoSiege = daysToBreach(fortBattle([unit('창1', 'spear'), unit('창2', 'spear'), unit('창3', 'spear')], 3, 1500, 2200));
     const strongRam = daysToBreach(fortBattle([unit('창1', 'spear'), unit('충', 'ram', 1000), unit('발', 'catapult', 1000)], 3, 1500, 2200));
     expect(strongRam).toBeLessThan(strongNoSiege);
     expect(strongRam).toBeLessThanOrEqual(14);
+  });
+
+  it('성벽이 서 있으면 창은 너머를 못 찌르고 화살은 약해진다', () => {
+    const b = fortBattle([unit('창', 'spear'), unit('궁', 'archer')]);
+    const [sp, ar, foe] = b.units, k = b.keep;
+    Object.assign(foe, k);
+    Object.assign(ar, { x: k.x - 3, y: k.y });
+    Object.assign(sp, { x: k.x, y: k.y + 2 }); // 성벽 바로 밖: 본성까지 2칸
+    expect(targetsFrom(b, sp)).toEqual([]);
+    expect(targetsFrom(b, ar)).toHaveLength(1);
+    const through = estimateDamage(b, ar, foe);
+    for (const i of Object.keys(b.fort!.hp)) b.tiles[Number(i)] = 'castle';
+    expect(targetsFrom(b, sp)).toHaveLength(1);
+    expect(estimateDamage(b, ar, foe)).toBeGreaterThan(through * 1.3);
   });
 
   it('높은 단계 병종이 더 세다 (극병은 기병 상대로 30% 넘게 강하다)', () => {

@@ -39,7 +39,7 @@ export const WALL_UPGRADE_COST = [0, 2000, 4000];
 
 export const ENGINE_INFO: Record<Engine, { name: string; cost: number; desc: string }> = {
   ram: { name: '충차', cost: 600, desc: '성문에 붙어 크게 부순다. 느리고 부대끼리 싸움에는 약하다' },
-  catapult: { name: '발석차', cost: 900, desc: '2~4칸 밖에서 성벽·성문과 적 부대를 친다. 붙으면 약하다' },
+  catapult: { name: '발석차', cost: 900, desc: '2~5칸 밖에서 성벽·성문과 적 부대를 친다. 붙으면 약하다' },
 };
 
 /**

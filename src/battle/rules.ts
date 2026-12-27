@@ -1,13 +1,15 @@
 import type { Terrain, UnitType } from './types';
 
 export const BATTLE = {
-  width: 16,
-  height: 12,
+  width: 20,
+  height: 15,
   maxDays: 30,
   maxUnits: 5, // 한쪽 최대 부대 수
   baseDamage: 0.22, // 공격력 대비 피해 비율
-  counterRate: 0.5, // 근접 공격을 받으면 이만큼 반격
+  counterRate: 0.5, // 자기 사거리 안에서 맞으면 이만큼 반격
   rangedRate: 0.8, // 궁병 원거리 공격 배율
+  spearReachRate: 0.6, // 창병이 2칸 밖에서 찌를 때 배율
+  overWallRate: 0.55, // 공격군 궁병이 성벽 너머로 쏠 때 배율
   counterBonus: 1.3, // 상성 우세
   counterPenalty: 0.8, // 상성 열세
   moraleLossPerTroopShare: 60, // 병력 1% 잃을 때 사기 0.6 감소
@@ -50,11 +52,11 @@ export const SETPIECE = {
 };
 
 export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: number; minRange: number; atk: number; def: number; beats: UnitType | null }> = {
-  spear: { name: '창병', move: 4, range: 1, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
-  cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.2, def: 0.95, beats: 'archer' },
-  archer: { name: '궁병', move: 3, range: 2, minRange: 1, atk: 0.9, def: 0.85, beats: 'spear' },
+  spear: { name: '창병', move: 4, range: 2, minRange: 1, atk: 1.0, def: 1.15, beats: 'cavalry' },
+  cavalry: { name: '기병', move: 6, range: 1, minRange: 1, atk: 1.3, def: 0.95, beats: 'archer' },
+  archer: { name: '궁병', move: 3, range: 3, minRange: 1, atk: 0.9, def: 0.85, beats: 'spear' },
   ram: { name: '충차', move: 3, range: 1, minRange: 1, atk: 0.35, def: 0.75, beats: null },
-  catapult: { name: '발석차', move: 2, range: 4, minRange: 2, atk: 0.6, def: 0.6, beats: null },
+  catapult: { name: '발석차', move: 2, range: 5, minRange: 2, atk: 0.6, def: 0.6, beats: null },
 };
 
 /**

@@ -38,8 +38,8 @@ export const CLIFFS = {
   seasick: -6,
   /** 북군 병력 상한 (남군의 몇 배까지) */
   ratio: {
-    south: { easy: 1.22, normal: 1.36, hard: 1.46 }, // 플레이어가 남군
-    north: { easy: 1.52, normal: 1.4, hard: 1.3 }, // 플레이어가 북군
+    south: { easy: 1.11, normal: 1.25, hard: 1.29 }, // 플레이어가 남군
+    north: { easy: 1.36, normal: 1.3, hard: 1.24 }, // 플레이어가 북군
   } as Record<'south' | 'north', Record<Difficulty, number>>,
   slack: 0.2, // 남군이 군사를 많이 모았으면 이 비율을 이만큼까지 낮출 수 있다
 };

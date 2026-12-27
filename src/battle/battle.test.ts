@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import scenarioData from '../data/scenario-189.json';
 import type { Scenario } from '../data/types';
+import { terrainProfile } from '../data/terrain';
 import { cityById, createGame, officerById } from '../game/state';
 import { canExpedition, resolveBattle, startExpedition } from '../game/war';
-import { attackUnit, createBattle, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, sideTotal, strikeCells, targetsFrom, tileAt } from './battle';
+import { attackUnit, createBattle, distanceField, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, sideTotal, strikeCells, targetsFrom, tileAt } from './battle';
 import { BATTLE } from './rules';
 import type { UnitType } from './types';
 
@@ -15,6 +16,13 @@ describe('전장', () => {
     const a = makeField('luoyang'), b = makeField('luoyang');
     expect(a.tiles).toEqual(b.tiles);
     expect(a.tiles[a.keep.y * BATTLE.width + a.keep.x]).toBe('keep');
+  });
+  it('모든 도시에서 창병이 출발점에서 본성까지 걸어갈 수 있다', () => {
+    for (const c of scenario.cities) {
+      const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: c.id, cityDefense: 0, profile: terrainProfile(c.x, c.y), attackers: [unit('창', 'spear')], defenders: [] });
+      const u = bt.units[0];
+      expect(distanceField(bt, bt.keep, 'spear')[u.y * bt.width + u.x], c.name).toBeLessThan(Infinity);
+    }
   });
   it('강은 건널 수 없고 기병은 산에 못 들어간다', () => {
     for (const id of ['luoyang', 'xuchang', 'ye', 'wan', 'changan']) {
@@ -46,6 +54,21 @@ describe('피해', () => {
     expect(after.units[1].troops).toBeLessThan(5000);
     expect(after.units[1].morale).toBeLessThan(bt.units[1].morale);
     expect(after.units[0].troops).toBeLessThan(5000);
+  });
+  it('상대 사거리 밖에서 치면 반격을 받지 않는다', () => {
+    const back = (a: UnitType, d: UnitType, gap: number) => {
+      const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0, attackers: [unit('가', a)], defenders: [unit('나', d)] });
+      Object.assign(bt.units[0], { x: 5, y: 5 }); Object.assign(bt.units[1], { x: 5 + gap, y: 5 });
+      const after = attackUnit(bt, { seed: 1 }, 'attack-0', 'defend-0');
+      expect(after.units[1].troops).toBeLessThan(5000);
+      return after.units[0].troops < 5000;
+    };
+    expect(back('spear', 'spear', 2)).toBe(true);
+    expect(back('spear', 'cavalry', 2)).toBe(false);
+    expect(back('archer', 'spear', 3)).toBe(false);
+    expect(back('archer', 'archer', 3)).toBe(true);
+    expect(back('catapult', 'cavalry', 5)).toBe(false);
+    expect(back('spear', 'catapult', 1)).toBe(false);
   });
 });
 

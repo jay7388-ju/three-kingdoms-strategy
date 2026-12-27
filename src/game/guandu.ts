@@ -1,5 +1,5 @@
 // 관도 결전: 관도대전(story.ts)이 시작되고 두 달 뒤, 조조나 원소로 하면 직접 싸운다
-import { createFieldBattle, guanduField } from '../battle/field';
+import { createFieldBattle, DEPOT, guanduField } from '../battle/field';
 import type { BattleState } from '../battle/types';
 import type { HistEvent } from './events';
 import { WAR_RULES } from './greatWar';
@@ -15,9 +15,9 @@ export const GUANDU = {
   elite: 1.1, // 조조의 정예: 공격 배수
   guard: 2500, // 오소를 지키는 군사
   /** 원소군은 조조군의 몇 배까지 */
-  ratio: { caocao: { easy: 1.22, normal: 1.36, hard: 1.48 }, yuanshao: { easy: 1.48, normal: 1.36, hard: 1.22 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  ratio: { caocao: { easy: 1.18, normal: 1.26, hard: 1.36 }, yuanshao: { easy: 1.26, normal: 1.16, hard: 1.11 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
   /** 단판: 양쪽 군사가 꽉 찬 채로 만나므로 따로 맞춘다 */
-  soloRatio: { caocao: { easy: 1, normal: 1.05, hard: 1.1 }, yuanshao: { easy: 1.46, normal: 1.38, hard: 1.32 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  soloRatio: { caocao: { easy: 1, normal: 1.01, hard: 1.04 }, yuanshao: { easy: 1.13, normal: 1.06, hard: 1.03 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
 };
 type Rival = 'caocao' | 'yuanshao';
 
@@ -45,7 +45,7 @@ export function makeGuandu(s: GameState): BattleState | null {
       id: 'guandu', title: '관도대전', attackerName: forceOf(s, 'yuanshao')!.name, defenderName: forceOf(s, 'caocao')!.name,
       help: `원소군은 ${GUANDU.maxDays}일 안에 조조의 본영을 빼앗으면 이겨요. 조조군은 버티다가, 허유가 군량의 자리를 알려 주면 왼쪽 아래 오소에 부대를 들여보내 불태울 수 있어요. 군량이 타면 원소군의 사기가 날마다 떨어져요. 아래쪽 산길이 오소로 가는 지름길이에요.`,
     },
-    attackers: [...yuan, { officerId: null, name: '오소 수비대', type: 'spear', troops: GUANDU.guard, leadership: 55, war: 60, intelligence: 35, training: 50, forceId: 'yuanshao', hold: true, at: [2, 10] }],
+    attackers: [...yuan, { officerId: null, name: '오소 수비대', type: 'spear', troops: GUANDU.guard, leadership: 55, war: 60, intelligence: 35, training: 50, forceId: 'yuanshao', hold: true, at: [DEPOT.x + 1, DEPOT.y] }],
     defenders: cao.map((p) => ({ ...p, atkMul: GUANDU.elite })),
   }));
 }

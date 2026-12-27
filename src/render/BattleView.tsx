@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
 import { getSettings, play } from '../audio/sound';
 import { unitSprite, type SpriteInput } from './unitSprite';
@@ -8,9 +8,11 @@ import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types
 import { TYPE_COLOR, unitIconSvg } from './unitIcon';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
+import { SKY_TINT, type SkyId } from './fieldTheme';
 import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
 
 const T = 52; // 칸 크기
+const MAX_ZOOM = 3.2; // 전장 전체가 보이는 크기의 몇 배까지
 const INK = 0x2b2520;
 const TITLE_FONT = '"Song Myung", "Noto Serif KR", serif';
 
@@ -503,13 +505,50 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: 1, color: INK });
 }
 
+/** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
+function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step: (dt: number) => void } {
+  const node = new Container();
+  node.eventMode = 'none';
+  const bits: { g: Graphics | Sprite; vx: number; vy: number }[] = [];
+  const add = (g: Graphics | Sprite, vx: number, vy: number) => { g.position.set(Math.random() * w, Math.random() * h); node.addChild(g); bits.push({ g, vx, vy }); };
+  if (sky === 'rain') for (let i = 0; i < 110; i++) add(new Graphics().moveTo(0, 0).lineTo(-3, 15).stroke({ width: 1.3, color: 0xe4eef8, alpha: 0.4 }), -3, 15);
+  if (sky === 'snow') for (let i = 0; i < 90; i++) add(new Graphics().circle(0, 0, 1.4 + Math.random() * 2).fill({ color: 0xffffff, alpha: 0.8 }), -0.3 - Math.random() * 0.6, 0.7 + Math.random() * 0.8);
+  if (sky === 'fog') {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d')!, grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(240,244,246,.42)'); grad.addColorStop(1, 'rgba(240,244,246,0)');
+    g.scale(2, 1); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    const t = Texture.from(c);
+    for (let i = 0; i < 12; i++) { const s = new Sprite(t); s.anchor.set(0.5); s.scale.set(1.5 + Math.random() * 1.2); add(s, 0.12 + Math.random() * 0.2, 0); }
+  }
+  const mask = new Graphics().rect(0, 0, w, h).fill(0xffffff);
+  if (bits.length) { node.addChild(mask); node.mask = mask; }
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pad = sky === 'fog' ? 440 : 16;
+  return {
+    node,
+    step: (dt) => {
+      if (still) return;
+      for (const { g, vx, vy } of bits) {
+        g.x += vx * dt; g.y += vy * dt;
+        if (g.x > w + pad) g.x = -pad; else if (g.x < -pad) g.x = w + pad;
+        if (g.y > h + 16) g.y = -16;
+      }
+    },
+  };
+}
+
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number> } | null>(null);
   const textScale = useRef(1);
+  const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
+  const [zoomed, setZoomed] = useState(false);
   const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
+  const offRef = useRef(() => {});
   const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
 
   useEffect(() => {
@@ -543,6 +582,14 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const works = new Container();
       const fort = new Graphics();
       world.addChild(works, fort);
+      // 하늘: 땅과 성에만 빛을 입히고, 비·눈은 부대 위로, 안개는 부대 아래로 옅게 지나간다
+      const sky = propsRef.current.look.sky ?? 'clear';
+      if (sky !== 'clear') {
+        const tint = new Graphics().rect(0, 0, b0.width * T, b0.height * T).fill(SKY_TINT[sky]);
+        tint.blendMode = 'multiply';
+        world.addChild(tint);
+      }
+      const weather = makeWeather(sky, b0.width * T, b0.height * T);
       const over = new Graphics();
       const ring = new Graphics();
       const units = new Container();
@@ -550,26 +597,97 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const tags = new Container();
       const tips = new Container();
       const fx = new Container();
-      world.addChild(over, ring, units, tags, tips, fx);
+      world.addChild(...(sky === 'fog' ? [weather.node, over, ring, units] : [over, ring, units, weather.node]), tags, tips, fx);
       world.eventMode = 'static';
       world.on('pointertap', (e) => {
+        if (dragged) return; // 전장을 끌던 손을 뗀 것은 칸을 고른 것이 아니다
         const p = world.toLocal(e.global);
         const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
         const b = propsRef.current.battle;
         if (x >= 0 && y >= 0 && x < b.width && y < b.height) propsRef.current.onTile(x, y);
       });
+      // 카메라: 처음에는 전장 전체를 보이고, 두 손가락·휠·단추로 키우고 끌어서 옮긴다
+      const cam = camRef.current;
+      let dragged = false;
+      const place = (x: number, y: number) => {
+        const s = world.scale.x, w = b0.width * T * s, h = b0.height * T * s;
+        // 화면보다 작은 쪽은 가운데에, 큰 쪽은 가장자리까지만
+        const keep = (v: number, size: number, screen: number) => (size + 24 * s <= screen + 1 ? (screen - size) / 2 : Math.min(12 * s, Math.max(screen - size - 12 * s, v)));
+        world.position.set(keep(x, w, app.screen.width), keep(y, h, app.screen.height));
+      };
+      /** 화면의 (px, py)를 붙잡은 채 크기를 바꾼다 */
+      const zoomTo = (z: number, px: number, py: number) => {
+        const x = (px - world.x) / world.scale.x, y = (py - world.y) / world.scale.y;
+        cam.zoom = Math.min(MAX_ZOOM, Math.max(1, z));
+        if (cam.zoom < 1.02) cam.zoom = 1;
+        fit();
+        place(px - x * world.scale.x, py - y * world.scale.y);
+        setZoomed(cam.zoom > 1);
+      };
+      cam.by = (k) => {
+        zoomTo(cam.zoom * k, app.screen.width / 2, app.screen.height / 2);
+        // 단추로 키우면 고른 부대가 보이는 쪽으로
+        const { battle: b, highlight: h } = propsRef.current;
+        const u = k > 1 ? b.units.find((v) => v.id === h.selected) : undefined;
+        if (u) cam.show((u.x + 0.5) * T, (u.y + 0.5) * T);
+      };
+      cam.show = (x, y) => {
+        if (cam.zoom <= 1) return;
+        const s = world.scale.x, sx = world.x + x * s, sy = world.y + y * s, m = T * 1.5 * s;
+        if (sx > m && sy > m && sx < app.screen.width - m && sy < app.screen.height - m) return; // 이미 잘 보인다
+        place(app.screen.width / 2 - x * s, app.screen.height / 2 - y * s);
+      };
       const fit = () => {
         const b = propsRef.current.battle;
-        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24));
+        const s = Math.min(app.screen.width / (b.width * T + 24), app.screen.height / (b.height * T + 24)) * cam.zoom;
         world.scale.set(s);
         // 좁은 화면에서는 전장이 작아지므로 글자를 키워 읽히게 한다
         textScale.current = Math.min(1.75, Math.max(1, 0.82 / s));
         for (const t of tokens.values()) t.tag.scale.set(textScale.current);
         for (const c of tips.children) c.scale.set(textScale.current);
-        world.position.set((app.screen.width - b.width * T * s) / 2, (app.screen.height - b.height * T * s) / 2);
+        place(world.x, world.y);
       };
       fit();
       app.renderer.on('resize', fit);
+      const fingers = new Map<number, { x: number; y: number }>();
+      const at = (ev: MouseEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+      let grab: { x: number; y: number; wx: number; wy: number } | null = null, pinch: { d: number; zoom: number } | null = null;
+      const hold = () => {
+        const [p, q] = [...fingers.values()];
+        pinch = p && q ? { d: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)), zoom: cam.zoom } : null;
+        grab = p && !q ? { ...p, wx: world.x, wy: world.y } : null;
+      };
+      app.canvas.addEventListener('pointerdown', (ev) => {
+        if (!fingers.size) dragged = false;
+        fingers.set(ev.pointerId, at(ev));
+        if (fingers.size > 1) dragged = true;
+        hold();
+      });
+      const drag = (ev: PointerEvent) => {
+        if (!fingers.has(ev.pointerId)) return;
+        const p = at(ev);
+        fingers.set(ev.pointerId, p);
+        const [a, c] = [...fingers.values()];
+        if (pinch && c) zoomTo(pinch.zoom * (Math.hypot(a.x - c.x, a.y - c.y) / pinch.d), (a.x + c.x) / 2, (a.y + c.y) / 2);
+        else if (grab && cam.zoom > 1) {
+          if (Math.hypot(p.x - grab.x, p.y - grab.y) > 8) dragged = true;
+          if (dragged) place(grab.wx + p.x - grab.x, grab.wy + p.y - grab.y);
+        }
+      };
+      const lift = (ev: PointerEvent) => { if (fingers.delete(ev.pointerId)) hold(); };
+      window.addEventListener('pointermove', drag);
+      window.addEventListener('pointerup', lift);
+      window.addEventListener('pointercancel', lift);
+      offRef.current = () => {
+        window.removeEventListener('pointermove', drag);
+        window.removeEventListener('pointerup', lift);
+        window.removeEventListener('pointercancel', lift);
+      };
+      app.canvas.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const p = at(ev);
+        zoomTo(cam.zoom * Math.exp(-ev.deltaY * 0.0015), p.x, p.y);
+      }, { passive: false });
       // 파란 칸에 마우스를 올리면 거기서 칠 수 있는 범위를 미리 보여 준다 (손가락은 올릴 수 없으니 뺀다)
       const hover = (key: string | null) => {
         if (hoverRef.current === key) return;
@@ -587,6 +705,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
         const dt = tk.deltaTime * (getSettings().speed === 2 ? 2.2 : 1); // 빠르게: 연출을 두 배 남짓 빨리
+        weather.step(tk.deltaTime);
         for (const [id, t] of tokens) {
           const k = 1 - Math.pow(0.82, dt);
           t.node.x += (t.tx - t.node.x) * k;
@@ -664,6 +783,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     })();
     return () => {
       destroyed = true;
+      offRef.current();
       layersRef.current = null;
       tokens.clear();
       prevRef.current = null;
@@ -673,6 +793,15 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
   useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile }; draw(); });
+
+  // 키워서 볼 때는 고른 부대나 지금 움직이는 적이 화면 밖에 있지 않게 한다
+  const focus = battle.units.find((u) => u.id === highlight.selected && !u.routed);
+  const focusAt = focus ? `${focus.x},${focus.y}` : null;
+  useEffect(() => {
+    if (!focusAt) return;
+    const [x, y] = focusAt.split(',').map(Number);
+    camRef.current.show((x + 0.5) * T, (y + 0.5) * T);
+  }, [focusAt, highlight.selected]);
 
   function floatText(text: string, x: number, y: number, color: number) {
     const L = layersRef.current!;
@@ -915,6 +1044,14 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     };
   }
 
-  return <div ref={hostRef} className="map-host" />;
+  return (
+    <div className="map-host battle-host">
+      <div ref={hostRef} className="battle-canvas" />
+      <div className="battle-zoom">
+        <button aria-label="전장 크게 보기" title="크게 (휠이나 두 손가락으로도 돼요)" onClick={() => camRef.current.by(1.5)}>＋</button>
+        <button aria-label="전장 작게 보기" title="작게" disabled={!zoomed} onClick={() => camRef.current.by(1 / 1.5)}>－</button>
+      </div>
+    </div>
+  );
 }
 
