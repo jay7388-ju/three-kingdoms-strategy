@@ -28,6 +28,9 @@ export const PHOTOS = new Set([
   'sunjian', 'liuzhang', 'xiahoudun', 'zhangliao',
   'ju', 'jae',
   'machao', 'xuchu', 'huangzhong', 'sunce', 'gaoshun', 'huaxiong',
+  'minseoyun', 'nayeonu', 'daeuna', 'yerinji',
+  'jisubin', 'soyeona', 'hyerinji', 'minchaerin', 'yujua', 'subina', 'dahyeonseo',
+  'haeunbi', 'jiyuna', 'seeuna', 'gaeunseo', 'chaeyujin', 'nahyeonji',
 ]);
 
 /**
