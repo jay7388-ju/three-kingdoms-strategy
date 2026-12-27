@@ -124,7 +124,7 @@ export function choosePlan(b: BattleState, r: Rng): void {
 }
 
 const announce = (b: BattleState, plan: DefensePlan, lead: BattleUnit) => {
-  b.log.unshift(`【수비】 ${lead.name}의 ${PLAN_INFO[plan].name}! 수비군이 ${PLAN_INFO[plan].desc}`);
+  b.log.unshift(`【수비】 ${lead.name}의 ${PLAN_INFO[plan].name}! ${PLAN_INFO[plan].desc}`);
 };
 
 /** 날마다 형세를 보고 방침을 바꾼다: 기울면 성으로 물러나고, 앞서면 성을 나와 몰아친다 */
