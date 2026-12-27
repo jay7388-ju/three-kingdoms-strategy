@@ -2,12 +2,13 @@
 
     python3 scripts/portraits/heroines.py 표.png 모델폴더 [id ...]
 
-얼굴이 100px 남짓으로 작고 목에서 잘려 있어, 네 배로 선명하게 키운 뒤(Real-ESRGAN)
+얼굴이 100px 남짓으로 작고 목에서 잘려 있어, 네 배로 선명하게 키우고(Real-ESRGAN) 얼굴을 다듬은 뒤(GFPGAN)
 이미 있는 그림 초상화의 갑옷·옷과 어두운 바탕에 얹는다. 결과는 public/portraits/<id>.webp (480×600).
 표의 번호는 군데군데 어긋나 있으므로 이름과 칸 자리로만 맞춘다 (칸은 왼쪽 위부터 0).
 
 필요한 것: pip install torch spandrel onnxruntime opencv-python-headless pillow numpy
-모델폴더: RealESRGAN_x4plus.pth, u2net_human_seg.onnx (각각 xinntao/Real-ESRGAN, danielgatis/rembg 릴리스)
+모델폴더: RealESRGAN_x4plus.pth, GFPGANv1.4.pth, u2net_human_seg.onnx
+        (각각 xinntao/Real-ESRGAN, TencentARC/GFPGAN, danielgatis/rembg 릴리스)
 """
 import sys
 from pathlib import Path
@@ -46,17 +47,20 @@ BODIES = {
                  [(352, 385), (375, 415), (395, 440), (440, 465), (480, 485)], 275, 402),
 }
 
-BLUE = {'yuhaneul', 'chaewonbyeol', 'daqiao'}  # 옷감이 푸른 몸 (나머지는 붉은 쪽)
+CLOTH_HUE = {'yuhaneul': 215, 'chaewonbyeol': 215, 'daqiao': 215, 'diaochan': 300}  # 옷감 색의 각도 (나머지는 붉은 5도)
 
 # [id, 표의 칸, 턱 x·y, 목 x (네 배로 키운 칸 기준 픽셀), 몸, 옷 색 돌리기(도), 옷 채도]
 FACES = [
+    ('yuhaneul', 4, 183, 376, 225, 'yuhaneul', 0, 1),
+    ('chaewonbyeol', 7, 190, 376, 232, 'chaewonbyeol', 0, 1),
+    ('jieunseo', 2, 172, 374, 215, 'jieunseo', 0, 1),
     ('minseoyun', 3, 192, 375, 238, 'sunshangxiang', 0, 1),
     ('daeuna', 5, 237, 372, 212, 'yuhaneul', 145, 1),
-    ('yerinji', 6, 189, 372, 238, 'yuhaneul', 0, 1),
+    ('yerinji', 6, 189, 372, 238, 'yuhaneul', 40, 0.9),
     ('nayeonu', 8, 181, 379, 221, 'diaochan', 0, 1),
     ('jisubin', 9, 180, 375, 222, 'chaewonbyeol', -75, 1.1),
     ('soyeona', 10, 205, 356, 238, 'daqiao', -60, 1),
-    ('hyerinji', 11, 194, 352, 221, 'chaewonbyeol', 0, 1),
+    ('hyerinji', 11, 194, 352, 221, 'chaewonbyeol', 180, 1.1),
     ('minchaerin', 12, 224, 355, 237, 'xiaoqiao', 0, 1),
     ('yujua', 13, 208, 358, 245, 'sunshangxiang', -65, 0.42),
     ('subina', 14, 201, 355, 234, 'chaewonbyeol', 130, 1.3),
@@ -65,9 +69,35 @@ FACES = [
     ('jiyuna', 17, 185, 346, 221, 'sunshangxiang', 130, 0.35),
     ('seeuna', 18, 210, 355, 244, 'xiaoqiao', 32, 0.7),
     ('gaeunseo', 19, 189, 358, 232, 'chaewonbyeol', 55, 1.1),
-    ('chaeyujin', 20, 188, 355, 221, 'jieunseo', 0, 1),
+    ('chaeyujin', 20, 188, 355, 221, 'diaochan', -115, 0.8),
     ('nahyeonji', 21, 202, 352, 222, 'sunshangxiang', -150, 0.42),
 ]
+
+# 네 배로 키운 칸에서 왼눈·오른눈·코끝·왼쪽 입꼬리·오른쪽 입꼬리 (얼굴 찾는 도구 MTCNN으로 잰 값)
+POINTS = {
+    'yuhaneul': [(148, 230), (228, 236), (166, 284), (145, 321), (211, 326)],
+    'chaewonbyeol': [(149, 230), (232, 234), (175, 283), (157, 320), (217, 323)],
+    'jieunseo': [(153, 212), (237, 232), (169, 278), (140, 311), (207, 327)],
+    'minseoyun': [(151, 236), (231, 236), (173, 287), (153, 325), (220, 326)],
+    'daeuna': [(195, 233), (273, 231), (246, 288), (205, 322), (266, 321)],
+    'yerinji': [(137, 227), (219, 230), (161, 285), (142, 320), (214, 321)],
+    'nayeonu': [(128, 239), (212, 233), (153, 291), (138, 327), (209, 322)],
+    'jisubin': [(131, 231), (216, 240), (156, 291), (131, 320), (203, 327)],
+    'soyeona': [(170, 207), (251, 226), (188, 265), (156, 294), (220, 311)],
+    'hyerinji': [(161, 210), (240, 222), (180, 266), (151, 299), (219, 306)],
+    'minchaerin': [(175, 215), (256, 212), (212, 267), (187, 303), (249, 300)],
+    'yujua': [(163, 216), (246, 221), (188, 271), (167, 304), (236, 307)],
+    'subina': [(165, 210), (246, 222), (190, 264), (159, 298), (225, 308)],
+    'dahyeonseo': [(161, 212), (241, 225), (184, 270), (158, 304), (223, 311)],
+    'haeunbi': [(157, 215), (238, 229), (178, 270), (148, 299), (213, 314)],
+    'jiyuna': [(149, 200), (230, 218), (168, 260), (140, 289), (204, 302)],
+    'seeuna': [(165, 218), (249, 225), (188, 272), (163, 306), (234, 311)],
+    'gaeunseo': [(141, 220), (223, 228), (160, 274), (135, 307), (207, 314)],
+    'chaeyujin': [(158, 216), (242, 236), (172, 281), (144, 317), (206, 333)],
+    'nahyeonji': [(161, 225), (244, 231), (187, 279), (162, 313), (232, 317)],
+}
+# GFPGAN이 배운 얼굴 자리 (512×512)
+FFHQ = [(192.98, 239.95), (318.90, 240.19), (256.63, 314.02), (201.26, 371.41), (313.09, 371.15)]
 
 
 def smooth(x, lo, hi):
@@ -118,6 +148,21 @@ def cutout(rgb, seg, chin_x, chin_y, neck_x):
     return np.where(a[..., None] < 0.995, np.clip(f, 0, 255), rgb).astype(np.float32), a
 
 
+def refine(small, big, points, restore):
+    """눈·입이 뭉개지지 않게 원본 칸의 얼굴을 다듬어 키운 그림 위에 얹는다. 살빛과 밝기는 원본을 따른다"""
+    M, _ = cv2.estimateAffinePartial2D(np.float32(points), np.float32(FFHQ), method=cv2.LMEDS)
+    soft = cv2.resize(small, (big.shape[1], big.shape[0]), interpolation=cv2.INTER_CUBIC).astype(np.float32)
+    face = cv2.warpAffine(soft, M, (512, 512), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).clip(0, 255)
+    new = restore(face)
+    new += blur(face, 14) - blur(new, 14)
+    edge = np.zeros((512, 512), np.float32)
+    edge[36:-36, 36:-36] = 1
+    size = (big.shape[1], big.shape[0])
+    back = cv2.warpAffine(new, M, size, flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP)
+    m = cv2.warpAffine(blur(edge, 14), M, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)[..., None]
+    return (big * (1 - m) + back * m).clip(0, 255)
+
+
 def backdrop(im, person):
     """그림 초상화에서 사람을 지우고 어두운 갈색 바탕만 남긴다"""
     keep = 1 - cv2.dilate(person, np.ones((3, 3)), iterations=14)
@@ -144,15 +189,24 @@ def shift(im, deg, sat, hue):
 
 
 def original(pid):
-    """몸을 빌려 올 그림. 이 도구가 덮어쓰지 않는 그림이라 그대로 읽는다"""
-    return np.asarray(Image.open(OUT / f'{pid}.webp').convert('RGB')).astype(np.float32)
+    """몸을 빌려 올 그림. 이 도구가 얼굴을 바꾸는 장수는 바꾸기 전 그림을 bodies에 따로 둔다"""
+    kept = Path(__file__).parent / f'bodies/{pid}.webp'
+    return np.asarray(Image.open(kept if kept.exists() else OUT / f'{pid}.webp').convert('RGB')).astype(np.float32)
 
 
 def main(sheet, models, *only):
     import onnxruntime
     import torch
     from spandrel import ModelLoader
-    up = ModelLoader().load_from_file(f'{models}/RealESRGAN_x4plus.pth').eval()
+    def load(name):
+        net = ModelLoader().load_from_file(f'{models}/{name}').eval()
+
+        def run(a):
+            with torch.no_grad():
+                t = torch.from_numpy(a.astype(np.float32)).permute(2, 0, 1)[None] / 255
+                return (net(t)[0].clamp(0, 1).permute(1, 2, 0).numpy() * 255).astype(np.float32)
+        return run
+    up, restore = load('RealESRGAN_x4plus.pth'), load('GFPGANv1.4.pth')
     seg = onnxruntime.InferenceSession(f'{models}/u2net_human_seg.onnx')
     src = Image.open(sheet).convert('RGB')
     yy, xx = np.mgrid[0:600, 0:480].astype(np.float32)
@@ -160,9 +214,8 @@ def main(sheet, models, *only):
         if only and pid not in only:
             continue
         x, (y0, y1) = COL_X[cell % 10], ROW_Y[cell // 10]
-        t = torch.from_numpy(np.asarray(src.crop((x, y0, x + CELL_W, y1))).copy()).permute(2, 0, 1)[None].float() / 255
-        with torch.no_grad():
-            big = (up(t)[0].clamp(0, 1).permute(1, 2, 0).numpy() * 255).astype(np.float32)
+        small = np.asarray(src.crop((x, y0, x + CELL_W, y1)))
+        big = refine(small, up(small), POINTS[pid], restore)
         fg, a = cutout(big, seg, cx, cy, nx)
         h, w = a.shape
 
@@ -205,7 +258,7 @@ def main(sheet, models, *only):
         shade = blur(cloth, 7) * (1 - cloth) * 0.45
         out *= 1 - shade[..., None]
         c = cloth[..., None]
-        out = out * (1 - c) + shift(im, deg, sat, 215 if body in BLUE else 5) * c
+        out = out * (1 - c) + shift(im, deg, sat, CLOTH_HUE.get(body, 5)) * c
         # 턱은 옷깃보다 앞에 온다
         fx = neck_x + (cx - nx) * s
         jaw = np.hypot((xx - fx) / 74, (yy - chin_y + 80) / 83)
