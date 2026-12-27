@@ -13,6 +13,18 @@ const GOLD = 0xc9a24a;
 /** 내 성 표시 색 */
 const OWN_GOLD = 0xffcf3f;
 
+/**
+ * 직접 다스리는 성을 이웃보다 크게 그리는 배율. 지도를 줄여 볼수록(휴대폰) 더 키워 화면에서 너무 작아지지 않게 한다.
+ * 1.5를 넘기면 가까운 성(복양·진류)을 가린다
+ */
+export const directScale = (zoom: number) => Math.min(1.5, Math.max(1.3, 0.85 / zoom));
+
+/** 직접 다스리는 성에서 퍼져 나가는 금빛 물결 한 겹 (MapView가 키우며 흐리게 한다) */
+export function drawRipple(g: Graphics, level: number) {
+  const rx = castleSize(level) + 13;
+  g.ellipse(0, 5, rx, rx * 0.5).stroke({ width: 3, color: OWN_GOLD });
+}
+
 /** 레벨 1~5의 성벽 반너비 */
 const HALF = [10, 12, 14, 15, 17];
 /** 성 아이콘의 반지름 (선택 고리·이름 위치에 쓴다) */
@@ -85,7 +97,7 @@ export function drawCastle(g: Graphics, level: number, capital: boolean, color: 
  */
 export function drawOwnGround(g: Graphics, level: number, delegated: boolean) {
   const rx = castleSize(level) + 13, ry = rx * 0.5, cy = 5;
-  for (let i = 7; i >= 1; i--) g.circle(0, -4, 18 + i * 4).fill({ color: 0xffd75e, alpha: 0.085 });
+  for (let i = 7; i >= 1; i--) g.circle(0, -4, 18 + i * 4).fill({ color: 0xffd75e, alpha: delegated ? 0.05 : 0.11 });
   g.ellipse(0, cy, rx, ry).fill({ color: 0xffe08a, alpha: 0.5 });
   if (!delegated) {
     g.ellipse(0, cy, rx, ry).stroke({ width: 5.5, color: INK, alpha: 0.7 });
@@ -105,10 +117,15 @@ export function drawOwnGround(g: Graphics, level: number, delegated: boolean) {
 /** 맡긴 성의 명패 끝에 붙는 「AI」 칸의 너비 */
 export const AI_TAG_W = 22;
 
-/** 내 성의 이름 명패: 세력색 바탕에 금테. (x, y)는 왼쪽 위. 맡긴 성은 오른쪽 끝이 흰 「AI」 칸이다 */
+/** 내 성의 이름 명패. (x, y)는 왼쪽 위. 직접 다스리는 성은 금빛 바탕, 맡긴 성은 세력색 바탕에 오른쪽 끝이 흰 「AI」 칸이다 */
 export function drawOwnPlate(g: Graphics, x: number, y: number, w: number, h: number, color: number, delegated: boolean) {
+  if (!delegated) {
+    g.roundRect(x, y, w, h, 4).fill(0xffd84f).stroke({ width: 3.6, color: INK });
+    g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 3).stroke({ width: 1.2, color: 0xfff6d0 });
+    return;
+  }
   g.roundRect(x, y, w, h, 4).fill(color).stroke({ width: 4, color: INK, alpha: 0.75 });
-  if (delegated) g.rect(x + w - AI_TAG_W, y, AI_TAG_W, h).fill(0xffffff);
+  g.rect(x + w - AI_TAG_W, y, AI_TAG_W, h).fill(0xffffff);
   g.roundRect(x, y, w, h, 4).stroke({ width: 2, color: OWN_GOLD });
 }
 

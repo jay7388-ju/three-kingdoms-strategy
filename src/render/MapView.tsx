@@ -5,7 +5,7 @@ import {
 import { cityLevel } from '../game/cityLevel';
 import { isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
-import { SEASON_TINT, castleSize, drawCastle, AI_TAG_W, drawOwnGround, drawOwnPlate, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
+import { SEASON_TINT, castleSize, drawCastle, AI_TAG_W, directScale, drawOwnGround, drawOwnPlate, drawRipple, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -261,7 +261,9 @@ function drawWater(terrain: Container, real: boolean) {
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
 export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics } | null>(null);
+  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics; camera: Container } | null>(null);
+  // 직접 다스리는 성: 확대 정도에 맞춰 크기를 바꾸는 것들과, 퍼져 나가는 금빛 물결
+  const directRef = useRef<{ nodes: Container[]; ripples: Graphics[] }>({ nodes: [], ripples: [] });
   const territoryKey = useRef('');
   const propsRef = useRef({ state, selectedCityId, onSelectCity, onEnterCity });
   const lastTap = useRef<{ id: string; t: number } | null>(null);
@@ -322,7 +324,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       const wars = new Graphics();
       camera.addChild(tint, territory, territoryMask, borders, bordersMask, roads, wars, cities);
       territoryKey.current = '';
-      layersRef.current = { territory, borders, roads, cities, tint, wars };
+      layersRef.current = { territory, borders, roads, cities, tint, wars, camera };
 
       // 화면 가장자리에 천천히 흘러가는 안개 (지도와 함께 움직이지 않고 화면에 붙어 있다)
       const fog = new TilingSprite({ texture: fogTexture(), width: app.screen.width, height: app.screen.height });
@@ -347,8 +349,14 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       applyFx();
       offSettings = onSettings(applyFx);
       app.ticker.add((t) => {
+        const { nodes, ripples } = directRef.current;
+        const k = directScale(camera.scale.x);
+        if (nodes.length && nodes[0].scale.x !== k) for (const n of nodes) n.scale.set(k);
+        for (const r of ripples) r.visible = fog.visible;
         if (!fog.visible) return;
         time += t.deltaTime;
+        const wave = (time % 110) / 110;
+        for (const r of ripples) { r.scale.set(1 + wave * 0.75); r.alpha = (1 - wave) * 0.9; }
         fog.tilePosition.x += 0.12 * t.deltaTime; fog.tilePosition.y += 0.04 * t.deltaTime;
         const season = seasonOf(propsRef.current.state.month);
         if (!weather || weather.season !== season) weather = makeWeather(weatherLayer, season, app.screen.width, app.screen.height);
@@ -369,6 +377,14 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
         camera.x = Math.min(maxX, Math.max(minX, camera.x));
         camera.y = Math.min(maxY, Math.max(minY, camera.y));
       };
+
+      // 화면이 좁아 지도가 다 보이지 않으면 내 성들이 가운데 오게 시작한다
+      const { cities: all } = propsRef.current.state, own = all.filter((c) => c.forceId === playerForce(propsRef.current.state).id);
+      if (own.length) {
+        const mid = (pick: (c: (typeof own)[number]) => number) => own.reduce((a, c) => a + pick(c), 0) / own.length;
+        camera.position.set(app.screen.width / 2 - mid((c) => c.x) * fit, app.screen.height / 2 - mid((c) => c.y) * fit);
+        clamp();
+      }
 
       app.renderer.on('resize', () => { clamp(); fitFog(); }); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
 
@@ -445,6 +461,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       destroyed = true;
       offSettings();
       layersRef.current = null;
+      directRef.current = { nodes: [], ripples: [] };
       if (app.renderer) app.destroy(true, { children: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -511,8 +528,9 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       fontFamily: FONT, fontSize: 13, fill: 0x4a3a2c, fontWeight: '600',
       stroke: { color: 0xf3e9d2, width: 4, join: 'round' },
     });
-    // 내 성의 명패 글씨. 맡긴 성은 이름 옆에 「AI」 칸이 붙는다
-    const ownLabel = new TextStyle({
+    // 내 성의 명패 글씨. 직접 다스리는 성은 금빛 명패에 먹 글씨, 맡긴 성은 세력색 명패에 흰 글씨와 「AI」 칸
+    const directLabel = new TextStyle({ fontFamily: FONT, fontSize: 16, fill: INK, fontWeight: '900' });
+    const lentLabel = new TextStyle({
       fontFamily: FONT, fontSize: 16, fill: 0xffffff, fontWeight: '900',
       stroke: { color: INK, width: 3.5, join: 'round' },
     });
@@ -520,6 +538,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
     const levelText = new TextStyle({ fontFamily: 'system-ui, sans-serif', fontSize: 11, fill: 0xffffff, fontWeight: '800' });
     const meId = playerForce(state).id;
     const capitals = new Set(state.officers.filter((o) => isRuler(state, o.id)).map((o) => o.cityId));
+    const direct: typeof directRef.current = { nodes: [], ripples: [] };
     // 내 성의 금빛 바닥은 모두 먼저 깐다 (후광이 가까운 내 성의 명패를 덮지 않게)
     for (const c of state.cities) {
       if (c.forceId !== meId) continue;
@@ -528,9 +547,16 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       ground.eventMode = 'none';
       drawOwnGround(ground, cityLevel(c), !!c.delegated);
       layers.cities.addChild(ground);
+      if (c.delegated) continue;
+      const ripple = new Graphics();
+      drawRipple(ripple, cityLevel(c));
+      ground.addChild(ripple);
+      direct.ripples.push(ripple);
+      direct.nodes.push(ground);
     }
     // 내 성은 맨 나중에 그려 이웃 성의 그림이나 이름표에 가리지 않게 한다
-    for (const c of [...state.cities].sort((a, b) => Number(a.forceId === meId) - Number(b.forceId === meId))) {
+    const order = (c: GameState['cities'][number]) => (c.forceId !== meId ? 0 : c.delegated ? 1 : 2);
+    for (const c of [...state.cities].sort((a, b) => order(a) - order(b))) {
       const mine = c.forceId === meId;
       const node = new Container();
       node.position.set(c.x, c.y);
@@ -559,34 +585,38 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       // 이름표 자리: 가까운 도시와 겹치지 않게 아래·오른쪽·왼쪽·위 중에서 고른다
       const spot = labelSpots(state.cities).get(c.id) ?? LABEL_SPOTS[0];
       const lx = spot.x + (mine ? Math.sign(spot.x) * 8 : 0); // 명패는 테두리만큼 성에서 더 떨어뜨린다
-      const t = new Text({ text: c.name, style: mine ? ownLabel : label, resolution: 3 });
+      const ly = spot.y + (mine && !c.delegated && spot.x ? 6 : 0); // 커진 명패가 위쪽 도시의 병력 숫자를 덮지 않게
+      const t = new Text({ text: c.name, style: mine ? (c.delegated ? lentLabel : directLabel) : label, resolution: 3 });
       if (mine) {
         // 이름과 「AI」 칸을 한 명패에 담아 자리에 맞춘다
         const tag = c.delegated ? AI_TAG_W : 0;
         const w = t.width + 12 + tag, left = lx - (t.width + tag) * spot.ax - 6;
         const plate = new Graphics();
-        drawOwnPlate(plate, left, spot.y, w, t.height, colorOf(c.forceId) ?? INK, !!c.delegated);
-        t.position.set(left + 6, spot.y);
+        drawOwnPlate(plate, left, ly, w, t.height, colorOf(c.forceId) ?? INK, !!c.delegated);
+        t.position.set(left + 6, ly);
         node.addChild(plate);
         if (tag) {
           const ai = new Text({ text: 'AI', style: aiText, resolution: 4 });
           ai.anchor.set(0.5);
-          ai.position.set(left + w - tag / 2, spot.y + t.height / 2);
+          ai.position.set(left + w - tag / 2, ly + t.height / 2);
           node.addChild(ai);
         }
       } else {
         t.anchor.set(spot.ax, 0);
-        t.position.set(lx, spot.y);
+        t.position.set(lx, ly);
       }
       node.addChild(t);
       if (c.forceId) {
         const n = new Text({ text: troopLabel(c.troops), style: small, resolution: 3 });
         n.anchor.set(spot.ax, 0);
-        n.position.set(lx, spot.y + (mine ? t.height + 1 : 19));
+        n.position.set(lx, ly + (mine ? t.height + 1 : 19));
         node.addChild(n);
       }
+      if (mine && !c.delegated) direct.nodes.push(node);
       layers.cities.addChild(node);
     }
+    for (const n of direct.nodes) n.scale.set(directScale(layers.camera.scale.x));
+    directRef.current = direct;
   }
 
   const mine = state.cities.filter((c) => c.forceId === playerForce(state).id);
