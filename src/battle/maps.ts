@@ -254,15 +254,15 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       rect(START_X, 0, 12 + Number(wide), H - 1, 'water');
       isle(7, 3, 1.8, 1.4); isle(8, 11, 1.8, 1.4, 'hill');
       clump('forest', 5, 17, 1); clump('forest', 5, 17, 13);
-      moor(11, [4, 6, 8, 10]);
-      fleet = [{ x: 11, y: 6 }, { x: 11, y: 8 }];
+      moor(12, [4, 6, 8, 10]);
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
       break;
     case 'isles': // 크고 작은 섬이 흩어진 호수. 성도 섬 위에 있다
       keepY = randInt(r, 5, 9);
       rect(START_X, 0, W - 1, H - 1, 'water');
       for (const [x, y] of [[5, 3], [5, 11], [8, 7], [11, 2], [11, 12]]) isle(x + randInt(r, 0, 1), y + randInt(r, -1, 1), 1.2 + nextRandom(r) * 0.9, 1.2 + nextRandom(r) * 0.5, nextRandom(r) < 0.4 ? 'hill' : 'forest');
-      moor(11, [keepY - 1, keepY + 1]);
-      fleet = [{ x: 11, y: keepY - 1 }, { x: 11, y: keepY + 1 }];
+      moor(13, [keepY - 2, keepY - 1, keepY + 1, keepY + 2]);
+      fleet = [{ x: 13, y: keepY - 1 }, { x: 13, y: keepY + 1 }];
       break;
     case 'harbor': // 위는 배를 늘어놓은 포구, 아래는 물가를 따라 걷는 길
       rect(START_X, 0, 13, 10, 'water');
@@ -270,7 +270,7 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       clump('forest', 6, 7, 13); clump('hill', 5, 11, 12); clump('forest', 4, 17, 13);
       moor(9, [1, 3, 5, 7]); moor(12, [2, 4, 6, 8]);
       rect(13, 5, 13, 5, 'plain'); rect(13, 8, 13, 8, 'plain'); // 부두
-      fleet = [{ x: 9, y: 5 }, { x: 9, y: 7 }];
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
       break;
     case 'narrows': // 벼랑 사이로 흐르는 물길을 거슬러 오른다. 물 가운데 바위
       rect(START_X, 3, 13, 11, 'water');
@@ -284,8 +284,8 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       for (const [x, y] of [[5, 5], [7, 11], [9, 3], [10, 9]]) set(x + randInt(r, 0, 1), y + randInt(r, -1, 1), 'mountain');
       isle(7, 7, 1.7, 1.1, 'plain');
       clump('forest', 5, 18, 1); clump('hill', 4, 17, 13);
-      moor(12, [3, 5, 9, 11]);
-      fleet = [{ x: 12, y: 5 }, { x: 12, y: 9 }];
+      moor(12, [4, 6, 8, 10]);
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
       break;
   }
   if (profile.coast && layout !== 'coast' && !naval) for (let x = 3; x < W - 5; x++) set(x, H - 1, 'river');

@@ -4,6 +4,7 @@
 import type { RegionId } from '../data/terrain';
 import type { BattleState, Terrain } from '../battle/types';
 import { FIELD_PACK, type PropName } from './fieldPack';
+import { isNavalLayout } from '../battle/maps';
 import { THEMES, type SkyId, type Theme, type ThemeId } from './fieldTheme';
 
 export type Season = '봄' | '여름' | '가을' | '겨울';
@@ -260,6 +261,8 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
   const look: FieldLook = { ...look0, region: (b.setpiece && SCENE_REGION[b.setpiece.id]) || look0.region, theme: b.setpiece ? undefined : look0.theme };
   const theme: Partial<Theme> = look.theme ? THEMES[look.theme] : {};
   const p = paletteOf(look);
+  // 붉은 흙의 흙탕물은 전장을 통째로 덮으면 물로 안 보인다
+  if (isNavalLayout(b.layout) && look.theme === 'redearth') { p.water = rgb(0x6fa3a6); p.deep = rgb(0x35697c); }
   let seed = 7;
   for (const ch of b.cityId + (b.setpiece?.id ?? '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
   const r = rng(seed), ox = r() * 200, oy = r() * 200;
