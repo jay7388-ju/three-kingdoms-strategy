@@ -18,6 +18,7 @@ import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
+import { Toast, type ToastMsg } from './Toast';
 import { MovePanel } from './MovePanel';
 import { TransportPanel, type TransportPlan } from './TransportPanel';
 import { cargoText, incoming } from '../game/transport';
@@ -43,7 +44,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const [cmd, setCmd] = useState<CommandId | null>(null);
   const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종
   const [officerId, setOfficerId] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
   const [advised, setAdvised] = useState<string | null>(null); // 책사의 조언을 따라왔으면 추천받은 장수
   const [plan, setPlan] = useState<TransportPlan | null>(null); // 조언이 미리 채워 준 수송
   const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
@@ -143,7 +144,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
       <div className="map-wrap castle-wrap">
         {svg}
         <button className="castle-exit" onClick={onExit}>← 지도로</button>
-        {msg && <div className={`toast ${msg.ok ? '' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div>}
+        <Toast msg={msg} onClose={() => setMsg(null)} />
       </div>
       <aside className="panel" ref={panelRef}>
         <header className="castle-title">
