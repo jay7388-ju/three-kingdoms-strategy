@@ -3,7 +3,7 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gunReaches, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
@@ -339,6 +339,7 @@ export function BattleScreen({ state, setState }: Props) {
           {sel && !busy && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
           {b.depot && <DepotLine b={b} mine={mySide} />}
           {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}{look.theme && look.sky ? <><br />땅: {THEMES[look.theme].name} · 하늘: {SKY_NAME[look.sky]}</> : null}</p>}
+          {isNaval(b) && <p className="small">{NAVAL_HINT}</p>}
           {b.fort && <FortLine b={b} />}
           {b.defense && mySide === 'attack' && !b.result && <p className="small">적의 방침: {b.defense.plan === 'ambush' && !b.defense.sprung ? '움직임이 보이지 않아요' : <><b>{PLAN_INFO[b.defense.plan].name}</b> · {PLAN_INFO[b.defense.plan].desc}</>}</p>}
           {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
@@ -491,6 +492,8 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
   );
 }
 
+const NAVAL_HINT = '배를 타고 물 위를 오갈 수 있어요. 어느 병종이든 배의 빠르기로 움직이고, 화계가 배에 잘 붙어요.';
+
 /** 오고 있는 지원군 */
 function ReliefLine({ b, mine }: { b: BattleState; mine: Side }) {
   return (
@@ -541,9 +544,10 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
     <div className="unit-card">
       <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
-      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
+      <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)}{isNaval(b) ? ` (물 ${u.naval ? RIVER.boat.naval : RIVER.boat.other})` : ''} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
       {tierPerks(u.type, u.tier).map((p) => <p key={p} className="skills-line">★ {p}</p>)}
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
+      {isNaval(b) && <p>{u.naval ? '물에 익숙한 부대예요' : `물에 서툴러요 (물 위에서 공격 −${Math.round((1 - RIVER.waterAtk) * 100)}%)`}{u.type === 'cavalry' ? `, 기병은 물 위에서 공격 −${Math.round((1 - RIVER.cavalryAfloat) * 100)}%` : ''}</p>}
       {(u.apt || u.ult) && <p className="skills-line">{u.apt && <>적성 <b className={`apt apt-${u.apt}`}>{u.apt}</b></>}{u.ult && <> · 필살기 <b>{u.ult.name}</b> <small>{u.ultUsed ? '(사용함)' : `— ${ULT_KIND[u.ult.kind].desc}`}</small></>}</p>}
       {mates.length > 0 && <p className="bond-line">인연: {mates.map((m) => m.name).join(', ')} — 함께 싸워 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
       {(u.skills ?? []).length > 0 && <p className="skills-line">특기 {(u.skills ?? []).map((id) => SKILLS[id as SkillId]?.name).filter(Boolean).join(' · ')}</p>}

@@ -1,6 +1,7 @@
 import { aptitudeOf, aptKeyOf, ultimateOf } from './officers';
 import { settleSetpiece } from './setpiece';
 import { createBattle, type UnitPlan } from '../battle/battle';
+import { isWaterCity } from '../battle/maps';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
 import type { BattleState, Side, UnitType } from '../battle/types';
 import type { Officer } from '../data/types';
@@ -71,6 +72,11 @@ export function canExpedition(s: GameState, fromId: string, toId: string, picks:
   return null;
 }
 
+/** 물에 익숙한 장수와 세력 (물가 도시에서 온 부대도 배에 익숙하다) */
+const SAILORS = ['caimao', 'wenpin', 'guanyu', 'ganning', 'huanggai', 'zhouyu', 'lusu', 'chengpu', 'handang', 'lumeng', 'luxun', 'taishici', 'zhoutai', 'jiangqin', 'lingtong', 'xusheng', 'dingfeng', 'sunquan', 'sunjian', 'sunce', 'sunshangxiang'];
+export const RIVER_FORCES = ['sunquan', 'sunjian'];
+export const isSailor = (officerId: string | null, forceId: string | null | undefined) => SAILORS.includes(officerId ?? '') || RIVER_FORCES.includes(forceId ?? '');
+
 export const plan = (s: GameState, o: Officer, type: UnitType, troops: number, training: number, city: City): UnitPlan => ({
   officerId: o.id, name: o.name, type, troops, leadership: o.stats.leadership, war: o.stats.war, intelligence: o.stats.intelligence, training,
   skills: o.skills, moveBonus: hasHorse(s, o.id) ? ITEM_RULES.horseMove : 0,
@@ -78,6 +84,7 @@ export const plan = (s: GameState, o: Officer, type: UnitType, troops: number, t
   apt: aptitudeOf(o)[aptKeyOf(type)],
   ult: ultimateOf(o.id),
   bonds: partnerIds(s, o.id),
+  naval: isSailor(o.id, o.forceId) || isWaterCity(city.id),
 });
 
 /** 출진: 전투를 시작한 새 상태를 돌려준다 */
@@ -106,7 +113,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     const sum = guards.reduce((a, o) => a + o.stats.leadership, 0);
     defenders = guards.map((o) => plan(s, o, suggestType(o), Math.max(300, Math.floor((to.troops * o.stats.leadership) / sum)), to.training, to));
   } else {
-    defenders = [{ officerId: null, name: '수비대', type: 'spear', troops: Math.max(500, to.troops), leadership: 45, war: 45, intelligence: 30, training: to.training, tier: tiersOf(to).spear }];
+    defenders = [{ officerId: null, name: '수비대', type: 'spear', troops: Math.max(500, to.troops), leadership: 45, war: 45, intelligence: 30, training: to.training, tier: tiersOf(to).spear, naval: isWaterCity(to.id) }];
   }
 
   s.battle = createBattle({
