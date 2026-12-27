@@ -20,7 +20,7 @@ export function tacticChance(u: BattleUnit, id: TacticId, t: BattleUnit): number
 
 /** 이 부대가 쓸 수 있는 계략 */
 export function availableTactics(u: BattleUnit): TacticId[] {
-  if (!u.officerId) return [];
+  if (!u.officerId || u.spent) return [];
   return (Object.keys(TACTICS) as TacticId[]).filter((id) => u.intelligence >= TACTICS[id].minInt);
 }
 
@@ -69,7 +69,7 @@ export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId
 
 /** 일기토 신청이 가능한 이웃 적 장수 부대 */
 export function duelTargets(b: BattleState, u: BattleUnit): BattleUnit[] {
-  if (!u.officerId) return [];
+  if (!u.officerId || u.spent) return [];
   return b.units.filter((o) => !o.routed && o.side !== u.side && o.officerId && dist(o, u) === 1);
 }
 

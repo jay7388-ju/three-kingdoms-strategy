@@ -11,7 +11,7 @@ import type { CityTask } from '../game/cityAdvice';
 import { cityCaps, promotion } from '../game/cityLevel';
 import { governorOf, governorPerk } from '../game/governor';
 import { RULES } from '../game/rules';
-import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tiersOf, wallLevel } from '../game/siege';
+import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierPerks, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { travelText } from '../game/travel';
 import { officerGrade } from '../game/officers';
@@ -223,7 +223,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                   const t = tiersOf(city)[a];
                   return (
                     <UnitCard key={a} type={a} tier={t} color={color} name={TIER_NAMES[a][t - 1]} count={`${t}단계`}
-                      desc={t < 3 ? `다음은 ${TIER_NAMES[a][t]}: ${TIER_PERK[a][t]}` : TIER_PERK[a][2]}
+                      desc={t < 3 ? `다음은 ${TIER_NAMES[a][t]}: ${TIER_PERK[a][t]}` : tierPerks(a, 3).join('. ')}
                       action={`강화 · 금 ${(TIER_COST[t] ?? 0).toLocaleString()}`} off={t >= 3 ? '최고 단계' : whyCmd('upgrade', a)} on={cmd === 'upgrade' && target === a}
                       onClick={() => (target === a ? choose(null) : choose('upgrade', a))} />
                   );

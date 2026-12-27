@@ -1,5 +1,6 @@
 // 9단계: 성벽·성문 단계와 도시별 내구도, 공성 병기, 병종 강화
 import type { City } from '../data/types';
+import { TIER } from '../battle/rules';
 
 /** 강화할 수 있는 기본 병종 */
 export type Arm = 'spear' | 'cavalry' | 'archer';
@@ -14,19 +15,22 @@ export const TIER_NAMES: Record<Arm, [string, string, string]> = {
   cavalry: ['기병', '철기병', '호표기'],
   archer: ['궁병', '장궁병', '연노병'],
 };
-/** 단계마다 공격·방어 배율 */
-export const TIER_ATK = [1, 1.12, 1.25];
-export const TIER_DEF = [1, 1.08, 1.16];
+/** 전략 지도의 AI가 보는 단계별 값어치 (배율에 고유 능력까지 어림한 것. 전투 규칙은 battle/rules.ts의 TIER) */
+export const TIER_WORTH = [1, 1.12, 1.25];
 /** 높은 단계는 병량을 더 쓴다 (출진 병량 배율) */
 export const TIER_FOOD = [1, 1.2, 1.4];
 /** 다음 단계로 올리는 금 (index = 지금 단계) */
 export const TIER_COST = [0, 1500, 3000];
-/** 단계별 특별한 힘 (설명용) */
+/** 단계별 고유 능력 (설명용). 3단계는 2단계 능력도 지닌다 */
 export const TIER_PERK: Record<Arm, [string, string, string]> = {
-  spear: ['', '방어 강화', '기병 상대로 더 강함'],
-  cavalry: ['', '돌격 강화', '이동 +1'],
-  archer: ['', '사격 강화', '연사: 원거리 피해 증가'],
+  spear: ['', '달려든 기병을 먼저 찌른다', '곁에 붙은 적까지 함께 벤다. 기병에 더 강하다'],
+  cavalry: ['', '멀리 달려와 칠수록 세다', `공격한 뒤 ${TIER.againMove}칸 더 움직인다. 이동 +1`],
+  archer: ['', `사거리 +${TIER.bowRange}`, '한 번에 두 번 쏜다. 멀어도 약해지지 않는다'],
 };
+
+/** 이 단계의 부대가 지닌 고유 능력들 (1단계와 병기는 없다) */
+export const tierPerks = (type: string, tier = 1): string[] =>
+  (ARMS as string[]).includes(type) ? TIER_PERK[type as Arm].slice(1, Math.max(1, Math.min(3, tier))) : [];
 
 /** 성 단계: 1 토성, 2 석성, 3 견고한 성. 성문·성벽 한 칸의 기본 내구도 */
 export const WALL_LEVELS = [
