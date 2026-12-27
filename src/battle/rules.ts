@@ -1,4 +1,4 @@
-import type { Terrain, UnitType } from './types';
+import type { DefensePlan, Terrain, UnitType } from './types';
 
 export const BATTLE = {
   width: 20,
@@ -18,6 +18,37 @@ export const BATTLE = {
   duelCaptureBonus: 0.35, // 일기토에서 져서 무너지면 추가 확률
   tacticRange: 3, // 계략 사거리
   duelRounds: 10,
+};
+
+/** 성벽 위의 수비용 발석차 */
+export const WALL_GUN = {
+  range: 5,
+  minRange: 2, // 바로 옆에 붙은 적은 못 쏜다
+  troops: [100, 125, 150], // 성 단계별 피해
+  maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
+  engineShare: 0.25, // 충차·발석차에는 더 아프다
+  morale: 2,
+};
+
+/** 수비 AI의 방침 (stance.ts) */
+export const STANCE = {
+  /** 수비 병력 ÷ 공격 병력이 from 이상일 때 방침마다 고를 무게 */
+  mix: [
+    { from: 0.9, weight: { castle: 1, field: 4, choke: 3, ambush: 3, raid: 2, chase: 0 } },
+    { from: 0.6, weight: { castle: 3, field: 1, choke: 3, ambush: 3, raid: 3, chase: 0 } },
+    { from: 0, weight: { castle: 6, field: 0, choke: 1, ambush: 1, raid: 2, chase: 0 } },
+  ] as { from: number; weight: Record<DefensePlan, number> }[],
+  temper: 2, // 용맹한 장수는 출성·기습을, 지략가는 길목·매복을 이만큼 더 고른다
+  fieldAt: 0.6, // 들판에서 맞설 자리: 공격군이 오는 길의 이만큼
+  fieldReach: 6, // 맡은 자리에서 이만큼까지 나가 싸운다
+  chokeReach: 3,
+  springAt: 4, // 숨은 자리에 적이 이만큼 다가오면 덮친다
+  raidAt: 5,
+  raidTaste: 400, // 기습 부대가 궁병·병기를 고를 때 더하는 점수
+  tired: 0.4, // 병력이 처음의 이만큼도 안 남은 부대는 성으로 돌아온다
+  shaken: 30, // 사기가 이보다 낮아도
+  fallbackAt: 0.55, // 병력 비가 이보다 낮아지면 모두 성으로
+  chaseAt: 1.3, // 이만큼 앞서면 성을 나와 몰아친다
 };
 
 export type TacticId = 'fire' | 'confuse' | 'rally';

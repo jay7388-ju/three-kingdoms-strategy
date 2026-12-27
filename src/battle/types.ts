@@ -94,6 +94,23 @@ export interface ReliefUnit {
   unit: BattleUnit;
 }
 
+/** 성문 옆 성벽 위의 발석차. 날마다 한 번 저절로 쏜다. 선 자리의 성벽이 무너지면 함께 부서진다 */
+export interface WallGun {
+  at: number; // 칸 번호
+  day: number; // 마지막으로 쏜 날
+  target: string | null; // 마지막으로 맞힌 부대 (화면 연출용)
+  broken: boolean;
+}
+
+/** 수비 AI의 방침 (stance.ts). chase는 싸움 중에 앞설 때만 나온다 */
+export type DefensePlan = 'castle' | 'field' | 'choke' | 'ambush' | 'raid' | 'chase';
+export interface DefenseState {
+  plan: DefensePlan;
+  first: DefensePlan; // 처음 고른 방침
+  posts: Record<string, { x: number; y: number }>; // 성 밖으로 나간 부대 → 설 자리
+  sprung: boolean; // 매복이 드러났는가
+}
+
 export interface BattleState {
   width: number;
   height: number;
@@ -117,6 +134,8 @@ export interface BattleState {
   depot?: DepotState;
   /** 오고 있는 지원군. 도착하면 units로 옮긴다. 없으면(undefined) 아직 부르지 않은 것 */
   relief?: ReliefUnit[];
+  /** 수비 AI가 정한 방침. 수비를 사람이 맡았거나 결전이면 없다 */
+  defense?: DefenseState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
-  fort?: { level: number; hp: Record<number, number>; max: Record<number, number> };
+  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; gun?: WallGun };
 }

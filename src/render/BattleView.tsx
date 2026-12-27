@@ -505,6 +505,27 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: 1, color: INK });
 }
 
+/** 성벽 위의 발석차. 병종 그림이 없으면 간단한 나무틀로 대신한다 */
+function drawGun(box: Container, b: BattleState, color: string) {
+  box.removeChildren().forEach((c) => c.destroy());
+  const gun = b.fort?.gun;
+  if (!gun || gun.broken) return;
+  box.position.set((gun.at % b.width + 0.5) * T, (Math.floor(gun.at / b.width) + 1) * T);
+  const art = getSettings().units === 'art' ? troopArt('catapult', 1, color) : null;
+  if (art) {
+    const s = new Sprite(smooth(art));
+    s.anchor.set(0.5, 0.985);
+    s.scale.set(-0.27, 0.27);
+    s.position.set(0, -10);
+    box.addChild(s);
+    return;
+  }
+  const g = new Graphics();
+  g.moveTo(-14, -12).lineTo(14, -12).moveTo(-9, -12).lineTo(0, -32).lineTo(9, -12).stroke({ width: 4, color: 0x6b4a2a });
+  g.moveTo(14, -20).lineTo(-14, -42).stroke({ width: 3, color: 0x8a6236 }).circle(-15, -43, 5).fill(0x8f8b82).stroke({ width: 1, color: INK });
+  box.addChild(g);
+}
+
 /** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
 function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step: (dt: number) => void } {
   const node = new Container();
@@ -541,9 +562,9 @@ function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step:
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; gun: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
-  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number> } | null>(null);
+  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; gunDay?: number } | null>(null);
   const textScale = useRef(1);
   const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
   const [zoomed, setZoomed] = useState(false);
@@ -581,7 +602,8 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       }
       const works = new Container();
       const fort = new Graphics();
-      world.addChild(works, fort);
+      const gun = new Container(); // 성벽 위의 발석차
+      world.addChild(works, fort, gun);
       // 하늘: 땅과 성에만 빛을 입히고, 비·눈은 부대 위로, 안개는 부대 아래로 옅게 지나간다
       const sky = propsRef.current.look.sky ?? 'clear';
       if (sky !== 'clear') {
@@ -700,7 +722,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         hover(`${Math.floor(p.x / T)},${Math.floor(p.y / T)}`);
       });
       world.on('pointerleave', () => hover(null));
-      layersRef.current = { world, over, ring, works, fort, units, tags, tips, fx, app };
+      layersRef.current = { world, over, ring, works, fort, gun, units, tags, tips, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
@@ -841,6 +863,12 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     layersRef.current!.fx.addChild(g);
   }
 
+  function lobStone(x0: number, y0: number, x: number, y: number) {
+    const g = new Graphics();
+    g.circle(0, 0, 8).fill(0x8f8b82).stroke({ width: 1.5, color: INK }).circle(-2, -3, 3).fill(0xbdb8ac);
+    lob(g, x0, y0, x, y, 34, 0.32, false);
+  }
+
   /** 병종마다 다른 공격 연출. 쏘는 공격이면 true */
   function strike(from: Token, u: BattleUnit, x: number, y: number): boolean {
     const L = layersRef.current!;
@@ -848,9 +876,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     if (u.type === 'catapult') {
       // 큰 돌이 높이 솟았다 떨어진다
       from.lunge = { dx: 0, dy: 0, t: 0 };
-      const g = new Graphics();
-      g.circle(0, 0, 8).fill(0x8f8b82).stroke({ width: 1.5, color: INK }).circle(-2, -3, 3).fill(0xbdb8ac);
-      lob(g, from.tx, from.ty - 24, x, y, 34, 0.32, false);
+      lobStone(from.tx, from.ty - 24, x, y);
       return true;
     }
     if (u.type === 'archer') {
@@ -918,6 +944,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     let movedAny = false;
     const art = getSettings().units !== 'token' && layWorks(L.works, b, T);
     drawFort(L.fort, b, art);
+    drawGun(L.gun, b, '#' + colors.defend.toString(16).padStart(6, '0'));
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
       const [x, y] = key.split(',').map(Number);
@@ -1005,7 +1032,11 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
           if (!best || score < best.score) best = { t: ta, score, unit: a };
         }
         hits++;
-        if (best) {
+        const g = b.fort?.gun;
+        if (g && g.target === u.id && g.day > (prev.gunDay ?? 0)) {
+          lobStone((g.at % b.width + 0.5) * T, (Math.floor(g.at / b.width) + 0.2) * T, t.tx, t.ty);
+          arrows++;
+        } else if (best) {
           if (strike(best.t, best.unit, t.tx, t.ty)) arrows++;
         }
       }
@@ -1041,6 +1072,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, done: u.done, routed: u.routed, side: u.side }])),
       logLen: b.log.length,
       fort: b.fort ? { ...b.fort.hp } : undefined,
+      gunDay: b.fort?.gun?.day,
     };
   }
 

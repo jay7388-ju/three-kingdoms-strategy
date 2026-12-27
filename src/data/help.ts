@@ -1,6 +1,7 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, UNIT_INFO } from '../battle/rules';
-import type { Terrain, UnitType } from '../battle/types';
+import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, UNIT_INFO, WALL_GUN } from '../battle/rules';
+import { PLAN_INFO } from '../battle/stance';
+import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
 import { COMMANDS } from '../game/commands';
 import { DIPLO } from '../game/diplomacy';
@@ -192,6 +193,7 @@ export const HELP: HelpTopic[] = [
       {
         h: '성 뚫기', items: [
           { t: '충차', d: '성문에 붙어서 크게 부숴요.' }, { t: '발석차', d: `${reach('catapult')}칸 밖에서 성벽과 성문, 적 부대를 쳐요. 옆에 붙은 적은 못 쳐요.` },
+          { t: '성벽 발석차', d: `어느 도시든 성문 옆 성벽 위에 한 대 있어요. ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 적을 날마다 한 번 저절로 쏘고, 공성 병기를 먼저 노려요. 바로 옆에 붙거나, 그 성벽을 무너뜨리면 피할 수 있어요. 우리 도시를 지킬 때는 우리 편이에요.` },
           { t: '병기 없이', d: '토성은 보병으로도 며칠이면 뚫려요. 석성부터는 병기를 데려가세요.' },
           { t: '병기는 한 번', d: '출진에 데려간 병기는 전투가 끝나면 없어져요.' },
         ],
@@ -226,6 +228,13 @@ export const HELP: HelpTopic[] = [
           ...Object.values(TACTICS).map((t) => ({ t: t.name, d: `${t.desc}. 지력 ${t.minInt} 이상, ${BATTLE.tacticRange}칸 안` })),
           { t: '성공 확률', d: '우리 지력이 상대보다 높을수록 잘 통해요. 부대를 누르면 확률이 나와요.' },
           { t: '일기토', d: '옆 칸의 적 장수와 겨뤄요. 지면 부대가 무너지니 무력이 앞설 때만 거세요. 상대가 피하면 상대의 사기가 떨어져요.' },
+        ],
+      },
+      {
+        h: '수비군의 방침', items: [
+          { t: '고르는 법', d: '성을 지키는 AI는 싸움마다 다르게 막아요. 병력이 넉넉하면 성 밖으로 나오고, 모자라면 성에 기대요. 용맹한 장수는 출성과 기습을, 지략가는 길목과 매복을 좋아해요.' },
+          ...(Object.keys(PLAN_INFO) as DefensePlan[]).map((p) => ({ t: PLAN_INFO[p].name, d: `${PLAN_INFO[p].desc}.` })),
+          { t: '물러나기', d: '밀리거나 지친 부대는 성으로 돌아가요. 돌아가기 전에 무너뜨리면 성을 치기 쉬워요.' },
         ],
       },
       { h: '편하게 하기', items: [{ t: '총 병력', d: '전장 위에 양쪽의 남은 병사 수와 부대 수가 보여요. 무너진 부대와 아직 오지 않은 지원군은 빼고 세요.' }, { t: '공격 범위', d: '아군 부대를 누르면 지금 자리에서 칠 수 있는 곳이 붉은 테두리로, 이동하면 칠 수 있는 곳이 옅은 붉은 칸으로 보여요. 파란 칸에 마우스를 올리면 거기서 칠 수 있는 범위를 미리 볼 수 있어요.' }, { t: '적 범위', d: '적이 이번 차례에 칠 수 있는 칸을 보여 줘요. 적 부대를 누르면 그 부대만 보여요.' }, { t: '예상 피해', d: '칠 수 있는 적과 성벽 위에 예상 피해가, 계략을 고르면 성공 확률이 보여요.' }, { t: '날씨', d: '안개·노을·비·눈·달밤은 분위기만 바꿔요. 싸움의 유불리에는 영향이 없어요.' }, { t: '전장 크게 보기', d: '전장 오른쪽 아래 ＋를 누르거나, 두 손가락을 벌리거나, 마우스 휠을 굴려요. 커진 전장은 끌어서 옮겨요.' }, { t: '다음 부대', d: '아직 행동하지 않은 아군 부대를 차례로 골라요.' }, { t: '자동 전투', d: '남은 전투를 AI에게 맡겨 끝까지 싸워요.' }] },
