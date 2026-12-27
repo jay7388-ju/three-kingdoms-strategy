@@ -24,7 +24,7 @@ export const BATTLE = {
 export const WALL_GUN = {
   range: 5,
   minRange: 2, // 바로 옆에 붙은 적은 못 쏜다
-  troops: [100, 125, 150], // 성 단계별 피해
+  troops: [150, 190, 230], // 성 단계별 피해
   maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
   engineShare: 0.25, // 충차·발석차에는 더 아프다
   morale: 2,

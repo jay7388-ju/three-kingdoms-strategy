@@ -3,7 +3,7 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
@@ -167,8 +167,10 @@ export function BattleScreen({ state, setState }: Props) {
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
       // 공격 범위: 지금 자리의 사거리는 테두리로, 이동해서 칠 수 있는 칸은 옅은 붉은색으로
-      if (!sel.spent) h.rangeFrom = (x, y) => rangeCells(b, sel, x, y);
+      if (!sel.spent) h.rangeFrom = (x, y) => [...rangeCells(b, sel, x, y), ...structuresFrom(b, sel, x, y).map((t) => `${t.x},${t.y}`)];
       if (!sel.moved && !sel.spent && !showThreat) h.strike = strikeCells(b, sel);
+      // 걸어가서 성문을 칠 수 있는 칸을 알려 준다 (이미 문 앞이면 예상 피해와 겹치니 뺀다)
+      if (mySide === 'attack' && !sel.moved && !sel.spent && sel.type !== 'catapult' && !gateFront(b).some((c) => c.x === sel.x && c.y === sel.y)) for (const c of gateFront(b)) if (h.move.has(`${c.x},${c.y}`)) h.tips!.set(`${c.x},${c.y}`, '성문 앞');
       // 칠 수 있는 곳 위에 예상 피해를 적는다
       for (const t of targetsFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
@@ -516,6 +518,7 @@ function FortLine({ b }: { b: BattleState }) {
     <p className="small fort-line">
       {WALL_LEVELS[b.fort!.level - 1].name} · 성문 {gate === undefined ? <b className="warn-text">무너짐</b> : `${gate} / ${b.fort!.max[gateId]}`}
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
+      {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
       {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `· ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요`}</>}
     </p>
   );

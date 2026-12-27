@@ -1,4 +1,4 @@
-// 46단계: 시장에서 금으로 병량을 산다. 값은 RULES.foodPerGold로 늘 같고, 되팔 수는 없다.
+// 47단계: 시장에서 금으로 병량을 산다. 값은 RULES.foodPerGold로 늘 같고, 되팔 수는 없다.
 import type { City } from '../data/types';
 import { RULES } from './rules';
 import { foodUpkeep, type GameState } from './state';
