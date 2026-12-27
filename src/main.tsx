@@ -14,9 +14,6 @@ if (url.searchParams.has('retry')) {
   history.replaceState(null, '', url)
 }
 
-// 켜 둔 사이 새 버전이 올라가 지도를 그리는 파일이 사라졌을 때
-addEventListener('vite:preloadError', () => notice('게임이 새 버전으로 바뀌었어요. 다시 열어 주세요.'))
-
 installUiSounds()
 
 createRoot(document.getElementById('root')!, {
