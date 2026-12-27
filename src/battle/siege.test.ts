@@ -5,7 +5,7 @@ import { cityById, createGame } from '../game/state';
 import { runCommand } from '../game/commands';
 import { startExpedition } from '../game/war';
 import { autoBattle } from '../game/ai';
-import { attackStructure, createBattle, estimateDamage, keepBlocked, reachable, runAI, structuresFrom, targetsFrom } from './battle';
+import { attackStructure, createBattle, estimateDamage, gateFront, keepBlocked, reachable, runAI, structuresFrom, targetsFrom } from './battle';
 import type { BattleState, UnitType } from './types';
 import { structureMax, wallLevel } from '../game/siege';
 
@@ -49,6 +49,20 @@ describe('성벽·성문', () => {
     }
     expect(nb.tiles[gate]).toBe('castle');
     expect(keepBlocked(nb)).toBe(false);
+  });
+
+  it('성문은 앞 세 칸에서 함께 치고, 성벽은 곧게 붙어야 친다. 결전의 관문은 바로 앞에서만 친다', () => {
+    const b = fortBattle([unit('창', 'spear'), unit('기', 'cavalry'), unit('발', 'catapult')]);
+    const [sp, cav, cat] = b.units, front = gateFront(b), k = b.keep;
+    expect(front).toEqual([-1, 0, 1].map((d) => ({ x: k.x - 3, y: k.y + d })));
+    for (const c of front) for (const u of [sp, cav]) expect(structuresFrom(b, u, c.x, c.y).filter((t) => t.kind === 'gate')).toHaveLength(1);
+    // 비스듬한 성벽은 못 친다: 문 바로 앞에서는 문만, 성 밖 모서리에서는 아무것도
+    expect(structuresFrom(b, sp, k.x - 3, k.y)).toHaveLength(1);
+    expect(structuresFrom(b, sp, k.x - 3, k.y - 3)).toEqual([]);
+    expect(structuresFrom(b, cat, k.x - 3, k.y).some((t) => t.kind === 'gate')).toBe(false); // 발석차는 여전히 2칸부터
+    const set = { ...b, setpiece: { id: 'hulao' } as BattleState['setpiece'] };
+    expect(gateFront(set)).toEqual([{ x: k.x - 3, y: k.y }]);
+    expect(structuresFrom(set, sp, k.x - 3, k.y - 1).some((t) => t.kind === 'gate')).toBe(false);
   });
 
   it('토성은 병기 없이도 며칠이면 뚫리고, 충차가 있으면 견고한 성도 빨리 뚫린다', () => {
