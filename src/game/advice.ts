@@ -9,6 +9,7 @@ import { DIPLO, atWar, borders, pactBetween, pactName } from './diplomacy';
 import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
 import { reachable, travelMonths } from './travel';
+import { foodFor } from './market';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, WALL_UPGRADE_COST, fortDamage, tiersOf, wallLevel } from './siege';
 import { cityById, foodUpkeep, forceOf, isRuler, playerForce, type GameState } from './state';
@@ -110,9 +111,9 @@ export function adviceFor(s: GameState): Advice[] {
 
   // 병량
   add(3, mine.flatMap((c) => { const left = foodLasts(s, c); return left === null ? [] : [{ c, left }]; }).sort((a, b) => a.left - b.left).map(({ c, left }) => ({
-    id: `food-${c.id}`, urgent: left < 3, cityId: c.id, building: 'fields' as const,
+    id: `food-${c.id}`, urgent: left < 3, cityId: c.id, building: left < 3 && foodFor(c.gold) >= foodUpkeep(c) ? 'market' as const : 'fields' as const,
     title: left < 1 ? `${c.name}의 병량이 이번 달에 떨어져요` : `${c.name}의 병량이 ${left}달치뿐이에요`,
-    text: `${RULES.harvestMonth}월 수확까지 모자라요. 병량이 떨어지면 달마다 병사 ${Math.round(RULES.starvationLoss * 100)}%가 달아나요. 징병을 멈추고 농업을 올리세요. 급하면 다른 도시 관청의 「수송」으로 보내거나, 주막에서 탐색해 구할 수도 있어요.`,
+    text: `${RULES.harvestMonth}월 수확까지 모자라요. 병량이 떨어지면 달마다 병사 ${Math.round(RULES.starvationLoss * 100)}%가 달아나요. 징병을 멈추고 농업을 올리세요. 급하면 시장에서 금으로 사거나, 다른 도시 관청의 「수송」으로 보내거나, 주막에서 탐색해 구할 수도 있어요.`,
   })));
 
   // 영입할 수 있는 인재: 도시마다 한 번. 그 도시에 명령할 장수가 없으면 이웃한 우리 도시에서 부른다

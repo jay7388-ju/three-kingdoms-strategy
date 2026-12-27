@@ -11,6 +11,7 @@ export const RULES = {
   goldPerCommerce: 0.5, // 상업 1당 월 금 수입 (인구 20만 기준)
   foodPerAgriculture: 25, // 농업 1당 수확 (인구 20만 기준)
   harvestMonth: 7, // 수확하는 달
+  foodPerGold: 3, // 시장에서 금 1로 사는 병량. 상업 1은 1년에 금 6, 농업 1은 병량 25라 4쯤이 본전이고, 사는 쪽이 조금 손해다
   troopsPerFood: 20, // 병사 20명이 병량 1 소모
   starvationLoss: 0.1, // 병량이 바닥나면 병사 10% 이탈
   popGrowth: 0.004, // 월 인구 증가율 (농업 500 기준)
