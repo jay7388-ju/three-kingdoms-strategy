@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
+import { isWaterCity } from '../battle/maps';
 import { attackRatio } from '../game/ai';
 import { atWar } from '../game/diplomacy';
 import { forceOf, playerForce, type GameState } from '../game/state';
@@ -78,7 +79,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
         </select>
       </label>
       {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />
-        성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}{helpers.length > 0 && <><br />지원군: {helpers.map((h) => h.city.name).join(', ')}에서 {helpers[0].day}일째부터 올 수 있어요</>}</p>}
+        성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}{helpers.length > 0 && <><br />지원군: {helpers.map((h) => h.city.name).join(', ')}에서 {helpers[0].day}일째부터 올 수 있어요</>}{isWaterCity(tc.id) && <><br />수상전: 배를 타고 싸워요. 기병은 물 위에서 약하고, 화계가 잘 통해요</>}</p>}
       <SameTroops values={picks.map((p) => p.troops)} available={city.troops} onSet={setAll} />
       <ul className="exp-list">
         {ready.map((o) => {

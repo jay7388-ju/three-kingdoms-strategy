@@ -66,10 +66,10 @@ export function layWorks(box: Container, b: BattleState, T: number): boolean {
   const d = b.depot;
   if (d && (d.known || d.burnt)) put(stand(d.burnt ? PART.depotfire : PART.depot, (d.x + 0.5) * T, (d.y + 1) * T, T * 1.15));
   // 위 칸부터 놓아야 아래 배가 앞에 온다
-  if (b.river) b.tiles.forEach((t, i) => {
+  b.tiles.forEach((t, i) => {
     if (t !== 'ship') return;
     const x = i % b.width, y = Math.floor(i / b.width);
-    put(stand(b.river!.fire[i] !== undefined ? PART.shipfire : PART.ship, (x + 0.5) * T, (y + 1) * T, T * 1.08));
+    put(stand(b.river?.fire[i] !== undefined ? PART.shipfire : PART.ship, (x + 0.5) * T, (y + 1) * T, T * 1.08));
   });
   if (b.fort) for (const k of Object.keys(b.fort.max)) {
     const i = Number(k), x = i % b.width, y = Math.floor(i / b.width), lv = Math.min(2, Math.max(0, b.fort.level - 1));

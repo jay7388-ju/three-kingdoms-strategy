@@ -175,14 +175,13 @@ function drawMarks(b: BattleState, lines = true, camp: Sprite | null = null): Co
   return c;
 }
 
-/** 북군의 배: 묶인 배는 쇠사슬과 널빤지로 이어지고, 불이 붙으면 검게 그을린다 */
+/** 매어 둔 배: 적벽에서 묶인 배는 쇠사슬과 널빤지로 이어지고, 불이 붙으면 검게 그을린다 */
 function drawShips(g: Graphics, b: BattleState) {
-  if (!b.river) return;
   const ship = (x: number, y: number) => x >= 0 && y >= 0 && x < b.width && y < b.height && b.tiles[y * b.width + x] === 'ship';
   b.tiles.forEach((t, i) => {
     if (t !== 'ship') return;
     const x = i % b.width, y = Math.floor(i / b.width), px = x * T, py = y * T;
-    const lit = b.river!.fire[i] !== undefined;
+    const lit = b.river?.fire[i] !== undefined;
     const hull = lit ? 0x2e1d14 : 0x6b4526, deck = lit ? 0x4a2c1a : 0xa97a48;
     // 선체 (뱃머리는 오른쪽)
     g.moveTo(px + 3, py + 12).lineTo(px + T - 13, py + 10).quadraticCurveTo(px + T - 2, py + T / 2, px + T - 13, py + T - 8).lineTo(px + 3, py + T - 10).closePath().fill(hull).stroke({ width: 1.4, color: INK });
@@ -191,7 +190,7 @@ function drawShips(g: Graphics, b: BattleState) {
     // 돛대와 접은 돛
     g.moveTo(px + 13, py + 24).lineTo(px + 13, py - 3).stroke({ width: 2.4, color: 0x3a2616 });
     g.poly([px + 14, py - 1, px + 30, py + 3, px + 28, py + 13, px + 14, py + 15]).fill({ color: lit ? 0x7a4a2a : 0xe9dcbc, alpha: 0.95 }).stroke({ width: 1, color: INK, alpha: 0.7 });
-    if (b.river!.linked) {
+    if (b.river?.linked) {
       if (ship(x + 1, y)) g.moveTo(px + T - 8, py + T / 2).lineTo(px + T + 6, py + T / 2).stroke({ width: 3, color: 0x3a3a3e });
       if (ship(x, y + 1)) for (const cx of [px + 14, px + 32]) g.moveTo(cx, py + T - 10).lineTo(cx, py + T + 13).stroke({ width: 3, color: 0x3a3a3e });
     }

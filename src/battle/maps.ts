@@ -6,22 +6,30 @@ import { BATTLE, moveCost } from './rules';
 import type { Terrain } from './types';
 
 type Rng = { seed: number };
-export type LayoutId = 'river' | 'bend' | 'diagonal' | 'delta' | 'valley' | 'lake' | 'coast' | 'gorge' | 'pass' | 'fort' | 'woods' | 'ponds' | 'terrace' | 'open' | 'island' | 'fork' | 'riverside' | 'maze' | 'basin' | 'twin';
-export interface Field { tiles: Terrain[]; keep: { x: number; y: number }; layout: LayoutId }
+export type LayoutId = 'river' | 'bend' | 'diagonal' | 'delta' | 'valley' | 'lake' | 'coast' | 'gorge' | 'pass' | 'fort' | 'woods' | 'ponds' | 'terrace' | 'open' | 'island' | 'fork' | 'riverside' | 'maze' | 'basin' | 'twin' | NavalId;
+export type NavalId = 'strait' | 'isles' | 'harbor' | 'narrows' | 'sea';
+export interface Field { tiles: Terrain[]; keep: { x: number; y: number }; layout: LayoutId; fleet: { x: number; y: number }[] }
 
 export const LAYOUT_NAME: Record<LayoutId, string> = {
   river: '강 건너 성', bend: '강이 감싼 성', diagonal: '비껴 흐르는 강', delta: '두 갈래 강', valley: '물길 골짜기', lake: '호숫가 성', coast: '바닷가 성',
   gorge: '좁은 협곡', pass: '갈라진 고갯길', fort: '산에 기댄 성', woods: '숲속 오솔길', ponds: '늪과 못', terrace: '층층 언덕', open: '너른 들판',
   island: '물로 둘러싼 성', fork: '갈라지는 강', riverside: '굽은 강변', maze: '바위 미로', basin: '산에 갇힌 분지', twin: '쌍봉우리',
+  strait: '큰 강 수상전', isles: '호수 섬 수상전', harbor: '포구 수상전', narrows: '협곡 물길 수상전', sea: '바다 수상전',
 };
+
+/** 배를 타고 물 위에서 싸우는 틀. 물은 '강'(못 건넘)이 아니라 '강물'(배로 다님)로 채운다 */
+const NAVAL = new Set<LayoutId>(['strait', 'isles', 'harbor', 'narrows', 'sea']);
+export const isNavalLayout = (id: LayoutId | undefined) => !!id && NAVAL.has(id);
+/** 이 도시를 치면 물 위에서 싸우는가 */
+export const isWaterCity = (cityId: string) => isNavalLayout(CITY_LAYOUT[cityId]);
 
 /** 도시마다 어울리는 틀. 이웃한 도시끼리 되도록 다르게 했다 */
 const CITY_LAYOUT: Record<string, LayoutId> = {
   beiping: 'pass', xiangping: 'woods', nanpi: 'ponds', ye: 'open', pingyuan: 'twin', beihai: 'coast', jinyang: 'valley',
   luoyang: 'bend', changan: 'diagonal', tianshui: 'gorge', wuwei: 'maze', chenliu: 'river', puyang: 'fork', xuchang: 'open',
   runan: 'ponds', xiaopei: 'terrace', xiapi: 'ponds', shouchun: 'diagonal', lujiang: 'lake', wan: 'terrace', xiangyang: 'island',
-  jiangling: 'delta', jiangxia: 'river', changsha: 'fork', lingling: 'valley', guiyang: 'pass', jianye: 'bend', wu: 'delta',
-  kuaiji: 'coast', yuzhang: 'lake', hanzhong: 'basin', chengdu: 'riverside', jiangzhou: 'island', yongan: 'valley', jianning: 'fort', nanhai: 'twin',
+  jiangling: 'delta', jiangxia: 'strait', changsha: 'fork', lingling: 'valley', guiyang: 'pass', jianye: 'harbor', wu: 'isles',
+  kuaiji: 'sea', yuzhang: 'isles', hanzhong: 'basin', chengdu: 'riverside', jiangzhou: 'island', yongan: 'narrows', jianning: 'fort', nanhai: 'twin',
 };
 
 /** 표에 없는 도시: 땅에 맞는 틀 가운데 하나 */
@@ -45,7 +53,9 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
   const r: Rng = { seed: h };
   const roll = randInt(r, 0, 999);
   const fits = fitting(profile);
+  let fleet: { x: number; y: number }[] = []; // 수비 함대가 떠 있는 자리
   const layout = want ?? CITY_LAYOUT[cityId] ?? fits[roll % fits.length];
+  const naval = isNavalLayout(layout);
   const wide = profile.river === 2;
   let tiles: Terrain[] = Array(W * H).fill('plain');
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
@@ -231,20 +241,68 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       }
       break;
   }
-  if (profile.coast && layout !== 'coast') for (let x = 3; x < W - 5; x++) set(x, H - 1, 'river');
+  const isle = (cx: number, cy: number, rx: number, ry: number, top: Terrain = 'forest') => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (d <= 1) set(x, y, d <= 0.45 ? top : 'plain');
+    }
+  };
+  /** 매어 둔 배. 수비 함대가 올라타 있다 */
+  const moor = (x: number, ys: number[]) => { for (const y of ys) set(x, y, 'ship'); };
+  switch (layout) {
+    case 'strait': // 넓은 강 하나를 통째로 건넌다. 강 가운데 모래섬 둘
+      rect(START_X, 0, 12 + Number(wide), H - 1, 'water');
+      isle(7, 3, 1.8, 1.4); isle(8, 11, 1.8, 1.4, 'hill');
+      clump('forest', 5, 17, 1); clump('forest', 5, 17, 13);
+      moor(12, [4, 6, 8, 10]);
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
+      break;
+    case 'isles': // 크고 작은 섬이 흩어진 호수. 성도 섬 위에 있다
+      keepY = randInt(r, 5, 9);
+      rect(START_X, 0, W - 1, H - 1, 'water');
+      for (const [x, y] of [[5, 3], [5, 11], [8, 7], [11, 2], [11, 12]]) isle(x + randInt(r, 0, 1), y + randInt(r, -1, 1), 1.2 + nextRandom(r) * 0.9, 1.2 + nextRandom(r) * 0.5, nextRandom(r) < 0.4 ? 'hill' : 'forest');
+      moor(13, [keepY - 2, keepY - 1, keepY + 1, keepY + 2]);
+      fleet = [{ x: 13, y: keepY - 1 }, { x: 13, y: keepY + 1 }];
+      break;
+    case 'harbor': // 위는 배를 늘어놓은 포구, 아래는 물가를 따라 걷는 길
+      rect(START_X, 0, 13, 10, 'water');
+      for (let x = START_X; x < 14; x++) if (nextRandom(r) < 0.45) set(x, 10, 'plain');
+      clump('forest', 6, 7, 13); clump('hill', 5, 11, 12); clump('forest', 4, 17, 13);
+      moor(9, [1, 3, 5, 7]); moor(12, [2, 4, 6, 8]);
+      rect(13, 5, 13, 5, 'plain'); rect(13, 8, 13, 8, 'plain'); // 부두
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
+      break;
+    case 'narrows': // 벼랑 사이로 흐르는 물길을 거슬러 오른다. 물 가운데 바위
+      rect(START_X, 3, 13, 11, 'water');
+      for (const top of [true, false]) massif(top, 3, 13, (x) => (x > 5 && x < 11 ? 4 : 3) + Number(nextRandom(r) < 0.3));
+      for (const [x, y] of [[5, 6], [8, 8], [10, 5]]) set(x + randInt(r, 0, 1), y, 'mountain');
+      moor(12, [6, 8]);
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
+      break;
+    case 'sea': // 탁 트인 바다. 암초와 모래톱
+      rect(START_X, 0, 13, H - 1, 'water');
+      for (const [x, y] of [[5, 5], [7, 11], [9, 3], [10, 9]]) set(x + randInt(r, 0, 1), y + randInt(r, -1, 1), 'mountain');
+      isle(7, 7, 1.7, 1.1, 'plain');
+      clump('forest', 5, 18, 1); clump('hill', 4, 17, 13);
+      moor(12, [4, 6, 8, 10]);
+      fleet = [{ x: 12, y: 6 }, { x: 12, y: 8 }];
+      break;
+  }
+  if (profile.coast && layout !== 'coast' && !naval) for (let x = 3; x < W - 5; x++) set(x, H - 1, 'river');
 
   // 절반은 위아래를 뒤집는다 (바다는 늘 아래)
-  if (!profile.coast && roll % 2) {
+  if ((!profile.coast || naval) && roll % 2) {
     tiles = tiles.map((_, i) => tiles[(H - 1 - Math.floor(i / W)) * W + (i % W)]);
     keepY = H - 1 - keepY;
+    fleet = fleet.map((f) => ({ x: f.x, y: H - 1 - f.y }));
   }
   // 성: 오른쪽 4x4, 가운데가 본성. 둘레 한 칸은 물이나 산이 막지 않게 비운다
   const keep = { x: W - 3, y: keepY };
   for (let y = keep.y - 3; y <= keep.y + 2; y++) for (let x = keep.x - 3; x <= keep.x + 2; x++) if (blocked(get(x, y))) set(x, y, 'plain');
   rect(keep.x - 2, keep.y - 2, keep.x + 1, keep.y + 1, 'castle');
   set(keep.x, keep.y, 'keep');
-  // 출발 지점은 평지로
-  rect(0, 0, START_X, H - 1, 'plain');
+  // 출발 지점은 평지로. 수상전에서는 물가에 배를 띄우고 시작한다
+  rect(0, 0, naval ? START_X - 1 : START_X, H - 1, 'plain');
 
   // 창병이 출발점에서 본성까지 갈 수 있어야 한다. 막혔으면 가운데 줄을 평지로 튼다
   const reach = new Set<number>();
@@ -261,5 +319,5 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
     }
   }
   if (!reach.has(keep.y * W + keep.x)) for (let x = 0; x < keep.x - 2; x++) if (blocked(get(x, keep.y))) set(x, keep.y, 'plain');
-  return { tiles, keep, layout };
+  return { tiles, keep, layout, fleet };
 }
