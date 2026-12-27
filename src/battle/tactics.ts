@@ -1,5 +1,5 @@
 import { nextRandom, randInt } from '../game/random';
-import { alive, checkEnd, damage, earn, rout, tileAt } from './battle';
+import { afloat, alive, checkEnd, damage, earn, isNaval, rout, tileAt } from './battle';
 import { igniteUnder } from './river';
 import { duelHelpers } from './field';
 import { BATTLE, SETPIECE, TACTICS, type TacticId } from './rules';
@@ -46,7 +46,8 @@ export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId
   earn(u, 10, { intelligence: 2 });
   if (id === 'fire') {
     const terrain = tileAt(b, t.x, t.y);
-    const mul = terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
+    // 수상전에서는 배에 불이 붙는다
+    const mul = isNaval(b) && afloat(b, t) ? 1.3 : terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
     const fm = u.skills?.includes('fireMaster') ? 1.3 : 1;
     const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * fm * (0.9 + nextRandom(r) * 0.2)));
     b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);

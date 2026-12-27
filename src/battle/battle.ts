@@ -9,7 +9,7 @@ import { aiSpecial } from './tactics';
 import { aiFire, onFire, riverDay } from './river';
 import { j } from '../game/josa';
 import type { FieldProfile } from '../data/terrain';
-import { makeField, START_X } from './maps';
+import { isNavalLayout, makeField, START_X } from './maps';
 export { makeField };
 
 type Rng = { seed: number };
@@ -29,6 +29,7 @@ export interface UnitPlan {
   apt?: Grade; // 이 병종의 적성
   ult?: Ultimate | null; // 필살기
   bonds?: string[]; // 인연 있는 장수
+  naval?: boolean; // 물에 익숙한 부대
 }
 
 /** 부대 하나를 만든다 */
@@ -57,6 +58,7 @@ export const makeUnit = (p: UnitPlan, side: Side, id: string, x: number, y: numb
   ...(p.apt ? { apt: p.apt } : {}),
   ...(p.ult ? { ult: p.ult, ultUsed: false } : {}),
   ...(p.bonds?.length ? { bonds: p.bonds } : {}),
+  ...(p.naval ? { naval: true } : {}),
   exp: 0,
   growth: {},
 });
@@ -73,7 +75,7 @@ export function createBattle(opts: {
   /** 성벽·성문 (없으면 예전처럼 성곽을 걸어 들어갈 수 있다) */
   fort?: { level: number; gate: number; wall: number; damage: number };
 }): BattleState {
-  const { tiles, keep, layout } = makeField(opts.cityId, opts.profile);
+  const { tiles, keep, layout, fleet } = makeField(opts.cityId, opts.profile);
   let fort: BattleState['fort'];
   if (opts.fort) {
     // 4×4 성곽의 바깥 둘레가 성벽, 왼쪽(공격군 쪽) 가운데가 성문. 지난 전투에서 부서진 만큼 깎인 채로 시작한다
@@ -99,13 +101,17 @@ export function createBattle(opts: {
     const [dx, dy] = side === 'defend' ? spots[i % spots.length] : [0, 0];
     return makeUnit(p, side, `${side}-${i}`, side === 'attack' ? START_X : keep.x + dx, side === 'attack' ? startY(i, n) : keep.y + dy);
   };
+  const defenders = opts.defenders.map((p, i) => mk(p, 'defend', i, opts.defenders.length));
+  // 수상전: 수비가 셋 이상이면 하나나 둘이 성 앞 물 위에서 맞선다 (병기와 대장 부대는 성에 남는다)
+  const crew = defenders.slice(1).filter((u) => u.type !== 'ram' && u.type !== 'catapult').slice(0, Math.floor((defenders.length - 1) / 2));
+  crew.forEach((u, i) => { if (fleet[i]) Object.assign(u, fleet[i], { roam: RIVER.fleetRoam }); });
   return {
     width: BATTLE.width,
     height: H,
     tiles,
     units: [
       ...opts.attackers.map((p, i) => mk(p, 'attack', i, opts.attackers.length)),
-      ...opts.defenders.map((p, i) => mk(p, 'defend', i, opts.defenders.length)),
+      ...defenders,
     ],
     day: 1,
     maxDays: BATTLE.maxDays,
@@ -116,7 +122,7 @@ export function createBattle(opts: {
     cityDefense: opts.cityDefense,
     keep,
     layout,
-    log: ['전투 시작'],
+    log: [isNavalLayout(layout) ? '배를 띄웠다. 물 위의 싸움이 시작된다' : '전투 시작'],
     captured: [],
     lastDuel: null,
     result: null,
@@ -134,10 +140,17 @@ export const sideTotal = (b: BattleState, side: Side) => {
 };
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
+/** 배를 타고 싸우는 전장인가 */
+export const isNaval = (b: BattleState) => isNavalLayout(b.layout);
+/** 물 위(배 위)에 떠 있는가 */
+export const afloat = (b: BattleState, u: { x: number; y: number }) => ['water', 'ship'].includes(tileAt(b, u.x, u.y));
+
 /** 이 부대가 그 칸에 들어가는 비용. 물에 익숙하면 강을 빨리 건너고, 불타는 배에는 못 오른다 */
 function stepCost(b: BattleState, u: BattleUnit, x: number, y: number): number {
   const t = tileAt(b, x, y);
   if (onFire(b, x, y)) return Infinity;
+  // 수상전에서는 배가 움직이므로 병종과 상관없이 같은 빠르기로 간다
+  if (isNaval(b) && (t === 'water' || t === 'ship')) return (UNIT_INFO[u.type].move + (u.moveBonus ?? 0)) / (u.naval ? RIVER.boat.naval : RIVER.boat.other);
   return t === 'water' && u.naval ? 1 : moveCost(t, u.type, u.side);
 }
 
@@ -160,7 +173,7 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
       const other = unitAt(b, nx, ny);
       if (other && other.side !== u.side) continue;
       const nc = c + stepCost(b, u, nx, ny);
-      if (nc > budget) continue;
+      if (nc > budget + 1e-9) continue;
       const key = `${nx},${ny}`;
       if (nc < (best.get(key) ?? Infinity)) {
         best.set(key, nc);
@@ -272,7 +285,8 @@ const tierOf = (u: BattleUnit) => Math.max(1, Math.min(3, u.tier ?? 1));
 export const aptMul = (u: BattleUnit) => APT_MUL[u.apt ?? 'B'];
 
 function defenseMul(b: BattleState, u: BattleUnit): number {
-  let m = TERRAIN_DEFENSE[tileAt(b, u.x, u.y)] / UNIT_INFO[u.type].def / TIER_DEF[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
+  const on = tileAt(b, u.x, u.y);
+  let m = (isNaval(b) && on === 'water' ? RIVER.boatDef : isNaval(b) && on === 'ship' ? RIVER.deckDef : TERRAIN_DEFENSE[on]) / UNIT_INFO[u.type].def / TIER_DEF[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
   if (u.skills?.includes('ironwall')) m *= 0.9;
   const t = tileAt(b, u.x, u.y);
   if (u.side === 'defend' && (t === 'castle' || t === 'keep' || t === 'wall' || t === 'gate')) {
@@ -308,8 +322,9 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   // 연노병(궁병 3단계)은 연사로 원거리 피해가 줄지 않는다
   const rangedRate = a.type === 'spear' ? BATTLE.spearReachRate : overWall(b, a, d) ? BATTLE.overWallRate : a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
+  const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
-  return Math.floor(power(a) * water * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER_ATK[tierOf(a) - 1] * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -549,7 +564,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
 /** 목표까지 지형 비용을 따진 거리표 (부대는 무시). 강을 돌아가는 길도 찾는다. */
 export function distanceField(b: BattleState, goal: { x: number; y: number }, type: UnitType, side: Side = 'attack'): number[] {
   // 공격군 길찾기에서 성벽·성문은 '부수고 지나갈' 칸으로 본다 (성문이 더 싸다)
-  const cost = (t: Terrain) => (side === 'attack' && (t === 'gate' || t === 'wall') ? (t === 'gate' ? 3 : 7) : moveCost(t, type, side));
+  const cost = (t: Terrain) => (side === 'attack' && (t === 'gate' || t === 'wall') ? (t === 'gate' ? 3 : 7) : isNaval(b) && t === 'water' ? 1 : moveCost(t, type, side));
   const d = Array(b.width * b.height).fill(Infinity);
   d[goal.y * b.width + goal.x] = 0;
   const queue: [number, number][] = [[goal.x, goal.y]];

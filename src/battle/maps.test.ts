@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../data/scenarios';
 import { terrainProfile } from '../data/terrain';
-import { createBattle, distanceField } from './battle';
-import { LAYOUT_NAME, makeField, START_X, type LayoutId } from './maps';
+import { afloat, createBattle, distanceField, estimateDamage, isNaval, reachable, tileAt } from './battle';
+import type { BattleUnit, UnitType } from './types';
+import { isWaterCity, LAYOUT_NAME, makeField, START_X, type LayoutId } from './maps';
 import { BATTLE } from './rules';
 import { SKY_NAME, skyOf, themeOf, THEMES } from '../render/fieldTheme';
 
@@ -25,6 +26,26 @@ describe('공성전 전장', () => {
     const skies = Array.from({ length: 360 }, (_, i) => skyOf('ye', 189 + Math.floor(i / 12), 1 + (i % 12), i % 12 > 9));
     expect(new Set(skies).size).toBe(Object.keys(SKY_NAME).length);
     expect(skyOf('ye', 190, 3, false)).toBe(skyOf('ye', 190, 3, false));
+  });
+  it('수상전: 공격군은 물 위에서 시작하고, 배는 병종과 상관없이 같은 빠르기로 가며, 수비 함대가 배 위에서 맞선다', () => {
+    const u = (type: UnitType, naval = false) => ({ officerId: null, name: type, type, troops: 5000, leadership: 70, war: 70, intelligence: 50, training: 60, naval });
+    const water = cities.filter((c) => isWaterCity(c.id));
+    expect(water.length).toBe(6);
+    for (const c of water) {
+      const b = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: c.id, cityDefense: 0, profile: terrainProfile(c.x, c.y),
+        attackers: [u('spear'), u('cavalry'), u('archer', true), u('catapult')], defenders: [u('spear'), u('archer'), u('spear'), u('cavalry'), u('spear')] });
+      expect(isNaval(b)).toBe(true);
+      const [spear] = b.units;
+      expect(b.units.filter((v) => v.side === 'attack' && afloat(b, v)).length, c.id).toBeGreaterThanOrEqual(3); // 포구는 물가 길로도 간다
+      const crew = b.units.filter((v) => v.side === 'defend' && afloat(b, v));
+      expect(crew.map((v) => tileAt(b, v.x, v.y)), c.id).toEqual(['ship', 'ship']);
+      // 사방이 트인 물에서 하루에 가는 칸 수
+      b.tiles = b.tiles.map(() => 'water');
+      const far = (v: BattleUnit) => Math.max(...[...reachable({ ...b, units: [v] }, v).keys()].map((k) => Number(k.split(',')[0]) - v.x));
+      expect(b.units.slice(0, 4).map(far)).toEqual([4, 4, 5, 4]);
+      const horse = { ...spear, type: 'cavalry' as const }, foe = b.units[4];
+      expect(estimateDamage(b, horse, foe)).toBeLessThan(estimateDamage({ ...b, layout: 'river' }, horse, foe));
+    }
   });
   it('어느 도시에 어느 틀을 써도 공격군과 지원군이 본성까지 갈 수 있다', () => {
     for (const c of cities) for (const id of Object.keys(LAYOUT_NAME) as LayoutId[]) {

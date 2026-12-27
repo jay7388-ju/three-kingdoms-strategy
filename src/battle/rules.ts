@@ -31,6 +31,11 @@ export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: bool
 export const RIVER = {
   maxDays: 18,
   waterAtk: 0.85, // 물에 서툰 부대가 배 위에서 칠 때
+  boat: { naval: 5, other: 4 }, // 수상전에서 배로 하루에 가는 칸 수 (병종과 상관없다)
+  cavalryAfloat: 0.8, // 수상전에서 기병이 물 위에서 칠 때
+  boatDef: 1.2, // 수상전에서 작은 배에 탄 부대가 받는 피해 배수
+  deckDef: 0.8, // 수상전에서 매어 둔 큰 배 위의 부대가 받는 피해 배수
+  fleetRoam: 8, // 수비 함대가 성에서 이만큼까지 나간다
   fireRange: 2, // 화공선이 닿는 거리
   defectorRange: 4, // 거짓 항복한 장수
   fireBase: 0.4, // 화공 성공률 = 이 값 + 지력/300 + (거짓 항복·화신·수군)
