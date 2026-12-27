@@ -1,5 +1,5 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, UNIT_INFO, WALL_GUN } from '../battle/rules';
+import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN } from '../battle/rules';
 import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
@@ -19,7 +19,7 @@ import { GRADE_AT } from '../game/soloScore';
 import { GUANDU } from '../game/guandu';
 import { HULAO } from '../game/hulao';
 import { CITY_LEVELS, LEVEL_RULES } from '../game/cityLevel';
-import { TIER_FOOD, TIER_NAMES, WALL_LEVELS } from '../game/siege';
+import { TIER_FOOD, TIER_NAMES, TIER_PERK, WALL_LEVELS } from '../game/siege';
 import { MIN_UNIT_TROOPS } from '../game/war';
 import { BUILDINGS } from '../ui/buildings';
 
@@ -117,7 +117,7 @@ export const HELP: HelpTopic[] = [
       {
         h: '병사와 성', items: [
           { t: '징병', d: '새 병사가 섞이면 훈련도가 내려가요. 징병한 뒤에는 훈련을 함께 하세요.' },
-          { t: '병종 강화', d: `도시마다 따로 올려요. ${Object.values(TIER_NAMES).map((x) => x.join(' → ')).join(', ')}. 높은 단계는 출진 병량이 최대 ${TIER_FOOD[2]}배 들어요.` },
+          { t: '병종 강화', d: `도시마다 따로 올려요. ${Object.values(TIER_NAMES).map((x) => x.join(' → ')).join(', ')}. 단계마다 방어가 ${pct(TIER.def[1] - 1)}·${pct(TIER.def[2] - 1)} 오르고, 3단계의 공격은 창병 ${pct(TIER.atk.spear[2] - 1)}, 기병 ${pct(TIER.atk.cavalry[2] - 1)}, 궁병 ${pct(TIER.atk.archer[2] - 1)} 올라요. 단계마다 새 능력이 생겨요 (전투의 「병종 단계」). 출진 병량은 최대 ${TIER_FOOD[2]}배 들어요.` },
           { t: '성 단계', d: `${WALL_LEVELS.map((x) => x.name).join(' → ')}. 개축할 때마다 성문과 성벽이 크게 단단해져요.` },
           { t: '수리', d: '부서진 성은 달마다 조금씩 고쳐지고, 성벽 보수를 하면 훨씬 빨라요.' },
         ],
@@ -216,6 +216,11 @@ export const HELP: HelpTopic[] = [
           rows: (Object.keys(UNIT_INFO) as UnitType[]).map((u) => [UNIT_INFO[u].name, UNIT_INFO[u].beats ? UNIT_INFO[UNIT_INFO[u].beats!].name : '없음', `${UNIT_INFO[u].move}`, reach(u), UNIT_NOTE[u]]),
         },
       },
+      { h: '병종 단계', items: [
+        ...(['spear', 'cavalry', 'archer'] as const).flatMap((a) => [1, 2].map((i) => ({ t: TIER_NAMES[a][i], d: `${TIER_PERK[a][i]}.` }))),
+        { d: `3단계는 2단계의 능력도 함께 지녀요. 기병은 달려온 한 칸마다 피해가 ${pct(TIER.chargePerTile)}씩, 최대 ${pct(TIER.chargeMax)} 늘어요. 극병이 곁의 적에게 주는 피해는 ${pct(TIER.sweepRate)}, 연노병의 두 번째 화살은 ${pct(TIER.secondShot)}예요.` },
+        { d: '전장에서 은빛 테와 별 하나는 2단계, 금빛 깃발과 별 둘은 3단계예요.' },
+      ] },
       { h: '상성', items: d(`강한 상대를 치면 피해가 ${pct(BATTLE.counterBonus - 1)} 늘고, 약한 상대를 치면 ${pct(1 - BATTLE.counterPenalty)} 줄어요.`, '상대의 사거리 안에서 치면 반격을 받아요. 사거리가 더 긴 부대로 밖에서 치면 받지 않아요. 발석차는 반격하지 못해요.', `창병이 2칸 앞을 찌르면 피해가 ${pct(1 - BATTLE.spearReachRate)}, 궁병이 떨어져서 쏘면 ${pct(1 - BATTLE.rangedRate)} 줄어요. 연노병은 줄지 않아요. 성벽 너머로 쏘는 화살은 ${pct(1 - BATTLE.overWallRate)} 줄고, 창은 성벽 너머를 찌르지 못해요.`, '적 옆 칸에 닿으면 그 자리에서 멈춰요. 튼튼한 창병으로 길을 막을 수 있어요.') },
       {
         h: '지형', table: {

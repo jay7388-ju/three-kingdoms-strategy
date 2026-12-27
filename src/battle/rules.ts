@@ -90,6 +90,19 @@ export const UNIT_INFO: Record<UnitType, { name: string; move: number; range: nu
   catapult: { name: '발석차', move: 2, range: 5, minRange: 2, atk: 0.6, def: 0.6, beats: null },
 };
 
+/** 병종 단계(1~3)의 힘. 고유 능력은 아래 단계 것도 그대로 지닌다 */
+export const TIER = {
+  // 단계별 공격 배율. 고유 능력이 센 병종은 덜 오른다
+  atk: { spear: [1, 1.05, 1.1], cavalry: [1, 1.03, 1.05], archer: [1, 1.02, 1.05], ram: [1, 1, 1], catapult: [1, 1, 1] } as Record<UnitType, number[]>,
+  def: [1, 1.05, 1.1], // 단계별 방어 배율
+  sweepRate: 0.4, // 극병: 곁에 붙은 다른 적에게 주는 피해
+  chargePerTile: 0.03, // 철기병·호표기: 이번 차례에 달려온 한 칸마다 피해 증가
+  chargeMax: 0.15,
+  againMove: 1, // 호표기: 공격한 뒤 다시 움직이는 거리
+  bowRange: 1, // 장궁병·연노병: 늘어나는 사거리
+  secondShot: 0.15, // 연노병: 두 번째 화살의 피해
+};
+
 /**
  * 성문·성벽을 칠 때의 힘. 보통 부대는 (전투력 × 0.022 × 배율), 병기는 정해진 값 × (남은 병력 비율에 따라 0.6~1).
  * 토성 성문(약 300)은 창병 한 부대가 5~6번, 충차는 한두 번에 부순다.
