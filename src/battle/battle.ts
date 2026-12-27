@@ -242,7 +242,21 @@ export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y):
     const i = Number(k);
     const sx = i % b.width, sy = Math.floor(i / b.width);
     const d = Math.abs(sx - x) + Math.abs(sy - y);
-    if (d >= minRange && d <= range) out.push({ x: sx, y: sy, i, kind: b.tiles[i] === 'gate' ? 'gate' : 'wall' });
+    const kind = b.tiles[i] === 'gate' ? 'gate' : 'wall';
+    // 성문은 비스듬히 붙어서도 친다. 문 앞 한 칸에만 매달리지 않고 세 부대가 함께 부술 수 있다 (결전은 관문의 좁은 자리에 맞춰 병력을 정해서 뺀다)
+    const beside = !b.setpiece && kind === 'gate' && minRange <= 1 && Math.abs(sx - x) === 1 && Math.abs(sy - y) === 1;
+    if ((d >= minRange && d <= range) || beside) out.push({ x: sx, y: sy, i, kind });
+  }
+  return out;
+}
+
+/** 성문에 바로 붙어 칠 수 있는 성 밖의 칸들 (성문이 무너졌으면 빈 목록) */
+export function gateFront(b: BattleState): { x: number; y: number }[] {
+  if (!b.fort) return [];
+  const out: { x: number; y: number }[] = [];
+  for (const i of Object.keys(b.fort.hp).map(Number).filter((k) => b.tiles[k] === 'gate')) {
+    const x = (i % b.width) - 1, gy = Math.floor(i / b.width);
+    for (const y of b.setpiece ? [gy] : [gy - 1, gy, gy + 1]) if (Number.isFinite(moveCost(tileAt(b, x, y), 'spear'))) out.push({ x, y });
   }
   return out;
 }
