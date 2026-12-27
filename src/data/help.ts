@@ -116,7 +116,7 @@ export const HELP: HelpTopic[] = [
       {
         h: '병사와 성', items: [
           { t: '징병', d: '새 병사가 섞이면 훈련도가 내려가요. 징병한 뒤에는 훈련을 함께 하세요.' },
-          { t: '병종 강화', d: `도시마다 따로 올려요. ${Object.values(TIER_NAMES).map((x) => x.join(' → ')).join(', ')}. 공격이 ${pct(TIER.atk[1] - 1)}·${pct(TIER.atk[2] - 1)}, 방어가 ${pct(TIER.def[1] - 1)}·${pct(TIER.def[2] - 1)} 오르고 단계마다 새 능력이 생겨요 (전투의 「병종 단계」). 출진 병량은 최대 ${TIER_FOOD[2]}배 들어요.` },
+          { t: '병종 강화', d: `도시마다 따로 올려요. ${Object.values(TIER_NAMES).map((x) => x.join(' → ')).join(', ')}. 단계마다 방어가 ${pct(TIER.def[1] - 1)}·${pct(TIER.def[2] - 1)} 오르고, 3단계의 공격은 창병 ${pct(TIER.atk.spear[2] - 1)}, 기병 ${pct(TIER.atk.cavalry[2] - 1)}, 궁병 ${pct(TIER.atk.archer[2] - 1)} 올라요. 단계마다 새 능력이 생겨요 (전투의 「병종 단계」). 출진 병량은 최대 ${TIER_FOOD[2]}배 들어요.` },
           { t: '성 단계', d: `${WALL_LEVELS.map((x) => x.name).join(' → ')}. 개축할 때마다 성문과 성벽이 크게 단단해져요.` },
           { t: '수리', d: '부서진 성은 달마다 조금씩 고쳐지고, 성벽 보수를 하면 훨씬 빨라요.' },
         ],

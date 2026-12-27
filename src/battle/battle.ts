@@ -321,7 +321,7 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const rangedRate = a.type === 'spear' ? BATTLE.spearReachRate : overWall(b, a, d) ? BATTLE.overWallRate : a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
-  return Math.floor(power(a) * water * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[tierOf(a) - 1] * chargeMul(a) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * water * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * chargeMul(a) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
