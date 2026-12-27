@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { officerGrade } from '../game/officers';
 import { statLine } from './commandTargets';
 import { useState } from 'react';
@@ -30,6 +31,7 @@ interface Props {
 
 export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
   const [expedition, setExpedition] = useState(false);
+  useBack(expedition, () => setExpedition(false));
   const [info, setInfo] = useState<string | null>(null);
   const infoOfficer = info ? state.officers.find((x) => x.id === info) : undefined;
   const me = playerForce(state);

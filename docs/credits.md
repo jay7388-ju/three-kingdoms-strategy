@@ -7,4 +7,5 @@
 - **강·호수**: Natural Earth (퍼블릭 도메인) 1:10m 강 중심선, 호수. https://www.naturalearthdata.com
 - **전투맵 그림** (`public/battle/`): jay가 제미나이로 만든 땅·지형물·강물 그림을 다듬어 썼다. 만드는 방법은 `scripts/battle/cut.py`.
 - **훈장** (`public/medals/`): jay가 제미나이로 만든 그림을 잘라 썼다. 만드는 방법은 `scripts/medals/cut.py`.
+- **글꼴**: Noto Serif KR, East Sea Dokdo, Song Myung (SIL Open Font License 1.1). 안드로이드 앱에는 `@fontsource` 꾸러미의 파일과 라이선스를 함께 담는다.
 - 그 밖의 그림·소리는 모두 코드로 직접 만들었다 (초상화 조합기, 도트 병사, 수묵 지도, Web Audio 합성).

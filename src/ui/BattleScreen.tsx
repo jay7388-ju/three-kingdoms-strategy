@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
@@ -300,6 +301,8 @@ export function BattleScreen({ state, setState }: Props) {
 
   const idle = alive(b, mySide).filter((u) => !u.done).length;
   const won = b.result && ((b.result === 'attackerWin') === (mySide === 'attack'));
+
+  useBack(!busy && !!(ask || mode || selId), () => { if (ask) setAsk(null); else if (mode) setMode(null); else setSelId(null); });
 
   const pick = (id: string) => { if (busy) return; setSelId(id); setMode(null); setAsk(null); };
   const retreatText = b.setpiece ? '퇴각하면 이 싸움에서 져요.'

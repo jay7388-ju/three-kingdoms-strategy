@@ -16,6 +16,9 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource/east-sea-dokdo": "^6.0.0",
+    "@fontsource/noto-serif-kr": "^6.0.0",
+    "@fontsource/song-myung": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

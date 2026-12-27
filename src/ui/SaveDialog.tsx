@@ -1,3 +1,4 @@
+import { native, useBack } from '../app/native';
 import { useRef, useState } from 'react';
 import { exportSave, importSave, loadGame, MANUAL_SLOTS, saveGame, saveInfo, type SaveSlot } from '../game/save';
 import type { GameState } from '../game/state';
@@ -18,6 +19,7 @@ export function SaveDialog({ mode, state, onLoad, onClose, onSaved }: {
   onClose: () => void;
   onSaved?: (msg: string, ok: boolean) => void;
 }) {
+  useBack(true, onClose);
   const [, bump] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -38,6 +40,8 @@ export function SaveDialog({ mode, state, onLoad, onClose, onSaved }: {
   const download = () => {
     if (!state) return;
     const { name, text } = exportSave(state);
+    const app = native();
+    if (app) { app.saveFile(name, text); return; } // 앱에서는 어디에 저장할지 휴대폰이 묻고, 결과도 휴대폰이 알린다
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;

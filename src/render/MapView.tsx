@@ -1,3 +1,4 @@
+import { native } from '../app/native';
 import { useEffect, useRef, useState } from 'react';
 import {
   Application, Assets, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
@@ -287,6 +288,8 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       // 실제 지형 그림은 파일로 받아 온다 (못 받으면 수묵화 지도로)
       let relief: Texture | null = null, landTex: Texture | null = null;
       if (mapMode === 'real' || mapMode === 'art') {
+        // 앱의 웹 화면은 워커가 청하는 파일을 앱 안에서 찾아 주지 못한다
+        if (native()) Assets.setPreferences({ preferWorkers: false });
         try {
           [relief, landTex] = await Promise.all([Assets.load<Texture>({ src: `${import.meta.env.BASE_URL}map/${mapMode === 'art' ? 'art.webp' : 'terrain.jpg'}`, data: { autoGenerateMipmaps: true } }), Assets.load<Texture>(`${import.meta.env.BASE_URL}map/land.png`)]);
         } catch { relief = null; landTex = null; }

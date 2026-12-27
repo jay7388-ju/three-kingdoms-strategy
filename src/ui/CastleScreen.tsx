@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useEffect, useRef, useState } from 'react';
 import { CastleAdvice } from './CastleAdvice';
 import { useCastleImage } from './castleImage';
@@ -71,6 +72,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const selected = ours.find((o) => o.id === officerId) ?? null;
 
   const choose = (c: CommandId | null, t: string | null = null) => { setCmd(c); setTarget(t); setOfficerId(null); setAdvised(null); setPlan(null); };
+  useBack(true, () => { if (cmd) choose(null); else if (bld) setBld(null); else onExit(); });
   // 조언을 누르면 그 건물의 명령을 열고 고를 칸까지 내려 준다
   const follow = (a: CityTask) => {
     setBld((Object.keys(BUILDINGS) as BuildingId[]).find((id) => a.cmd !== 'reward' && BUILDINGS[id].cmds.includes(a.cmd)) ?? 'office');
