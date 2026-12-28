@@ -1,5 +1,7 @@
 import { aptitudeOf, aptKeyOf, ultimateOf } from './officers';
 import { settleSetpiece } from './setpiece';
+import { canMeet, lootOf, takeField, willMeet } from '../battle/pitched';
+import { runAI } from '../battle/battle';
 import { createBattle, gateCell, type UnitPlan } from '../battle/battle';
 import { isWaterCity } from '../battle/maps';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
@@ -127,11 +129,28 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     defenders,
     fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to), militia: !!to.forceId && cityLevel(to) === 1 },
   });
+  // 병력 차에 따라 들판에서 맞서거나 성에서 지킨다. 내가 직접 다스리는 도시는 전투 화면에서 고른다
+  if (forceOf(s, to.forceId)?.isPlayer && !to.delegated) { if (canMeet(s.battle)) s.battle.askField = true; }
+  else if (willMeet(s.battle)) s.battle = takeField(s.battle, terrainProfile(to.x, to.y));
   const atk = forceOf(s, from.forceId)!;
   s.log = [`${j(atk.name, '이가')} ${from.name}에서 ${j(to.name, '으로')} 출진했다 (병사 ${total.toLocaleString()})`, ...s.log].slice(0, 80);
   // 다른 세력의 도시는 이웃에서 지원군을 부른다 (내 도시는 전투 화면에서 직접 고른다)
   const help = forceOf(s, to.forceId)?.isPlayer ? [] : chooseRelief(s);
   return help.length ? sendRelief(s, help) : s;
+}
+
+/** 쳐들어온 쪽이 첫날 먼저 움직인다 */
+export function firstStrike(state: GameState): GameState {
+  const r = { seed: state.seed };
+  return { ...state, battle: runAI(state.battle!, r, 'attack'), seed: r.seed };
+}
+
+/** 야전이냐 농성이냐에 답한다 (go를 안 주면 다른 세력과 같은 기준으로 정한다). 그 뒤 공격군이 움직인다 */
+export function answerField(state: GameState, go = willMeet(state.battle!)): GameState {
+  if (!state.battle?.askField) return state;
+  const { askField: _, ...b } = state.battle;
+  const to = cityById(state, b.cityId);
+  return firstStrike({ ...state, battle: go ? takeField(b, terrainProfile(to.x, to.y)) : b });
 }
 
 /** 전황 기록: 처음 병력(maxTroops)과 남은 병력으로 피해를 센다 */
@@ -216,6 +235,7 @@ export function resolveBattle(state: GameState): GameState {
   const b = s.battle;
   if (!b || !b.result) return state;
   if (b.setpiece) { settleSetpiece(s); return s; }
+  if (b.pitched?.rear.length) b.units.push(...b.pitched.rear.splice(0)); // 들판 뒤에 두었던 병기 부대
   const from = cityById(s, b.fromCityId);
   const city = cityById(s, b.cityId);
   const atkForce = forceOf(s, b.attackerForceId)!;
@@ -235,6 +255,12 @@ export function resolveBattle(state: GameState): GameState {
       if (i === gateCell(b.fort!)) gate = 1 - left / max; // 성문 칸
     }
     if (all > 0) city.fortDamage = Math.min(0.8, Math.round(Math.max(gate * 0.6, lost / all) * 0.7 * 100) / 100);
+  }
+  // 들판에서 물리쳤으면 적이 버린 병량을 거둔다
+  const loot = lootOf(b);
+  if (loot > 0 && city.forceId) {
+    city.food += loot;
+    if (defForce?.isPlayer) news.push(`${city.name}: 적이 버리고 간 병량 ${loot.toLocaleString()}을 거두었다`);
   }
   const goHome = returnRelief(s);
   if (goHome && defForce?.isPlayer) news.push(goHome);
@@ -261,7 +287,7 @@ export function resolveBattle(state: GameState): GameState {
       releaseTo(s, o);
       news.push(`갇혀 있던 ${j(o.name, '이가')} 성이 무너진 틈에 풀려났다`);
     }
-    const lost = city.forceId ? dropLevel(city, s.monthsPlayed) : null; // 주인 없던 도시는 그대로
+    const lost = city.forceId && !b.pitched ? dropLevel(city, s.monthsPlayed) : null; // 주인 없던 도시와, 들판에서 져 문을 연 도시는 그대로
     city.forceId = atkForce.id;
     delete city.delegated; // 빼앗긴 도시는 위임이 풀린다 (다시 찾아도 내가 다시 맡겨야 한다)
     city.troops = atkTroops;

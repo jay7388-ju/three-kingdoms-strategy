@@ -13,6 +13,8 @@ import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
 import { DuelDialog } from './DuelDialog';
 import { ReliefDialog } from './ReliefDialog';
+import { FieldDialog } from './FieldDialog';
+import { lootOf, PITCHED_NAME, SITE_INFO, siteAt, withdraw } from '../battle/pitched';
 import { canCallRelief, reliefSources } from '../game/relief';
 import { canUltimate, ultSelfUseful, ultTargets, castUltimate } from '../battle/ultimate';
 import { ULT_KIND } from '../game/officers';
@@ -55,7 +57,7 @@ export function BattleScreen({ state, setState }: Props) {
   const [replay, setReplay] = useState<null | { steps: EnemyStep[]; i: number }>(null);
   const b = replay ? replay.steps[replay.i].battle : live;
   const busy = !!replay;
-  const [ask, setAsk] = useState<null | 'retreat' | 'auto'>(null); // 되돌릴 수 없는 버튼은 한 번 더 묻는다
+  const [ask, setAsk] = useState<null | 'retreat' | 'auto' | 'withdraw'>(null); // 되돌릴 수 없는 버튼은 한 번 더 묻는다
   const me = playerForce(state);
   const mySide: Side = b.attackerForceId === me.id ? 'attack' : 'defend';
   const [selId, setSelId] = useState<string | null>(null);
@@ -97,6 +99,13 @@ export function BattleScreen({ state, setState }: Props) {
         setCut({ officerId: u?.officerId ?? null, title: '지원군', sub: `${rm[1]}에서 ${rm[2]} 도착 · ${rm[3]}`, side: u?.side === mySide ? 'left' : 'right' });
         break;
       }
+      const fm = line.match(/^【(야전|공성|거점)】 (.+)$/);
+      if (fm) {
+        const u = b.units.find((x) => (fm[1] === '거점' ? fm[2].startsWith(`${x.name} 부대가`) : x.side === 'defend' && fm[2].startsWith(`${x.name}의`)));
+        const side = fm[1] === '공성' ? 'attack' : u?.side ?? 'defend';
+        setCut({ officerId: u?.officerId ?? null, title: fm[1] === '공성' ? '공성전' : fm[1], sub: fm[2], side: side === mySide ? 'left' : 'right' });
+        break;
+      }
       const pm = line.match(/^【수비】 (.+)의 (.+?)! (.+)$/);
       if (pm) {
         const u = b.units.find((x) => x.side === 'defend' && x.name === pm[1]);
@@ -135,7 +144,7 @@ export function BattleScreen({ state, setState }: Props) {
   // 지원군: 방어 전투 첫날에 저절로 한 번 묻고, 닫아도 그날 안에는 버튼으로 다시 연다
   const battleKey = `${state.monthsPlayed} ${b.fromCityId} ${b.cityId}`;
   const [asked, setAsked] = useState<string | null>(null);
-  const callable = mySide === 'defend' && canCallRelief(state);
+  const callable = mySide === 'defend' && !b.askField && canCallRelief(state);
   const helpers = callable ? reliefSources(state, city) : [];
 
   /** 난수를 쓰는 전투 함수를 부르고, 바뀐 씨앗을 게임 상태에 돌려 놓는다 */
@@ -199,7 +208,7 @@ export function BattleScreen({ state, setState }: Props) {
   }, [b, sel, mySide, mode, threat, showThreat, replay]);
 
   const onTile = (x: number, y: number) => {
-    if (b.result || busy) return;
+    if (b.result || busy || b.askField) return;
     setAsk(null);
     const u = unitAt(b, x, y);
     if (sel && mode?.kind === 'fire' && highlight.special.has(`${x},${y}`)) {
@@ -315,6 +324,14 @@ export function BattleScreen({ state, setState }: Props) {
   const idle = alive(b, mySide).filter((u) => !u.done).length;
   const won = b.result && ((b.result === 'attackerWin') === (mySide === 'attack'));
 
+  const fallBack = () => {
+    setAsk(null);
+    setUndo(null);
+    setSelId(null);
+    setMode(null);
+    setState({ ...state, battle: withdraw(b) });
+  };
+
   const pick = (id: string) => { if (busy) return; setSelId(id); setMode(null); setAsk(null); };
   const retreatText = b.setpiece ? '퇴각하면 이 싸움에서 져요.'
     : mySide === 'attack' ? `퇴각하면 이번 공격은 실패해요. 남은 병사 ${sideTotal(b, mySide).troops.toLocaleString()}명은 돌아가요.` : `퇴각하면 ${j(city.name, '을를')} 빼앗겨요.`;
@@ -335,15 +352,17 @@ export function BattleScreen({ state, setState }: Props) {
       <div className="map-wrap battle">
         <TroopTotals b={b} attack={{ name: attackName, color: atk?.color }} defend={{ name: defendName, color: def?.color }} />
         {b.river && !b.result && <FireNotice b={b} mine={mySide} sel={selId} onPick={busy ? undefined : pick} />}
-        <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} look={look} onTile={onTile}
+        <BattleView key={b.cityId + b.fromCityId + (b.pitched ? ' field' : '')} battle={b} highlight={highlight} look={look} onTile={onTile}
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={closeDuel} />}
+        {b.askField && !busy && <FieldDialog state={state} onPick={setState} />}
         {!busy && helpers.length > 0 && asked !== battleKey && <ReliefDialog key={battleKey} state={state} onSend={(s) => { setAsked(battleKey); setState(s); }} onClose={() => setAsked(battleKey)} />}
         {b.result && !b.lastDuel && (
           <div className="result">
             <h2>{won ? '승리' : '패배'}</h2>
             <p>{b.log[0]}</p>
+            {mySide === 'defend' && lootOf(b) > 0 && <p>적이 버리고 간 병량 {lootOf(b).toLocaleString()}을 거두었어요</p>}
             <ResultSummary state={state} b={b} mine={mySide} names={{ attack: attackName, defend: defendName }} />
             <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
           </div>
@@ -351,12 +370,13 @@ export function BattleScreen({ state, setState }: Props) {
       </div>
       <aside className="panel battle-panel">
         <div className="battle-scroll">
-          <h2>{b.setpiece?.title ?? `${city.name} 공방전`}</h2>
-          <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.maxDays}일 · 행동 남은 부대 {idle}</p>
+          <h2>{b.setpiece?.title ?? b.pitched ? `${city.name} 야전` : `${city.name} 공방전`}</h2>
+          <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.pitched?.until ?? b.maxDays}일 · 행동 남은 부대 {idle}</p>
           {sel && !busy && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
           {b.depot && <DepotLine b={b} mine={mySide} />}
-          {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}{look.theme && look.sky ? <><br />땅: {THEMES[look.theme].name} · 하늘: {SKY_NAME[look.sky]}</> : null}</p>}
+          {b.river ? <RiverLine b={b} mine={mySide} /> : !b.setpiece && <p className="small">지형: {b.pitched ? `${PITCHED_NAME[b.pitched.layout]} · ` : ''}{b.layout ? `${LAYOUT_NAME[b.layout]} · ` : ''}{describeProfile(terrainProfile(city.x, city.y))}{look.theme && look.sky ? <><br />땅: {THEMES[look.theme].name} · 하늘: {SKY_NAME[look.sky]}</> : null}</p>}
           {isNaval(b) && <p className="small">{NAVAL_HINT}</p>}
+          {b.pitched && <FieldLine b={b} mine={mySide} colors={{ attack: atk?.color, defend: def?.color }} />}
           {b.fort && <FortLine b={b} />}
           {b.defense && mySide === 'attack' && !b.result && <p className="small">적의 방침: {b.defense.plan === 'ambush' && !b.defense.sprung ? '움직임이 보이지 않아요' : <><b>{PLAN_INFO[b.defense.plan].name}</b> · {PLAN_INFO[b.defense.plan].desc}</>}</p>}
           {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
@@ -369,9 +389,10 @@ export function BattleScreen({ state, setState }: Props) {
           <h3>전투 기록</h3>
           <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
           {b.setpiece ? <p className="hint">{b.setpiece.help}</p>
+            : b.pitched ? <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적을 칠 수 있어요. 깃발이 있는 거점에 들어서면 우리 것이 돼요. 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>
             : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽·궁병탑을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
         </div>
-        {!b.result && (
+        {!b.result && !b.askField && (
           <div className="battle-bar">
             {busy ? (
               <div className="battle-actions">
@@ -380,9 +401,9 @@ export function BattleScreen({ state, setState }: Props) {
               </div>
             ) : ask ? (
               <>
-                <p className="bar-text">{ask === 'retreat' ? retreatText : '남은 전투를 AI가 끝까지 싸워요. 중간에 멈출 수 없어요.'}</p>
+                <p className="bar-text">{ask === 'retreat' ? retreatText : ask === 'withdraw' ? '남은 부대가 모두 성으로 들어가고 공성전이 이어져요. 다시 들판으로 나올 수는 없어요.' : '남은 전투를 AI가 끝까지 싸워요. 중간에 멈출 수 없어요.'}</p>
                 <div className="battle-actions">
-                  <button className="end-turn" onClick={ask === 'retreat' ? retreat : () => { setAsk(null); setUndo(null); setSelId(null); setMode(null); setState(autoBattleKeepPlayer(state)); }}>{ask === 'retreat' ? '퇴각하기' : 'AI에게 맡기기'}</button>
+                  <button className="end-turn" onClick={ask === 'retreat' ? retreat : ask === 'withdraw' ? fallBack : () => { setAsk(null); setUndo(null); setSelId(null); setMode(null); setState(autoBattleKeepPlayer(state)); }}>{ask === 'retreat' ? '퇴각하기' : ask === 'withdraw' ? '성으로 물러나기' : 'AI에게 맡기기'}</button>
                   <button onClick={() => setAsk(null)}>계속 싸우기</button>
                 </div>
               </>
@@ -424,6 +445,7 @@ export function BattleScreen({ state, setState }: Props) {
                   <button className={showThreat ? 'on' : ''} onClick={() => setShowThreat(!showThreat)} title="적 부대가 이번 차례에 이동해 칠 수 있는 칸을 주황색으로 보여 줘요 (적 부대를 누르면 그 부대만)">적 범위</button>
                   <button className={fast ? 'on' : ''} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
                   <button onClick={() => setAsk('auto')} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
+                  {b.pitched && mySide === 'defend' && <button onClick={() => setAsk('withdraw')} title="들판을 버리고 성에서 지켜요">성으로</button>}
                   <button className="ghost-dark" onClick={() => setAsk('retreat')}>퇴각</button>
                 </div>
               </>
@@ -551,6 +573,20 @@ function ReliefLine({ b, mine }: { b: BattleState; mine: Side }) {
   );
 }
 
+/** 야전: 언제까지 싸우는지와 거점의 주인 */
+function FieldLine({ b, mine, colors }: { b: BattleState; mine: Side; colors: Record<Side, string | undefined> }) {
+  const p = b.pitched!;
+  return (
+    <div className="river-line">
+      <p><b>성 밖의 야전</b> · {mine === 'attack' ? '수비군을 크게 무너뜨리면 성이 문을 열어요' : '적을 모두 무너뜨리면 이겨요'}</p>
+      <ul className="site-list">
+        {p.sites.map((s) => <li key={s.kind}><i style={{ background: s.side ? colors[s.side] ?? '#8a8178' : '#fff' }} /><b>{SITE_INFO[s.kind].name}</b> {s.side ? (s.side === mine ? '우리 것' : '적의 것') : '비어 있음'} · {SITE_INFO[s.kind].effect}</li>)}
+      </ul>
+      <p className="small">{p.until}일째까지 승부가 안 나거나 수비군이 물러나면, 남은 부대로 공성전이 이어져요{p.rear.length > 0 && mine === 'attack' ? `. 병기 ${p.rear.length}부대는 뒤에서 공성전을 기다려요` : ''}</p>
+    </div>
+  );
+}
+
 function FortLine({ b }: { b: BattleState }) {
   const ids = Object.keys(b.fort!.max).map(Number);
   // 부서진 문은 칸이 바뀌므로, 결전에서는 전장이 정한 자리를 쓴다
@@ -591,7 +627,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
   const mates = bondMates(b, u);
   return (
     <div className="unit-card">
-      <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
+      <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {siteAt(b, u.x, u.y) ? SITE_INFO[siteAt(b, u.x, u.y)!.kind].name : TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
       {!b.setpiece && u.troops > BATTLE.massCap && <p>한 부대에 너무 많이 뭉쳤어요. {BATTLE.massCap.toLocaleString()}명을 넘는 병사는 공격 힘을 {Math.round(BATTLE.massOver * 100)}%만 내요</p>}
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)}{isNaval(b) ? ` (물 ${u.naval ? RIVER.boat.naval : RIVER.boat.other})` : ''} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
