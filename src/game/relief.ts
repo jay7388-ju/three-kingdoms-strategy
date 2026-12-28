@@ -1,7 +1,8 @@
 // 32단계: 지원군. 성이 공격받으면 이웃한 같은 세력 도시에서 장수와 병사가 달려온다.
 // 며칠 뒤 전장 오른쪽 끝(성 뒤쪽)에 나타나고, 싸움이 끝나면 남은 병사와 함께 원래 도시로 돌아간다.
+// 55단계: 플레이어가 칠 때도 목표 도시의 다른 이웃인 내 도시에서 도시마다 한 부대가 온다 (전장 왼쪽 끝).
 import { makeUnit } from '../battle/battle';
-import type { ReliefUnit } from '../battle/types';
+import type { ReliefUnit, Side } from '../battle/types';
 import type { City, Officer } from '../data/types';
 import { j } from './josa';
 import { cityById, forceOf, officerById, type GameState } from './state';
@@ -9,6 +10,9 @@ import { expeditionFoodFor, isEngine, MIN_UNIT_TROOPS, plan, suggestType, type E
 
 export const RELIEF = {
   maxUnits: 3, // 한 전투에 보낼 수 있는 부대 수
+  aidPerCity: 1, // 공격할 때 한 도시에서 부를 수 있는 부대 수
+  aidMaxUnits: 3, // 공격할 때 모두 합쳐 부를 수 있는 부대 수
+  aidMaxTroops: 5000, // 공격 지원군 한 부대의 병사. 1만이면 한 부대로도 견고한 성의 승률이 11 → 97%가 된다
   callDay: 1, // 이날까지만 부를 수 있다
   nearDays: 2, // 가까운 이웃에서 오면 이날 도착한다
   farDays: 3, // 먼 이웃
@@ -30,11 +34,18 @@ function free(s: GameState, o: Officer): boolean {
   return !(s.relieved ?? []).includes(o.id) && !s.pendingAttacks.some((p) => p.picks.some((x) => x.officerId === o.id));
 }
 
+export interface ReliefSource { city: City; day: number; officers: Officer[] }
+
 /** 이 도시를 도울 수 있는 이웃 도시와 장수. 통솔이 높은 순서 */
-export function reliefSources(s: GameState, to: City): { city: City; day: number; officers: Officer[] }[] {
-  if (!to.forceId) return [];
+export const reliefSources = (s: GameState, to: City): ReliefSource[] => sourcesOf(s, to, to.forceId);
+
+/** from에서 to를 칠 때 지원군을 보낼 수 있는 도시: to의 이웃 가운데 from이 아닌 우리 도시 */
+export const aidSources = (s: GameState, from: City, to: City): ReliefSource[] => sourcesOf(s, to, from.forceId, from.id);
+
+function sourcesOf(s: GameState, to: City, forceId: string | null, except?: string): ReliefSource[] {
+  if (!forceId) return [];
   return to.neighbors.map((n) => cityById(s, n))
-    .filter((c) => c.forceId === to.forceId && c.troops >= MIN_UNIT_TROOPS)
+    .filter((c) => c.id !== except && c.forceId === forceId && c.troops >= MIN_UNIT_TROOPS)
     .map((c) => ({
       city: c, day: reliefDay(c, to),
       officers: s.officers.filter((o) => o.cityId === c.id && o.forceId === c.forceId && free(s, o)).sort((a, b) => b.stats.leadership - a.stats.leadership),
@@ -50,9 +61,21 @@ export function canSendRelief(s: GameState, picks: ExpeditionPick[]): string | n
   const b = s.battle;
   if (!b || !canCallRelief(s)) return '지금은 지원군을 부를 수 없다';
   if (!picks.length) return '보낼 장수를 골라야 한다';
-  if (picks.length > RELIEF.maxUnits) return `지원군은 ${RELIEF.maxUnits}부대까지 보낼 수 있다`;
+  return checkPicks(s, reliefSources(s, cityById(s, b.cityId)), picks, RELIEF.maxUnits);
+}
+
+/** 출진에 이 지원군을 붙일 수 있는가 (없어도 된다) */
+export function canSendAid(s: GameState, fromId: string, toId: string, picks: ExpeditionPick[]): string | null {
+  const sources = aidSources(s, cityById(s, fromId), cityById(s, toId));
+  const full = sources.find((x) => picks.filter((p) => officerById(s, p.officerId).cityId === x.city.id).length > RELIEF.aidPerCity);
+  if (full) return `지원군은 도시마다 ${RELIEF.aidPerCity}부대만 보낼 수 있다 (${full.city.name})`;
+  if (picks.some((p) => p.troops > RELIEF.aidMaxTroops)) return `지원군은 한 부대에 ${RELIEF.aidMaxTroops.toLocaleString()}명까지 보낼 수 있다`;
+  return checkPicks(s, sources, picks, RELIEF.aidMaxUnits);
+}
+
+function checkPicks(s: GameState, sources: ReliefSource[], picks: ExpeditionPick[], max: number): string | null {
+  if (picks.length > max) return `지원군은 ${max}부대까지 보낼 수 있다`;
   if (new Set(picks.map((p) => p.officerId)).size < picks.length) return '같은 장수를 두 번 보낼 수 없다';
-  const sources = reliefSources(s, cityById(s, b.cityId));
   for (const p of picks) {
     const o = officerById(s, p.officerId);
     if (!sources.some((x) => x.officers.includes(o))) return `${j(o.name, '은는')} 지원을 나갈 수 없다`;
@@ -74,24 +97,35 @@ export function sendRelief(state: GameState, picks: ExpeditionPick[]): GameState
   if (why) throw new Error(why);
   const s = structuredClone(state);
   const b = s.battle!;
+  b.relief = depart(s, picks, 'defend');
+  b.log.unshift(reliefText(b.relief));
+  return s;
+}
+
+/** 출진한 전투에 공격 쪽 지원군을 붙인다 (s를 바로 고친다) */
+export function sendAid(s: GameState, picks: ExpeditionPick[]) {
+  const b = s.battle!;
+  b.aid = depart(s, picks, 'attack');
+  b.log.unshift(reliefText(b.aid));
+}
+
+/** 병사·병량·명령을 쓰고 길을 떠난다 */
+function depart(s: GameState, picks: ExpeditionPick[], side: Side): ReliefUnit[] {
+  const b = s.battle!;
   const to = cityById(s, b.cityId);
-  for (const { city } of reliefSources(s, to)) {
-    const mine = picks.filter((p) => officerById(s, p.officerId).cityId === city.id);
-    city.food -= expeditionFoodFor(city, mine);
-  }
-  b.relief = picks.map((p, i): ReliefUnit => {
+  const list = picks.map((p, i): ReliefUnit => {
     const o = officerById(s, p.officerId);
     const home = cityById(s, o.cityId);
     home.troops -= p.troops;
-    const unit = makeUnit(plan(s, o, p.type, p.troops, home.training, home), 'defend', `relief-${i}`, b.width - 1, 0);
+    home.food -= expeditionFoodFor(home, [p]);
+    const unit = makeUnit(plan(s, o, p.type, p.troops, home.training, home), side, side === 'attack' ? `relief-a${i}` : `relief-${i}`, side === 'attack' ? 0 : b.width - 1, 0);
     // 다른 부대와 달리 성에 붙어 있지 않고 적을 찾아 나선다
-    return { day: reliefDay(home, to), from: home.name, north: home.y < to.y, unit: { ...unit, homeCityId: home.id, roam: b.width + b.height } };
+    return { day: reliefDay(home, to), from: home.name, north: home.y < to.y, unit: { ...unit, homeCityId: home.id, ...(side === 'defend' ? { roam: b.width + b.height } : {}) } };
   });
   const ids = picks.map((p) => p.officerId);
   s.acted.push(...ids);
   s.relieved = [...(s.relieved ?? []), ...ids];
-  b.log.unshift(reliefText(b.relief));
-  return s;
+  return list;
 }
 
 /** '강릉에서 조운(5,000)의 지원군이 떠났다' */
@@ -102,8 +136,10 @@ export function chooseRelief(s: GameState): ExpeditionPick[] {
   const b = s.battle;
   if (!b || !canCallRelief(s)) return [];
   const to = cityById(s, b.cityId);
-  const sum = (side: 'attack' | 'defend') => b.units.filter((u) => u.side === side).reduce((a, u) => a + u.troops, 0);
-  if (sum('defend') >= sum('attack') * RELIEF.aiNeed) return [];
+  const sum = (side: Side) => b.units.filter((u) => u.side === side).reduce((a, u) => a + u.troops, 0);
+  // 공격군이 지원군까지 부르면 그 병력도 보고 청한다
+  const foes = sum('attack') + (b.aid ?? []).reduce((a, r) => a + r.unit.troops, 0);
+  if (sum('defend') >= foes * RELIEF.aiNeed) return [];
   const out: (ExpeditionPick & { lead: number })[] = [];
   for (const { city, officers } of reliefSources(s, to)) {
     // 도시마다 한 부대. 장수 한 명과 병력 대부분은 남겨 둔다
@@ -117,10 +153,10 @@ export function chooseRelief(s: GameState): ExpeditionPick[] {
   return out.sort((a, b2) => b2.troops * b2.lead - a.troops * a.lead).slice(0, RELIEF.aiMaxUnits).map(({ officerId, type, troops }) => ({ officerId, type, troops }));
 }
 
-/** 싸움이 끝났다: 남은 지원 병사는 떠나온 도시로 돌아간다 (아직 도착하지 못한 부대도). 소식을 돌려준다 */
-export function returnRelief(s: GameState): string | null {
+/** 싸움이 끝났다: 남은 지원 병사는 떠나온 도시로 돌아간다 (아직 도착하지 못한 부대도). 그편의 소식을 돌려준다 */
+export function returnRelief(s: GameState, side: Side): string | null {
   const b = s.battle!;
-  const back = [...b.units.filter((u) => u.homeCityId && !u.routed), ...(b.relief ?? []).map((r) => r.unit)];
+  const back = [...b.units.filter((u) => u.side === side && u.homeCityId && !u.routed), ...((side === 'attack' ? b.aid : b.relief) ?? []).map((r) => r.unit)];
   for (const u of back) cityById(s, u.homeCityId!).troops += u.troops;
   if (!back.length) return null;
   const names = [...new Set(back.map((u) => cityById(s, u.homeCityId!).name))].join('·');

@@ -821,13 +821,14 @@ function bestStructureHit(b: BattleState, u: BattleUnit, spots: Map<string, numb
 const nearest = (list: BattleUnit[], from: { x: number; y: number }) =>
   list.reduce((a, c) => (dist(c, from) < dist(a, from) ? c : a));
 
-/** 오늘 닿는 지원군을 전장 오른쪽 끝에 세운다. 자리는 들어오는 모서리에서 가까운 빈칸 */
+/** 오늘 닿는 지원군을 전장 끝에 세운다 (수비군은 오른쪽, 공격군은 왼쪽). 자리는 들어오는 모서리에서 가까운 빈칸 */
 function reliefArrive(b: BattleState) {
-  const here = (b.relief ?? []).filter((r) => r.day <= b.day);
+  const here = [...(b.relief ?? []), ...(b.aid ?? [])].filter((r) => r.day <= b.day);
   if (!here.length) return;
-  b.relief = b.relief!.filter((r) => r.day > b.day);
+  if (b.relief) b.relief = b.relief.filter((r) => r.day > b.day);
+  if (b.aid) b.aid = b.aid.filter((r) => r.day > b.day);
   for (const { unit, north, from } of here) {
-    const corner = { x: b.width - 1, y: north ? 0 : b.height - 1 };
+    const corner = { x: unit.side === 'attack' ? 0 : b.width - 1, y: north ? 0 : b.height - 1 };
     let best: { x: number; y: number } | null = null;
     for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) {
       if (unitAt(b, x, y) || !Number.isFinite(moveCost(tileAt(b, x, y), unit.type, unit.side))) continue;

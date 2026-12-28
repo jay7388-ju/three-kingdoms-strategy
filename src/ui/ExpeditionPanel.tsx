@@ -10,11 +10,11 @@ import { atWar } from '../game/diplomacy';
 import { forceOf, playerForce, type GameState } from '../game/state';
 import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
 import { towerCount } from '../game/cityLevel';
-import { reliefSources } from '../game/relief';
-import { ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
+import { aidSources, canSendAid, RELIEF, reliefSources, type ReliefSource } from '../game/relief';
+import { ARMS, ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
 import { NumberInput } from './NumberInput';
 import { SameTroops } from './SameTroops';
-import { troopsAfterToggle } from './evenTroops';
+import { evenShare, troopsAfterToggle } from './evenTroops';
 
 interface Props {
   state: GameState;
@@ -45,8 +45,18 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
 
   const picks: ExpeditionPick[] = Object.entries(picked).filter(([, v]) => v.on).map(([id, v]) => ({ officerId: id, type: v.type, troops: v.troops }));
   const total = picks.reduce((a, p) => a + p.troops, 0);
-  const why = target ? canExpedition(state, city.id, target, picks) : '공격할 이웃 도시가 없다';
   const tc = state.cities.find((c) => c.id === target);
+  /** 목표의 다른 이웃인 우리 도시에서 부를 지원군 (도시마다 한 부대) */
+  const [aidBy, setAidBy] = useState<Record<string, ExpeditionPick>>({});
+  const aidFrom = tc ? aidSources(state, city, tc) : [];
+  const aids = aidFrom.flatMap((x) => aidBy[x.city.id] ?? []);
+  const setAid = (src: ReliefSource, id: string) => setAidBy((all) => {
+    const { [src.city.id]: old, ...rest } = all;
+    const o = src.officers.find((x) => x.id === id);
+    if (!o) return rest;
+    return { ...rest, [src.city.id]: { officerId: id, type: suggestType(o), troops: old?.troops ?? Math.min(RELIEF.aidMaxTroops, evenShare(src.city.troops / 2, 1)) } };
+  });
+  const why = target ? canExpedition(state, city.id, target, picks) ?? canSendAid(state, city.id, target, aids) : '공격할 이웃 도시가 없다';
   const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId && !o.captiveOf && !o.travel) : [];
 
   const helpers = tc ? reliefSources(state, tc) : [];
@@ -75,7 +85,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
     <div className="expedition">
       <h3>출진</h3>
       <label>목표 도시{' '}
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
+        <select value={target} onChange={(e) => { setTarget(e.target.value); setAidBy({}); }}>
           {targets.map((c) => <option key={c.id} value={c.id}>{c.name} ({forceOf(state, c.forceId)?.name ?? '공백지'} · {c.troops.toLocaleString()}명)</option>)}
         </select>
       </label>
@@ -104,11 +114,39 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
         })}
         {ready.length === 0 && <li className="none">이번 달에 출진할 수 있는 장수가 없어요</li>}
       </ul>
+      {aidFrom.length > 0 && (
+        <div className="aid-pick">
+          <b>지원군</b> <small>이웃한 우리 도시마다 {RELIEF.aidPerCity}부대, {RELIEF.aidMaxTroops.toLocaleString()}명까지{aidFrom.length > RELIEF.aidMaxUnits ? ` · 모두 ${RELIEF.aidMaxUnits}부대까지` : ''}</small>
+          {aidFrom.map((src) => {
+            const v = aidBy[src.city.id], upAid = (patch: Partial<ExpeditionPick>) => setAidBy({ ...aidBy, [src.city.id]: { ...v, ...patch } });
+            return (
+              <div key={src.city.id} className="aid-city">
+                <label><b>{src.city.name}</b> <small>{src.day}일째 도착 · 병사 {src.city.troops.toLocaleString()}</small>
+                  <select aria-label={`${src.city.name} 지원군 장수`} value={v?.officerId ?? ''} disabled={!v && aids.length >= RELIEF.aidMaxUnits} onChange={(e) => setAid(src, e.target.value)}>
+                    <option value="">부르지 않기</option>
+                    {src.officers.map((o) => <option key={o.id} value={o.id}>{o.name} (통{o.stats.leadership} 무{o.stats.war} 지{o.stats.intelligence})</option>)}
+                  </select>
+                </label>
+                {v && (
+                  <span className="row">
+                    <select aria-label={`${src.city.name} 지원군 병종`} value={v.type} onChange={(e) => upAid({ type: e.target.value as UnitType })}>
+                      {ARMS.map((t) => <option key={t} value={t}>{tierName(t, tiersOf(src.city)[t])} · 적성 {aptitudeOf(src.officers.find((o) => o.id === v.officerId)!)[aptKeyOf(t)]}</option>)}
+                    </select>
+                    <NumberInput label={`${src.city.name} 지원군 병력`} step={500} value={v.troops} onChange={(troops) => upAid({ troops })} /> 명
+                    <small>병량 {expeditionFoodFor(src.city, [v]).toLocaleString()} 사용</small>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          <p className="small">전장 왼쪽 끝으로 들어오고, 싸움이 끝나면 남은 병사와 함께 돌아가요. 보낸 장수는 이번 달 명령을 써요.</p>
+        </div>
+      )}
       <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFoodFor(city, picks).toLocaleString()} 사용</p>
       {bonded.length > 0 && <p className="small bond-line">인연: {bonded.map((o) => o.name).join(', ')} — 함께 싸우면 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
       {why && <p className="warn">{why}</p>}
       <div className="battle-actions">
-        <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks))}>출진!</button>
+        <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks, aids))}>출진!</button>
         <button className="ghost-dark" onClick={onCancel}>취소</button>
       </div>
     </div>

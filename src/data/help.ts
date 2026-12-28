@@ -191,6 +191,7 @@ export const HELP: HelpTopic[] = [
           `가까운 도시에서는 ${RELIEF.nearDays}일째, 먼 도시에서는 ${RELIEF.farDays}일째에 전장 오른쪽 끝으로 들어와요. 그때까지는 성에 있는 병사로 버텨야 해요.`,
           '보낸 장수는 그달 명령을 쓰고, 병사 10명에 병량 1이 들어요. 이미 명령을 쓴 장수는 못 가요.',
           '싸움이 끝나면 이기든 지든 남은 병사와 함께 원래 도시로 돌아가요. 부대가 무너지면 사로잡힐 수 있어요.',
+          `우리가 칠 때도 지원군을 부를 수 있어요. 목표 도시와 이웃한 다른 우리 도시마다 ${RELIEF.aidPerCity}부대(${RELIEF.aidMaxTroops.toLocaleString()}명까지)씩, 모두 ${RELIEF.aidMaxUnits}부대까지 출진 화면에서 골라요. ${RELIEF.nearDays}~${RELIEF.farDays}일째에 전장 왼쪽 끝으로 들어와요.`,
           '다른 세력도 수비가 모자라면 지원군을 불러요. 출진 화면에서 지원군이 올 만한 도시를 볼 수 있어요.',
         ),
       },
