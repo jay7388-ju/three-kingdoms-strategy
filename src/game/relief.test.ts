@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { endBattleTurn } from '../battle/battle';
+import { withdraw } from '../battle/pitched';
 import { SCENARIOS } from '../data/scenarios';
 import { startNextPending } from './ai';
 import { autoBattleKeepPlayer } from './autoplay';
@@ -190,5 +191,34 @@ describe('지원군', () => {
       expect(came).toBe(!!delegated);
       expect(cityById(g, helper).troops).toBe(delegated ? 12000 - Math.floor((12000 * RELIEF.delegatedShare * (cityById(s, helper).neighbors.every((n) => cityById(s, n).forceId === 'caocao') ? 2 : 1)) / 100) * 100 : 12000);
     }
+  });
+
+  it('들판에서 싸울 때도 지원군이 오고, 이어지는 공성전에 함께 간다', () => {
+    const { s, from, a, pick, team } = assault();
+    const foes = s.officers.filter((o) => o.forceId === 'dongzhuo').slice(0, 2);
+    for (const o of foes) o.cityId = 'ye';
+    cityById(s, 'ye').troops = 9000;
+    const meets = (aid: ExpeditionPick[]) => !!startExpedition(s, from, 'ye', [pick(0), pick(1)], aid).battle!.pitched;
+    expect(meets([])).toBe(true);
+    expect(meets([pick(2), pick(4)])).toBe(false); // 지원군까지 보면 병력 차가 커서 성에서 지킨다
+    let g = startExpedition(s, from, 'ye', [pick(0), pick(1)], [pick(2, 1000)]);
+    let bt = g.battle!;
+    expect(bt.pitched).toBeTruthy();
+    for (const u of bt.units) u.confused = 9;
+    while (bt.day < RELIEF.farDays) bt = endBattleTurn(bt, { seed: 1 }, 'attack');
+    const id = team[2].id, at = bt.units.find((u) => u.officerId === id)!;
+    expect(bt.pitched).toBeTruthy();
+    expect(at).toMatchObject({ side: 'attack', homeCityId: a });
+    expect(at.x).toBeLessThanOrEqual(2);
+    bt = withdraw(bt);
+    expect(bt.pitched).toBeUndefined();
+    expect(bt.units.find((u) => u.officerId === id)).toMatchObject({ homeCityId: a, x: 2 });
+    g = resolveBattle({ ...g, battle: { ...bt, result: 'attackerWin' } });
+    expect(cityById(g, a).troops).toBe(20000);
+    expect(officerById(g, id).cityId).toBe(a);
+
+    // 아직 오는 중에 성으로 물러나도 잃지 않는다
+    const early = withdraw(startExpedition(s, from, 'ye', [pick(0), pick(1)], [pick(2, 1000)]).battle!);
+    expect(early.aid).toHaveLength(1);
   });
 });

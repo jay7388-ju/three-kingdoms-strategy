@@ -12,7 +12,7 @@ import { nextRandom } from './random';
 import { vsPlayerNeed, warlike } from './renown';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, foodUpkeep, forceOf, isRuler, type GameState } from './state';
-import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
+import { canExpedition, firstStrike, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
 import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_WORTH } from './siege';
 
 const DELEGATE_FOCUS = 0.75; // 맡긴 도시에서 중점에 맞는 명령을 내릴 확률
@@ -131,7 +131,7 @@ export function attackRatio(s: GameState, from: City, to: City, officers: Office
 export function autoBattle(state: GameState): GameState {
   let b = state.battle!;
   const r = { seed: state.seed };
-  for (let i = 0; i < BATTLE.maxDays + 2 && !b.result; i++) {
+  for (let i = 0; i < b.maxDays + 2 && !b.result; i++) {
     b = runAI(b, r, 'attack');
     if (!b.result) b = endBattleTurn(b, r, 'attack');
   }
@@ -283,9 +283,8 @@ export function startNextPending(state: GameState): GameState {
     const atk = forceOf(s, from.forceId)!;
     s = startExpedition(s2, from.id, to.id, picks);
     s.log = [`${j(atk.name, '이가')} ${j(to.name, '을를')} 공격해 왔다! 성을 지켜라`, ...s.log].slice(0, 80);
-    // 쳐들어온 쪽이 첫날 먼저 움직인다
-    const r = { seed: s.seed };
-    s = { ...s, battle: runAI(s.battle!, r, 'attack'), seed: r.seed };
+    // 야전이냐 농성이냐를 고르기 전에는 움직이지 않는다 (answerField)
+    if (!s.battle!.askField) s = firstStrike(s);
   }
   return s;
 }
