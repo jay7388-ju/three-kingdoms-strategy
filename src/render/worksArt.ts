@@ -54,6 +54,19 @@ export const boatSprite = (): Sprite | null => (sheet ? stand(PART.boat, 0, 27, 
 /** 결전의 본영 */
 export const campSprite = (T: number): Sprite | null => (sheet ? stand(PART.camp, 0, T * 0.3, T * 1.12) : null);
 
+/** 궁병탑의 몸통과, 병사 앞을 가리는 앞쪽 성가퀴. 앞벽 그림의 가운데 토막(성가퀴 셋)을 쓴다 */
+export function towerArt(level: number, w: number, h: number): { back: Sprite; front: Sprite } | null {
+  if (!sheet) return null;
+  const [x, y, , bh] = FORT.front[Math.min(2, Math.max(0, level - 1))], cutY = 50; // 이 아래가 앞쪽 성가퀴와 벽
+  const part = (from: number) => {
+    const s = sprite([x + 30, y + from, 130, bh - from]);
+    s.setSize(w, (h * (bh - from)) / bh);
+    s.position.set(-w / 2, -h + (h * from) / bh);
+    return s;
+  };
+  return { back: part(0), front: part(cutY) };
+}
+
 /** 아래 칸이 성벽이나 성문이면 위에서 본 세로벽으로 그린다 */
 export const isSideWall = (b: BattleState, i: number) =>
   b.tiles[i] !== 'gate' && b.fort?.hp[i + b.width] !== undefined && ['wall', 'gate'].includes(b.tiles[i + b.width]);

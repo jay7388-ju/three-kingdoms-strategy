@@ -1,7 +1,7 @@
 import type { DefensePlan, Terrain, UnitType } from './types';
 
 export const BATTLE = {
-  width: 20,
+  width: 22,
   height: 15,
   maxDays: 30,
   maxUnits: 5, // 한쪽 최대 부대 수
@@ -23,20 +23,22 @@ export const BATTLE = {
   duelRounds: 10,
 };
 
-/** 성벽 위의 수비용 발석차 */
-export const WALL_GUN = {
-  range: 5,
-  minRange: 2, // 바로 옆에 붙은 적은 못 쏜다
-  troops: [100, 125, 150], // 성 단계별 피해
+/** 성벽 모서리 밖에 붙여 세운 궁병탑. 개수는 도시 레벨이 정한다 (game/cityLevel.ts의 towerCount) */
+export const TOWER = {
+  max: 4, // 성의 네 모서리
+  range: 4, // 높은 곳에서 쏘아 궁병보다 한 칸 멀리 닿는다
+  troops: 90, // 탑 하나가 하루에 주는 피해
   maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
-  engineShare: 0.25, // 충차·발석차에는 더 아프다
-  morale: 2,
-  hp: [300, 400, 500], // 성 단계별 내구도. 보통 부대는 여러 번, 우리 발석차는 두세 번 쳐야 부서진다
-  aiTaste: 0.5, // 공격 AI가 성문에 견주어 발석차를 노리는 정도
+  engineShare: 0.1, // 화살은 충차·발석차에 덜 박힌다
+  morale: 1,
+  hp: 400, // 내구도. 보통 부대는 여러 번, 우리 발석차는 두세 번 쳐야 부서진다
+  aiTaste: 0.5, // 공격 AI가 성문에 견주어 탑을 노리는 정도
 };
 
-/** 성 안(성벽·성문·성곽·본성)에서 싸우는 수비군의 이점 */
+/** 공성전의 성: 크기와, 성 안(성벽·성문·성곽·본성)에서 싸우는 수비군의 이점 */
 export const CASTLE = {
+  half: 3, // 성곽은 본성 칸에서 왼쪽·위로 3칸, 오른쪽·아래로 2칸 (6×6)
+  guard: 4, // 성을 지키는 AI 부대가 본성에서 이만큼까지 나가 싸운다. 성문 바로 앞까지다
   defenseMax: 0.2, // 도시 방어로 덜 받는 피해의 한도
   defensePer: 4000, // 도시 방어 ÷ 이 값만큼 덜 받는다
   breached: 0.5, // 성이 뚫리면 지형과 도시 방어의 이점이 이만큼만 남는다
@@ -111,7 +113,7 @@ export const RIVER = {
 
 /** 결전 공통 */
 export const SETPIECE = {
-  width: 32, // 큰 싸움답게 보통 전장(20×15)보다 넓다
+  width: 32, // 큰 싸움답게 보통 전장(22×15)보다 넓다
   height: 22,
   attackers: 10, // 나설 수 있는 부대 수 (장수나 병사가 모자라면 줄어든다)
   defenders: 8,
@@ -147,12 +149,12 @@ export const TIER = {
  * 성문·성벽을 칠 때의 힘. 보통 부대는 (전투력 × 0.022 × 배율), 병기는 정해진 값 × (남은 병력 비율에 따라 0.6~1).
  * 토성 성문(약 300)은 창병 한 부대가 5~6번, 충차는 한두 번에 부순다.
  */
-export const STRUCT_HIT: Record<UnitType, { gate: number; wall: number; gun: number; fixed: boolean }> = {
-  spear: { gate: 1, wall: 0.5, gun: 0.8, fixed: false },
-  cavalry: { gate: 0.6, wall: 0.3, gun: 0.6, fixed: false },
-  archer: { gate: 0.35, wall: 0.2, gun: 0.8, fixed: false },
-  ram: { gate: 300, wall: 120, gun: 120, fixed: true },
-  catapult: { gate: 170, wall: 210, gun: 170, fixed: true },
+export const STRUCT_HIT: Record<UnitType, { gate: number; wall: number; tower: number; fixed: boolean }> = {
+  spear: { gate: 1, wall: 0.5, tower: 0.8, fixed: false },
+  cavalry: { gate: 0.6, wall: 0.3, tower: 0.6, fixed: false },
+  archer: { gate: 0.35, wall: 0.2, tower: 0.8, fixed: false },
+  ram: { gate: 300, wall: 120, tower: 120, fixed: true },
+  catapult: { gate: 170, wall: 210, tower: 170, fixed: true },
 };
 
 /** 이동 비용. Infinity = 못 들어감 */
@@ -166,6 +168,7 @@ export function moveCost(t: Terrain, type: UnitType, side: 'attack' | 'defend' =
     // 성벽·성문: 수비군은 성 위를 오가지만, 공격군은 부수기 전에는 못 들어간다
     case 'wall':
     case 'gate': return side === 'defend' && !engine ? 1 : Infinity;
+    case 'tower':
     case 'cliff':
     case 'river': return Infinity;
     case 'water': return 2; // 물에 익숙한 부대는 1 (battle.ts의 stepCost)
@@ -177,9 +180,9 @@ export function moveCost(t: Terrain, type: UnitType, side: 'attack' | 'defend' =
 
 /** 지형 방어 배율 (받는 피해에 곱함) */
 export const TERRAIN_DEFENSE: Record<Terrain, number> = {
-  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7, wall: 0.65, gate: 0.72, water: 1.05, ship: 0.95, cliff: 1,
+  plain: 1, forest: 0.85, hill: 0.85, mountain: 0.75, river: 1, castle: 0.8, keep: 0.7, wall: 0.65, gate: 0.72, water: 1.05, ship: 0.95, cliff: 1, tower: 1,
 };
 
 export const TERRAIN_NAME: Record<Terrain, string> = {
-  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문', water: '물 위', ship: '배', cliff: '절벽',
+  plain: '평지', forest: '숲', hill: '언덕', mountain: '산', river: '강', castle: '성곽', keep: '본성', wall: '성벽', gate: '성문', water: '물 위', ship: '배', cliff: '절벽', tower: '궁병탑',
 };

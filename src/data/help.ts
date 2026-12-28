@@ -1,5 +1,5 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN } from '../battle/rules';
+import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER } from '../battle/rules';
 import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
@@ -195,7 +195,7 @@ export const HELP: HelpTopic[] = [
       {
         h: '성 뚫기', items: [
           { t: '충차', d: '성문에 붙어서 크게 부숴요.' }, { t: '성문 앞 세 칸', d: '성문은 바로 앞뿐 아니라 그 위아래 칸에서 비스듬히도 쳐요. 부대를 고르면 「성문 앞」이라고 표시돼요. 결전의 관문은 바로 앞에서만 칠 수 있어요.' }, { t: '발석차', d: `${reach('catapult')}칸 밖에서 성벽과 성문, 적 부대를 쳐요. 옆에 붙은 적은 못 쳐요.` },
-          { t: '성벽 발석차', d: `어느 도시든 성문 옆 성벽 위에 한 대 있어요. ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 적을 날마다 한 번 저절로 쏘고, 공성 병기를 먼저 노려요. 바로 옆에 붙은 부대는 못 쏴요. 발석차가 선 칸을 치면 성벽보다 발석차가 먼저 부서져요. 우리 발석차가 가장 잘 부수고, 궁병과 창병도 며칠이면 부숴요. 그 칸에 적 부대가 서 있으면 그 부대부터 물리쳐야 해요. 우리 도시를 지킬 때는 우리 편이에요.` },
+          { t: '궁병탑', d: `도시가 2레벨이면 한 개, 3레벨이면 두 개, 그 뒤로 레벨마다 하나씩 늘어 ${TOWER.max}개까지 성벽 모서리 바깥에 서요. 1레벨 도시에는 없어요. ${TOWER.range}칸 안의 적을 날마다 한 번씩 저절로 쏴요. 길을 막고 서 있지만 치면 무너뜨릴 수 있어요. 발석차가 가장 잘 부수고, 다음 전투에는 다시 서요. 우리 도시를 지킬 때는 우리 편이에요.` },
           { t: '성이 뚫리면', d: '성 안의 수비군은 피해를 덜 받지만, 성문이나 성벽이 뚫리면 그 이점이 절반으로 줄어요. 문을 먼저 부수고 들이치세요.' },
           { t: '병기 없이', d: '토성은 보병으로도 며칠이면 뚫려요. 석성부터는 병기를 데려가세요.' },
           { t: '병기는 한 번', d: '출진에 데려간 병기는 전투가 끝나면 없어져요.' },

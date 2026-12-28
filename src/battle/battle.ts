@@ -3,8 +3,8 @@ import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { BOND_RULES } from '../game/bonds';
 import { nextRandom } from '../game/random';
 import { aiRaid, depotDay, reachDepot } from './field';
-import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, UNIT_INFO, WALL_GUN, moveCost } from './rules';
-import type { BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
+import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, TOWER, UNIT_INFO, moveCost } from './rules';
+import type { ArcherTower, BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
 import { aiFire, chaseBonus, campDamage, keepDeck, northOrder, onFire, riverDay, routedFleet, southOrder } from './river';
@@ -74,20 +74,26 @@ export function createBattle(opts: {
   attackers: UnitPlan[];
   defenders: UnitPlan[];
   /** 성벽·성문 (없으면 예전처럼 성곽을 걸어 들어갈 수 있다) */
-  fort?: { level: number; gate: number; wall: number; damage: number };
+  fort?: { level: number; gate: number; wall: number; damage: number; towers?: number };
 }): BattleState {
   const { tiles, keep, layout, fleet } = makeField(opts.cityId, opts.profile);
   let fort: BattleState['fort'];
   if (opts.fort) {
-    // 4×4 성곽의 바깥 둘레가 성벽, 왼쪽(공격군 쪽) 가운데가 성문. 지난 전투에서 부서진 만큼 깎인 채로 시작한다
-    const W = BATTLE.width;
-    // 발석차는 성문 바로 위쪽 성벽에 선다
-    fort = { level: opts.fort.level, hp: {}, max: {}, gun: { at: (keep.y - 1) * W + keep.x - 2, day: 0, target: null, broken: false } };
-    for (let y = keep.y - 2; y <= keep.y + 1; y++) {
-      for (let x = keep.x - 2; x <= keep.x + 1; x++) {
-        const ring = y === keep.y - 2 || y === keep.y + 1 || x === keep.x - 2 || x === keep.x + 1;
+    // 6×6 성곽의 바깥 둘레가 성벽, 왼쪽(공격군 쪽) 가운데가 성문. 지난 전투에서 부서진 만큼 깎인 채로 시작한다
+    const W = BATTLE.width, R = CASTLE.half;
+    fort = { level: opts.fort.level, hp: {}, max: {}, towers: [] };
+    // 궁병탑은 성벽 모서리 바로 바깥에 선다. 공격군 쪽 두 모서리부터, 그다음이 뒤쪽이다
+    const corners = [[-R - 1, -R - 1], [-R - 1, R], [R, -R - 1], [R, R]];
+    for (const [dx, dy] of corners.slice(0, opts.fort.towers ?? 0)) {
+      const at = (keep.y + dy) * W + keep.x + dx;
+      tiles[at] = 'tower';
+      fort.towers!.push({ at, hp: TOWER.hp, day: 0, target: null });
+    }
+    for (let y = keep.y - R; y < keep.y + R; y++) {
+      for (let x = keep.x - R; x < keep.x + R; x++) {
+        const ring = y === keep.y - R || y === keep.y + R - 1 || x === keep.x - R || x === keep.x + R - 1;
         if (!ring) continue;
-        const gate = x === keep.x - 2 && y === keep.y;
+        const gate = x === keep.x - R && y === keep.y;
         const i = y * W + x;
         tiles[i] = gate ? 'gate' : 'wall';
         const max = gate ? opts.fort.gate : opts.fort.wall;
@@ -198,12 +204,12 @@ export function reachable(b: BattleState, u: BattleUnit): Map<string, number> {
   return best;
 }
 
-/** (x, y)에 선 이 부대의 공격이 (tx, ty)에 닿는가. 창은 서 있는 성벽·성문 너머를 찌르지 못한다 (화살과 돌은 넘어간다) */
+/** (x, y)에 선 이 부대의 공격이 (tx, ty)에 닿는가. 창은 서 있는 성벽·성문·궁병탑 너머를 찌르지 못한다 (화살과 돌은 넘어간다) */
 function inReach(b: BattleState, u: BattleUnit, x: number, y: number, tx: number, ty: number): boolean {
   const n = dist({ x, y }, { x: tx, y: ty });
   if (n < UNIT_INFO[u.type].minRange || n > rangeOf(u)) return false;
   if (u.type !== 'spear' || n < 2) return true;
-  const open = (cx: number, cy: number) => !['wall', 'gate'].includes(tileAt(b, cx, cy));
+  const open = (cx: number, cy: number) => !['wall', 'gate', 'tower'].includes(tileAt(b, cx, cy));
   return x === tx || y === ty ? open((x + tx) / 2, (y + ty) / 2) : open(x, ty) || open(tx, y);
 }
 
@@ -234,30 +240,33 @@ export function targetsFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): Ba
   return b.units.filter((o) => !o.routed && o.side !== u.side && inReach(b, u, x, y, o.x, o.y));
 }
 
-/** 성벽 발석차의 남은 내구도 (부서졌거나 없으면 0) */
-export const gunMax = (b: BattleState) => WALL_GUN.hp[Math.max(0, Math.min(2, (b.fort?.level ?? 1) - 1))];
-export const gunHp = (b: BattleState) => (!b.fort?.gun || b.fort.gun.broken ? 0 : b.fort.gun.hp ?? gunMax(b));
+/** 아직 서 있는 궁병탑들 */
+export const towersUp = (b: BattleState): ArcherTower[] => (b.fort?.towers ?? []).filter((t) => t.hp > 0);
 /** 칠 시설의 남은 내구도 */
-export const structureHp = (b: BattleState, t: { i: number; kind: StructureKind }) => (t.kind === 'gun' ? gunHp(b) : b.fort?.hp[t.i] ?? 0);
-export const STRUCT_NAME: Record<StructureKind, string> = { gate: '성문', wall: '성벽', gun: '성벽 발석차' };
+export const structureHp = (b: BattleState, t: { i: number; kind: StructureKind }) =>
+  (t.kind === 'tower' ? b.fort?.towers?.find((v) => v.at === t.i)?.hp : b.fort?.hp[t.i]) ?? 0;
+export const STRUCT_NAME: Record<StructureKind, string> = { gate: '성문', wall: '성벽', tower: '궁병탑' };
 
-/** 지금 자리에서 칠 수 있는 성문·성벽 칸 (공격군만). 발석차가 선 칸은 발석차부터 친다 */
+/** 지금 자리에서 칠 수 있는 성문·성벽·궁병탑 칸 (공격군만) */
 export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number; i: number; kind: StructureKind }[] {
   if (!b.fort || u.side !== 'attack' || u.spent) return [];
   const { minRange } = UNIT_INFO[u.type];
   const range = u.type === 'spear' ? 1 : rangeOf(u); // 창으로 성을 부수려면 붙어야 한다
   const out: { x: number; y: number; i: number; kind: StructureKind }[] = [];
-  for (const k of Object.keys(b.fort.hp)) {
-    const i = Number(k);
+  for (const i of [...Object.keys(b.fort.hp).map(Number), ...towersUp(b).map((t) => t.at)]) {
     const sx = i % b.width, sy = Math.floor(i / b.width);
     const d = Math.abs(sx - x) + Math.abs(sy - y);
-    const kind = b.tiles[i] === 'gate' ? 'gate' : i === b.fort.gun?.at && gunHp(b) > 0 ? 'gun' : 'wall';
+    const kind = b.tiles[i] as StructureKind;
     // 성문은 비스듬히 붙어서도 친다. 문 앞 한 칸에만 매달리지 않고 세 부대가 함께 부술 수 있다 (결전은 관문의 좁은 자리에 맞춰 병력을 정해서 뺀다)
     const beside = !b.setpiece && kind === 'gate' && minRange <= 1 && Math.abs(sx - x) === 1 && Math.abs(sy - y) === 1;
     if ((d >= minRange && d <= range) || beside) out.push({ x: sx, y: sy, i, kind });
   }
   return out;
 }
+
+/** 성문 칸: 성벽보다 약하게 지었다. 전장이나 성의 크기가 다른 예전 저장에서도, 무너진 뒤에도 찾는다 */
+export const gateCell = (fort: NonNullable<BattleState['fort']>): number =>
+  Object.keys(fort.max).map(Number).reduce((a, i) => (fort.max[i] < fort.max[a] ? i : a));
 
 /** 성문에 바로 붙어 칠 수 있는 성 밖의 칸들 (성문이 무너졌으면 빈 목록) */
 export function gateFront(b: BattleState): { x: number; y: number }[] {
@@ -270,7 +279,7 @@ export function gateFront(b: BattleState): { x: number; y: number }[] {
   return out;
 }
 
-/** 성문·성벽·성벽 발석차에 주는 예상 피해 (난수 없음) */
+/** 성문·성벽·궁병탑에 주는 예상 피해 (난수 없음) */
 export function estimateStructure(u: BattleUnit, kind: StructureKind): number {
   const h = STRUCT_HIT[u.type];
   const siege = (u.skills?.includes('siege') ? 1.3 : 1) * aptMul(u);
@@ -287,12 +296,12 @@ export function attackStructure(b0: BattleState, r: Rng, unitId: string, x: numb
   if (u.done || b.result || !target || !b.fort) return b0;
   const dmg = Math.max(1, Math.round(estimateStructure(u, target.kind) * (0.9 + nextRandom(r) * 0.2)));
   const name = STRUCT_NAME[target.kind];
-  if (target.kind === 'gun') {
-    const gun = b.fort.gun!, left = Math.max(0, gunHp(b) - dmg);
-    gun.hp = left;
-    gun.broken = left <= 0;
-    b.log.unshift(gun.broken ? `${u.name} 부대가 성벽 위의 발석차를 부쉈다!` : `${u.name} → ${name}: 내구도 ${dmg} 피해 (남은 ${left})`);
-    earn(u, gun.broken ? 8 : 3, { leadership: 1 });
+  if (target.kind === 'tower') {
+    const tower = b.fort.towers!.find((t) => t.at === i)!;
+    tower.hp = Math.max(0, tower.hp - dmg);
+    if (tower.hp <= 0) b.tiles[i] = 'plain';
+    b.log.unshift(tower.hp <= 0 ? `${u.name} 부대가 궁병탑을 무너뜨렸다!` : `${u.name} → ${name}: 내구도 ${dmg} 피해 (남은 ${tower.hp})`);
+    earn(u, tower.hp <= 0 ? 8 : 3, { leadership: 1 });
     endStrike(u);
     return b;
   }
@@ -314,35 +323,36 @@ export function attackStructure(b0: BattleState, r: Rng, unitId: string, x: numb
   return b;
 }
 
-/** 성벽 발석차가 닿는 칸인가 */
-export function gunReaches(b: BattleState, x: number, y: number): boolean {
-  const g = b.fort?.gun;
-  if (!g || g.broken) return false;
-  const n = dist({ x: g.at % b.width, y: Math.floor(g.at / b.width) }, { x, y });
-  return n >= WALL_GUN.minRange && n <= WALL_GUN.range;
-}
+/** 궁병탑의 화살이 닿는 칸인가 */
+const towerReaches = (b: BattleState, t: ArcherTower, x: number, y: number) =>
+  dist({ x: t.at % b.width, y: Math.floor(t.at / b.width) }, { x, y }) <= TOWER.range;
+/** 서 있는 궁병탑 가운데 하나라도 닿는 칸인가 */
+export const inTowerRange = (b: BattleState, x: number, y: number) => towersUp(b).some((t) => towerReaches(b, t, x, y));
 
-/** 성벽 발석차의 예상 피해 (난수 없음) */
-export function estimateGun(b: BattleState, u: BattleUnit): number {
+/** 궁병탑 하나의 예상 피해 (난수 없음) */
+export function estimateTower(b: BattleState, u: BattleUnit): number {
   const engine = u.type === 'ram' || u.type === 'catapult';
-  const full = WALL_GUN.troops[Math.max(0, Math.min(2, (b.fort?.level ?? 1) - 1))];
-  return Math.max(1, Math.floor(Math.min(full, u.troops * (engine ? WALL_GUN.engineShare : WALL_GUN.maxShare)) * TERRAIN_DEFENSE[tileAt(b, u.x, u.y)]));
+  return Math.max(1, Math.floor(Math.min(TOWER.troops, u.troops * (engine ? TOWER.engineShare : TOWER.maxShare)) * TERRAIN_DEFENSE[tileAt(b, u.x, u.y)]));
 }
 
-/** 수비군 차례에 하루 한 번 저절로 쏜다. 공성 병기를 먼저, 다음은 가장 아플 부대를 노린다 */
-export function fireGun(b0: BattleState, r: Rng): BattleState {
-  if (!b0.fort?.gun || b0.fort.gun.broken || b0.fort.gun.day >= b0.day || b0.result) return b0;
-  const list = alive(b0, 'attack').filter((u) => gunReaches(b0, u.x, u.y));
-  if (!list.length) return b0;
-  const b = structuredClone(b0);
-  const worth = (u: BattleUnit) => estimateGun(b, u) + (u.type === 'ram' || u.type === 'catapult' ? 1000 : 0);
-  const id = list.reduce((a, c) => (worth(c) > worth(a) ? c : a)).id;
-  const t = b.units.find((u) => u.id === id)!;
-  const before = b.log.length, had = t.troops;
-  damage(b, r, t, Math.max(1, Math.round(estimateGun(b, t) * (0.9 + nextRandom(r) * 0.2))), WALL_GUN.morale);
-  logBefore(b, before, `성벽 발석차 → ${t.name}: 병사 ${(had - t.troops).toLocaleString()} 피해`);
-  Object.assign(b.fort!.gun!, { day: b.day, target: id });
-  checkEnd(b);
+/** 수비군 차례에 탑마다 하루 한 번 저절로 쏜다. 가장 아플 부대를, 같으면 병사가 적은 부대를 노린다 */
+export function fireTowers(b0: BattleState, r: Rng): BattleState {
+  let b = b0;
+  for (const { at } of towersUp(b0)) {
+    if (b.result) break;
+    const tower = b.fort!.towers!.find((t) => t.at === at)!;
+    const list = tower.day >= b.day ? [] : alive(b, 'attack').filter((u) => towerReaches(b, tower, u.x, u.y));
+    if (!list.length) continue;
+    if (b === b0) b = structuredClone(b0);
+    const worth = (u: BattleUnit) => estimateTower(b, u) - u.troops / 1e6;
+    const id = list.reduce((a, c) => (worth(c) > worth(a) ? c : a)).id;
+    const t = b.units.find((u) => u.id === id)!;
+    const before = b.log.length, had = t.troops;
+    damage(b, r, t, Math.max(1, Math.round(estimateTower(b, t) * (0.9 + nextRandom(r) * 0.2))), TOWER.morale);
+    logBefore(b, before, `궁병탑 → ${t.name}: 병사 ${(had - t.troops).toLocaleString()} 피해`);
+    Object.assign(b.fort!.towers!.find((v) => v.at === at)!, { day: b.day, target: id });
+    checkEnd(b);
+  }
   return b;
 }
 
@@ -566,6 +576,9 @@ export function checkEnd(b: BattleState) {
   }
 }
 
+/** 명령이 없는 수비 AI 부대가 본영에서 나가 싸우는 거리. 결전의 본영은 성보다 작다 */
+const guardReach = (b: BattleState) => (b.setpiece ? 4 : CASTLE.guard);
+
 /** AI 부대가 따를 명령 (없으면 공격군은 본영으로, 수비군은 본영 둘레를 지킨다) */
 const aiOrder = (b: BattleState, u: BattleUnit) => (u.side === 'attack' ? northOrder(b, u) : southOrder(b, u) ?? orderFor(b, u));
 
@@ -594,7 +607,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     if (!b.defense) choosePlan(b, r);
     updatePlan(b);
   }
-  if (side === 'defend') { tell(); b = fireGun(b, r); }
+  if (side === 'defend') { tell(); b = fireTowers(b, r); }
   for (const u0 of b0.units.filter((u) => u.side === side && !u.routed)) {
     tell();
     settle();
@@ -653,7 +666,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     for (const key of spots.keys()) {
       const [x, y] = key.split(',').map(Number);
       // 수비군은 방침이 정한 곳을 벗어나지 않는다 (농성이면 성 둘레)
-      if (order ? dist({ x, y }, order.center) > order.reach : side === 'defend' && dist({ x, y }, b.keep) > (u.roam ?? 4)) continue;
+      if (order ? dist({ x, y }, order.center) > order.reach : side === 'defend' && dist({ x, y }, b.keep) > (u.roam ?? guardReach(b))) continue;
       for (const t of targetsFrom(b, u, x, y)) {
         const moved = { ...u, x, y, run: dist(u, { x, y }) };
         const f = forecast(b, moved, t);
@@ -705,13 +718,13 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     const gate = b.fort ? Object.keys(b.fort.hp).map(Number).find((i) => b.tiles[i] === 'gate') : undefined;
     const goal = side === 'attack' && !order
       ? (dist(near, u) <= 4 && !engine ? near : blocked && gate !== undefined ? { x: gate % b.width, y: Math.floor(gate / b.width) } : b.keep)
-      : order ? order.goal ?? near : (keepEmpty || (!b.setpiece && u.roam === undefined && dist(u, b.keep) > 4) ? b.keep : near);
+      : order ? order.goal ?? near : (keepEmpty || (!b.setpiece && u.roam === undefined && dist(u, b.keep) > guardReach(b)) ? b.keep : near);
     const field = distanceField(b, goal, u.type, side);
     let best: [number, number] = [u.x, u.y];
     let bestD = field[u.y * b.width + u.x];
     for (const key of spots.keys()) {
       const [x, y] = key.split(',').map(Number);
-      if (side === 'defend' && !order && dist({ x, y }, b.keep) > (u.roam ?? 3) && (b.setpiece || dist({ x, y }, b.keep) >= dist(u, b.keep))) continue;
+      if (side === 'defend' && !order && dist({ x, y }, b.keep) > (u.roam ?? guardReach(b) - 1) && (b.setpiece || dist({ x, y }, b.keep) >= dist(u, b.keep))) continue;
       const d = field[y * b.width + x];
       if (d < bestD) { bestD = d; best = [x, y]; }
     }
@@ -734,7 +747,7 @@ function pullBack(b: BattleState, id: string): BattleState {
   let best = { x: u.x, y: u.y }, bestRisk = Infinity;
   for (const [key, cost] of spots) {
     const [x, y] = key.split(',').map(Number), me = { ...u, x, y };
-    if (onFire(b, x, y) || (order ? dist(me, order.center) > order.reach : u.side === 'defend' && dist(me, b.keep) > (u.roam ?? 4))) continue;
+    if (onFire(b, x, y) || (order ? dist(me, order.center) > order.reach : u.side === 'defend' && dist(me, b.keep) > (u.roam ?? guardReach(b)))) continue;
     const risk = foes.reduce((n, f) => n + (inReach(b, f, f.x, f.y, x, y) ? estimateDamage(b, f, me) : 0), 0) + cost;
     if (risk < bestRisk) { bestRisk = risk; best = { x, y }; }
   }
@@ -798,7 +811,7 @@ function bestStructureHit(b: BattleState, u: BattleUnit, spots: Map<string, numb
       // 충차는 성문을 노린다 (성문이 없으면 성벽)
       if (u.type === 'ram' && t.kind !== 'gate' && Object.keys(b.fort!.hp).some((i) => b.tiles[Number(i)] === 'gate')) continue;
       const dmg = estimateStructure(u, t.kind);
-      const score = Math.min(1, dmg / structureHp(b, t)) * (t.kind === 'gate' ? 2 : t.kind === 'gun' ? WALL_GUN.aiTaste : 1) - (spots.get(key) ?? 0) * 0.001;
+      const score = Math.min(1, dmg / structureHp(b, t)) * (t.kind === 'gate' ? 2 : t.kind === 'tower' ? TOWER.aiTaste : 1) - (spots.get(key) ?? 0) * 0.001;
       if (score > bestScore) { bestScore = score; best = { x, y, tx: t.x, ty: t.y }; }
     }
   }
@@ -828,8 +841,8 @@ function reliefArrive(b: BattleState) {
 /** 플레이어 차례가 끝나면: 상대 AI가 움직이고 다음 날이 된다 */
 export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side, onStep?: OnStep): BattleState {
   let b = b0;
-  // 사람이 지킬 때도 성벽 발석차는 하루를 마치면 저절로 쏜다
-  if (playerSide === 'defend') { b = fireGun(b, r); if (b !== b0) onStep?.(b); }
+  // 사람이 지킬 때도 궁병탑은 하루를 마치면 저절로 쏜다
+  if (playerSide === 'defend') { b = fireTowers(b, r); if (b !== b0) onStep?.(b); }
   if (!b.result) b = runAI(b, r, playerSide === 'attack' ? 'defend' : 'attack', onStep);
   if (b.result) return b;
   b = structuredClone(b);

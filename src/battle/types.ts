@@ -1,6 +1,6 @@
 import type { LayoutId } from './maps';
 
-export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship' | 'cliff';
+export type Terrain = 'plain' | 'forest' | 'hill' | 'mountain' | 'river' | 'castle' | 'keep' | 'wall' | 'gate' | 'water' | 'ship' | 'cliff' | 'tower';
 export type UnitType = 'spear' | 'cavalry' | 'archer' | 'ram' | 'catapult';
 export type Side = 'attack' | 'defend';
 
@@ -104,17 +104,16 @@ export interface ReliefUnit {
   unit: BattleUnit;
 }
 
-/** 성문 옆 성벽 위의 발석차. 날마다 한 번 저절로 쏜다. 그 칸을 치면 발석차부터 부서지고, 그다음에 성벽이 깎인다 */
-export interface WallGun {
+/** 성벽 모서리 밖의 궁병탑. 칸을 막고 서서 날마다 한 번 저절로 쏜다. 부서지면 그 칸은 평지가 된다 */
+export interface ArcherTower {
   at: number; // 칸 번호
+  hp: number; // 남은 내구도. 0이면 부서졌다
   day: number; // 마지막으로 쏜 날
   target: string | null; // 마지막으로 맞힌 부대 (화면 연출용)
-  broken: boolean;
-  hp?: number; // 남은 내구도. 없으면 아직 안 맞았다 (예전 저장에도 없다)
 }
 
 /** 공격군이 칠 수 있는 성의 시설 */
-export type StructureKind = 'gate' | 'wall' | 'gun';
+export type StructureKind = 'gate' | 'wall' | 'tower';
 
 /** 수비 AI의 방침 (stance.ts). chase는 싸움 중에 앞설 때만 나온다 */
 export type DefensePlan = 'castle' | 'field' | 'choke' | 'ambush' | 'raid' | 'chase';
@@ -151,5 +150,5 @@ export interface BattleState {
   /** 수비 AI가 정한 방침. 수비를 사람이 맡았거나 결전이면 없다 */
   defense?: DefenseState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
-  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; gun?: WallGun; open?: boolean }; // open: 본성까지 길이 뚫렸다
+  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; towers?: ArcherTower[]; open?: boolean }; // open: 본성까지 길이 뚫렸다
 }

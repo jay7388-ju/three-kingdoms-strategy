@@ -4,13 +4,13 @@ import { getSettings, play } from '../audio/sound';
 import { unitSprite, type SpriteInput } from './unitSprite';
 import { loadUnitArt, officerMedal, troopArt } from './unitArt';
 import type { PortraitInput } from './portrait';
-import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
+import type { ArcherTower, BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
 import { TYPE_COLOR, unitIconSvg } from './unitIcon';
-import { gunHp, gunMax, rangeOf } from '../battle/battle';
-import { UNIT_INFO } from '../battle/rules';
+import { rangeOf, towersUp } from '../battle/battle';
+import { TOWER, UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { SKY_TINT, type SkyId } from './fieldTheme';
-import { boatSprite, campSprite, layWorks, loadWorksArt } from './worksArt';
+import { boatSprite, campSprite, layWorks, loadWorksArt, towerArt } from './worksArt';
 
 const T = 52; // 칸 크기
 const MAX_ZOOM = 3.2; // 전장 전체가 보이는 크기의 몇 배까지
@@ -40,11 +40,11 @@ interface Props {
 }
 
 const INK_COLORS: Record<Terrain, number> = {
-  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4, water: 0xa9c0c2, ship: 0xa9c0c2, cliff: 0xb8ab92,
+  plain: 0xe9dcbc, forest: 0xd3d6ae, hill: 0xe0cb9e, mountain: 0xcfc4ab, river: 0xa9c0c2, castle: 0xcdc5b4, keep: 0xc2b6a0, wall: 0xcdc5b4, gate: 0xcdc5b4, water: 0xa9c0c2, ship: 0xa9c0c2, cliff: 0xb8ab92, tower: 0xe9dcbc,
 };
 /** 병사 그림과 어울리는 들판 빛 (의용군 전기 느낌) */
 const FIELD_COLORS: Record<Terrain, number> = {
-  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98, water: 0x4f84a4, ship: 0x4f84a4, cliff: 0x857862,
+  plain: 0x8fae5e, forest: 0x6f9449, hill: 0xb39a62, mountain: 0x9c8f78, river: 0x5f93b0, castle: 0xb8ad98, keep: 0xa89c86, wall: 0xb8ad98, gate: 0xb8ad98, water: 0x4f84a4, ship: 0x4f84a4, cliff: 0x857862, tower: 0x8fae5e,
 };
 let TERRAIN_COLOR = INK_COLORS;
 
@@ -544,28 +544,41 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   t.flag.moveTo(-16, -38).lineTo(-2, -35).lineTo(-4, -28).lineTo(-16, -27).closePath().fill(col).stroke({ width: gold ? 2 : 1, color: gold ? 0xf2c94c : INK });
 }
 
-/** 성벽 위의 발석차. 병종 그림이 없으면 간단한 나무틀로 대신한다 */
-function drawGun(box: Container, b: BattleState, color: string) {
-  box.removeChildren().forEach((c) => c.destroy());
-  const gun = b.fort?.gun;
-  if (!gun || gun.broken) return;
-  box.position.set((gun.at % b.width + 0.5) * T, (Math.floor(gun.at / b.width) + 1) * T);
-  // 맞은 뒤에는 남은 내구도를 막대로 보인다
-  const bar = new Graphics(), left = gunHp(b) / gunMax(b);
-  if (left < 1) bar.rect(-15, -8, 30, 5).fill({ color: 0x1c1712, alpha: 0.8 }).rect(-14, -7, 28 * left, 3).fill(0xe0a33a);
-  const art = getSettings().units === 'art' ? troopArt('catapult', 1, color) : null;
-  if (art) {
-    const s = new Sprite(smooth(art));
-    s.anchor.set(0.5, 0.985);
-    s.scale.set(-0.27, 0.27);
-    s.position.set(0, -10);
-    box.addChild(s, bar);
-    return;
+/** 성벽 모서리의 궁병탑: 앞벽 토막으로 쌓은 탑 위에 수비군 궁병이 선다. 그림이 없으면 간단한 망루로 대신한다 */
+function drawTowers(box: Container, b: BattleState, color: string) {
+  box.removeChildren().forEach((c) => c.destroy({ children: true }));
+  const w = T * 0.96, h = T * 1.35, art = getSettings().units === 'art' ? troopArt('archer', 1, color) : null;
+  for (const t of towersUp(b)) {
+    const one = new Container(), g = new Graphics(), stone = getSettings().units !== 'token' ? towerArt(b.fort!.level, w, h) : null;
+    one.position.set((t.at % b.width + 0.5) * T, (Math.floor(t.at / b.width) + 1) * T - 3);
+    g.ellipse(0, -1, w * 0.62, 7).fill({ color: INK, alpha: 0.35 });
+    // 세력색 깃발
+    g.moveTo(w * 0.4, -h + 8).lineTo(w * 0.4, -h - 26).stroke({ width: 2, color: INK });
+    g.poly([w * 0.4, -h - 26, w * 0.4 + 15, -h - 21, w * 0.4, -h - 15]).fill(color).stroke({ width: 1, color: INK });
+    one.addChild(g);
+    if (stone) one.addChild(stone.back);
+    else g.rect(-w / 2, -h, w, h).fill(WALL_LOOK[b.fort!.level - 1]?.face ?? WALL_LOOK[0].face).stroke({ width: 1.5, color: INK });
+    if (art) {
+      const s = new Sprite(smooth(art));
+      s.anchor.set(0.5, 0.985);
+      s.scale.set(-0.27, 0.27); // 공격군 쪽(왼쪽)을 본다
+      s.position.set(0, -h * 0.7);
+      one.addChild(s);
+    } else {
+      const m = new Graphics();
+      for (const x of [-9, 0, 9]) m.circle(x, -h - 4, 4).fill(0xe8c9a0).stroke({ width: 1, color: INK }).rect(x - 4, -h, 8, 9).fill(color).stroke({ width: 1, color: INK });
+      one.addChild(m);
+    }
+    const over = new Graphics();
+    if (stone) {
+      one.addChild(stone.front);
+      over.rect(-w / 2, -h * 0.77, w, h * 0.77).stroke({ width: 1, color: INK, alpha: 0.45 });
+    } else for (const x of [-0.5, -0.17, 0.16]) over.rect(x * w, -h - 2, w * 0.34, 9).fill(WALL_LOOK[b.fort!.level - 1]?.top ?? WALL_LOOK[0].top).stroke({ width: 1, color: INK });
+    // 맞은 뒤에는 남은 내구도를 막대로 보인다
+    if (t.hp < TOWER.hp) over.rect(-17, -8, 34, 5).fill({ color: INK, alpha: 0.8 }).rect(-16, -7, 32 * (t.hp / TOWER.hp), 3).fill(0xe0a33a);
+    one.addChild(over);
+    box.addChild(one);
   }
-  const g = new Graphics();
-  g.moveTo(-14, -12).lineTo(14, -12).moveTo(-9, -12).lineTo(0, -32).lineTo(9, -12).stroke({ width: 4, color: 0x6b4a2a });
-  g.moveTo(14, -20).lineTo(-14, -42).stroke({ width: 3, color: 0x8a6236 }).circle(-15, -43, 5).fill(0x8f8b82).stroke({ width: 1, color: INK });
-  box.addChild(g, bar);
 }
 
 /** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
@@ -604,9 +617,9 @@ function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step:
 
 export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; gun: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
+  const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; towers: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
-  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; gunDay?: number; gunHp?: number } | null>(null);
+  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; towers?: ArcherTower[] } | null>(null);
   const textScale = useRef(1);
   const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
   const [zoomed, setZoomed] = useState(false);
@@ -644,8 +657,8 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       }
       const works = new Container();
       const fort = new Graphics();
-      const gun = new Container(); // 성벽 위의 발석차
-      world.addChild(works, fort, gun);
+      const towers = new Container(); // 성벽 모서리의 궁병탑
+      world.addChild(works, fort, towers);
       // 하늘: 땅과 성에만 빛을 입히고, 비·눈은 부대 위로, 안개는 부대 아래로 옅게 지나간다
       const sky = propsRef.current.look.sky ?? 'clear';
       if (sky !== 'clear') {
@@ -771,7 +784,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         hover(`${Math.floor(p.x / T)},${Math.floor(p.y / T)}`);
       });
       world.on('pointerleave', () => hover(null));
-      layersRef.current = { world, over, ring, works, fort, gun, units, tags, tips, fx, app };
+      layersRef.current = { world, over, ring, works, fort, towers, units, tags, tips, fx, app };
 
       // 움직임: 미끄러지는 이동, 돌진, 흔들림, 깃발 펄럭임
       app.ticker.add((tk: Ticker) => {
@@ -918,6 +931,16 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     lob(g, x0, y0, x, y, 34, 0.32, false);
   }
 
+  /** 화살비. 병종 단계가 높을수록 굵고, 3단계는 금빛이다 */
+  function volley(x0: number, y0: number, x: number, y: number, n: number, tier: number) {
+    for (let i = 0; i < n; i++) {
+      const g = new Graphics();
+      g.moveTo(-9, 0).lineTo(7, 0).stroke({ width: tier >= 2 ? 2.2 : 1.6, color: INK });
+      g.poly([10, 0, 5, -2.5, 5, 2.5]).fill(tier >= 3 ? 0xffd34d : 0xe2e6ee).poly([-10, -2, -6, 0, -10, 2]).fill(0xf4ecd8);
+      lob(g, x0 + (Math.random() - 0.5) * 30, y0 + (Math.random() - 0.5) * 12, x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 22, 22 + Math.random() * 10, 0.22, true);
+    }
+  }
+
   /** 병종마다 다른 공격 연출. 쏘는 공격이면 true */
   function strike(from: Token, u: BattleUnit, x: number, y: number): boolean {
     const L = layersRef.current!;
@@ -932,14 +955,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     if (u.type === 'archer') {
       // 화살비: 단계마다 굵어지고, 연노병은 금빛 화살을 두 차례 쏜다
       from.lunge = { dx: 0, dy: 0, t: 0 };
-      const volley = (n: number) => { for (let i = 0; i < n; i++) {
-        const g = new Graphics();
-        g.moveTo(-9, 0).lineTo(7, 0).stroke({ width: tier >= 2 ? 2.2 : 1.6, color: INK });
-        g.poly([10, 0, 5, -2.5, 5, 2.5]).fill(tier >= 3 ? 0xffd34d : 0xe2e6ee).poly([-10, -2, -6, 0, -10, 2]).fill(0xf4ecd8);
-        lob(g, from.tx + (Math.random() - 0.5) * 30, from.ty - 14 + (Math.random() - 0.5) * 12, x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 22, 22 + Math.random() * 10, 0.22, true);
-      } };
-      volley([7, 10, 12][tier - 1]);
-      if (tier >= 3) setTimeout(() => { if (layersRef.current === L) volley(8); }, getSettings().speed === 2 ? 110 : 230);
+      const shoot = (n: number) => volley(from.tx, from.ty - 14, x, y, n, tier);
+      shoot([7, 10, 12][tier - 1]);
+      if (tier >= 3) setTimeout(() => { if (layersRef.current === L) shoot(8); }, getSettings().speed === 2 ? 110 : 230);
       return true;
     }
     // 기병·충차는 깊이 들이받고, 창병은 제자리에서 창을 내지른다
@@ -1015,7 +1033,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     let movedAny = false;
     const art = getSettings().units !== 'token' && layWorks(L.works, b, T);
     drawFort(L.fort, b, art);
-    drawGun(L.gun, b, '#' + colors.defend.toString(16).padStart(6, '0'));
+    drawTowers(L.towers, b, '#' + colors.defend.toString(16).padStart(6, '0'));
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
       const [x, y] = key.split(',').map(Number);
@@ -1103,9 +1121,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
           if (!best || score < best.score) best = { t: ta, score, unit: a };
         }
         hits++;
-        const g = b.fort?.gun;
-        if (g && g.target === u.id && g.day > (prev.gunDay ?? 0)) {
-          lobStone((g.at % b.width + 0.5) * T, (Math.floor(g.at / b.width) + 0.2) * T, t.tx, t.ty);
+        const shot = b.fort?.towers?.filter((w) => w.target === u.id && w.day > (prev.towers?.find((o) => o.at === w.at)?.day ?? 0)) ?? [];
+        if (shot.length) {
+          for (const w of shot) volley((w.at % b.width + 0.5) * T, (Math.floor(w.at / b.width) - 0.3) * T, t.tx, t.ty, 5, 1);
           arrows++;
         } else if (best) {
           if (strike(best.t, best.unit, t.tx, t.ty)) arrows++;
@@ -1115,13 +1133,12 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     // 성문·성벽이 깎이거나 무너지면
     let crash = false;
     if (prev?.fort && b.fort) {
-      const gun = b.fort.gun, left = gunHp(b);
       const all: [number, number, number | undefined][] = Object.keys(prev.fort).map((k) => [Number(k), prev.fort![Number(k)], b.fort!.hp[Number(k)]]);
-      if (gun && prev.gunHp) all.push([gun.at, prev.gunHp, left || undefined]); // 성벽 위의 발석차도 같은 연출
+      for (const w of prev.towers ?? []) if (w.hp > 0) all.push([w.at, w.hp, b.fort.towers?.find((o) => o.at === w.at)?.hp || undefined]); // 궁병탑도 같은 연출
       for (const [i, before, now] of all) {
         if (now === before) continue;
         const cx = (i % b.width) * T + T / 2, cy = Math.floor(i / b.width) * T + T / 2;
-        if (now === undefined) { floatText(b.tiles[i] === 'castle' ? '무너짐!' : i === gun?.at ? '부서짐!' : '', cx, cy - 20, 0xa8322d); burst(cx, cy, false); burst(cx, cy + 8, false); crash = true; }
+        if (now === undefined) { floatText('무너짐!', cx, cy - 20, 0xa8322d); burst(cx, cy, false); burst(cx, cy + 8, false); crash = true; }
         else { floatText(`-${before - now}`, cx, cy - 22, 0x6b5233); burst(cx, cy, false); }
         hits++;
         // 방금 행동을 마친 공격군 가운데 닿는 부대가 친 것으로 본다
@@ -1145,8 +1162,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       snap: new Map(b.units.map((u) => [u.id, { troops: u.troops, x: u.x, y: u.y, acted: u.done || !!u.spent, routed: u.routed, side: u.side }])),
       logLen: b.log.length,
       fort: b.fort ? { ...b.fort.hp } : undefined,
-      gunDay: b.fort?.gun?.day,
-      gunHp: gunHp(b),
+      towers: b.fort?.towers?.map((w) => ({ ...w })),
     };
   }
 

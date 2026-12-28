@@ -1,6 +1,6 @@
 import { aptitudeOf, aptKeyOf, ultimateOf } from './officers';
 import { settleSetpiece } from './setpiece';
-import { createBattle, type UnitPlan } from '../battle/battle';
+import { createBattle, gateCell, type UnitPlan } from '../battle/battle';
 import { isWaterCity } from '../battle/maps';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
 import type { BattleState, Side, UnitType } from '../battle/types';
@@ -14,7 +14,7 @@ import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
-import { dropLevel } from './cityLevel';
+import { dropLevel, towerCount } from './cityLevel';
 import { chooseRelief, returnRelief, sendRelief } from './relief';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
@@ -125,7 +125,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     profile: terrainProfile(to.x, to.y),
     attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training, from)),
     defenders,
-    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to) },
+    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to) },
   });
   const atk = forceOf(s, from.forceId)!;
   s.log = [`${j(atk.name, '이가')} ${from.name}에서 ${j(to.name, '으로')} 출진했다 (병사 ${total.toLocaleString()})`, ...s.log].slice(0, 80);
@@ -232,7 +232,7 @@ export function resolveBattle(state: GameState): GameState {
     for (const k of Object.keys(b.fort.max)) {
       const i = Number(k), max = b.fort.max[i], left = b.fort.hp[i] ?? 0;
       all += max; lost += max - left;
-      if (i === b.keep.y * b.width + b.keep.x - 2) gate = 1 - left / max; // 성문 칸
+      if (i === gateCell(b.fort!)) gate = 1 - left / max; // 성문 칸
     }
     if (all > 0) city.fortDamage = Math.min(0.8, Math.round(Math.max(gate * 0.6, lost / all) * 0.7 * 100) / 100);
   }
