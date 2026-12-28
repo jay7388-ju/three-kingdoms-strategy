@@ -519,6 +519,7 @@ function FortLine({ b }: { b: BattleState }) {
       {WALL_LEVELS[b.fort!.level - 1].name} · 성문 {gate === undefined ? <b className="warn-text">무너짐</b> : `${gate} / ${b.fort!.max[gateId]}`}
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
       {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
+      {b.fort!.open && !b.setpiece && <><br />성이 뚫려 성 안의 이점이 절반으로 줄었어요</>}
       {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `· ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요`}</>}
     </p>
   );

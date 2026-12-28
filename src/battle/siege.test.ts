@@ -88,6 +88,20 @@ describe('성벽·성문', () => {
     expect(estimateDamage(b, ar, foe)).toBeGreaterThan(through * 1.3);
   });
 
+  it('성이 뚫리면 성 안 수비군의 이점이 절반으로 준다. 결전은 그대로다', () => {
+    const b = fortBattle([unit('창', 'spear', 60000)]);
+    const [u, foe] = b.units, k = b.keep;
+    Object.assign(foe, { x: k.x, y: k.y });
+    Object.assign(u, { x: k.x - 3, y: k.y });
+    const shut = estimateDamage(b, u, foe);
+    const gate = k.y * b.width + k.x - 2;
+    b.fort!.hp[gate] = 1;
+    const nb = attackStructure(b, { seed: 1 }, u.id, k.x - 2, k.y);
+    expect(nb.fort!.open).toBe(true);
+    expect(estimateDamage(nb, u, foe) / shut).toBeCloseTo((0.85 * (1 - 0.075 / 2)) / (0.7 * (1 - 0.075)), 2);
+    expect(estimateDamage({ ...nb, setpiece: { id: 'hulao' } as BattleState['setpiece'] }, u, foe)).toBe(shut);
+  });
+
   it('높은 단계 병종이 더 세다 (극병은 기병 상대로 20% 넘게 강하다)', () => {
     const b = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'y', cityDefense: 0,
       attackers: [unit('1', 'spear', 5000, 1), unit('3', 'spear', 5000, 3)], defenders: [unit('적', 'cavalry')] });
