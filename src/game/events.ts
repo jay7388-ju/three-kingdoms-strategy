@@ -1,5 +1,5 @@
 import { addPact, borders, forceAlive } from './diplomacy';
-import { chooseCoalition, coalitionMonth } from './coalition';
+import { coalitionMonth } from './coalition';
 import { renownMonth } from './renown';
 import { j } from './josa';
 import { dropItems } from './items';
@@ -222,7 +222,7 @@ export function runEvents(state: GameState): GameState {
   const calmer: string[] = [];
   const rise = renownMonth(s, calmer); // 커질수록 적이 거세진다
   if (rise) notices.push(rise);
-  const coalition = coalitionMonth(s); // 반대 연합 (조짐·결성·총공격·해산)
+  const coalition = coalitionMonth(s); // 반대 연합 (결성은 숨기고, 첫 총공격 때 드러난다)
   notices.push(...coalition.notices);
   // 의형제 청은 다른 이야기가 없는 달에만
   const sworn = notices.length || s.eventQueue?.length ? null : swornNotice(s);
@@ -241,7 +241,7 @@ export function resolveNotice(state: GameState, option?: number): GameState {
   if (!n) return state;
   s.eventQueue = rest;
   if (n.options && option !== undefined) {
-    const r = n.eventId === 'coalition:omen' ? chooseCoalition(s, option) : n.eventId.startsWith('cliffs:') ? chooseCliffs(s, n.eventId, option)
+    const r = n.eventId.startsWith('cliffs:') ? chooseCliffs(s, n.eventId, option)
       : n.eventId.startsWith('sworn:') ? chooseSworn(s, n.eventId, option) : EVENTS.find((x) => x.id === n.eventId)?.choose?.(s, option);
     if (r) s.eventQueue = [{ ...r, eventId: r.eventId ?? n.eventId + '-result' }, ...s.eventQueue];
     s.log = [`【${r?.title ?? n.title}】 ${r?.text ?? n.options[option]}`, ...s.log].slice(0, 80);

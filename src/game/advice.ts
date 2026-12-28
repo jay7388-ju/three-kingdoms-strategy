@@ -10,7 +10,6 @@ import { governorOf, governorPerk, governorPool } from './governor';
 import { j } from './josa';
 import { reachable, travelMonths } from './travel';
 import { foodFor } from './market';
-import { activeCoalition, coalitionName, coalitionNeed } from './coalition';
 import { vsPlayerNeed } from './renown';
 import { DIFFICULTY, RULES } from './rules';
 import { ARMS, TIER_COST, WALL_UPGRADE_COST, fortDamage, tiersOf, wallLevel } from './siege';
@@ -64,7 +63,7 @@ export function threatTo(s: GameState, c: City): { from: City; danger: number } 
     if (!from.forceId || from.forceId === c.forceId || !atWar(s, from.forceId, c.forceId)) continue;
     // AI처럼 장수 한 명은 남기고 친다
     const all = serving(s, from).sort(byLead);
-    const danger = attackRatio(s, from, c, all.slice(0, Math.min(BATTLE.maxUnits, Math.max(1, all.length - 1)))) / (need * coalitionNeed(s, from.forceId, c));
+    const danger = attackRatio(s, from, c, all.slice(0, Math.min(BATTLE.maxUnits, Math.max(1, all.length - 1)))) / need;
     if (danger >= ADVICE.watchRatio && (!worst || danger > worst.danger)) worst = { from, danger };
   }
   return worst;
@@ -110,15 +109,6 @@ export function adviceFor(s: GameState): Advice[] {
       };
     }));
   }
-
-  // 연합군이 이번 달이 끝나면 칠 도시
-  const strike = activeCoalition(s)?.strike;
-  const aim = strike?.month === s.monthsPlayed ? mine.find((c) => c.id === strike.cityId) : undefined;
-  if (aim) add(0, [{
-    id: 'coalition-strike', urgent: true, cityId: aim.id, building: ready(aim).length ? 'barracks' : undefined,
-    title: `${j(coalitionName(s), '이가')} ${j(aim.name, '을를')} 노려요`,
-    text: `이번 달이 끝나면 함께 쳐들어와요. 지금 병력은 ${aim.troops.toLocaleString()}, 장수는 ${serving(s, aim).length}명이에요. 이웃 도시에서 장수를 옮기고 병력을 보내 두세요. 장수가 많아야 부대를 나눠 지킬 수 있어요.${helpFor(s, aim)}`,
-  }]);
 
   // 병량
   add(3, mine.flatMap((c) => { const left = foodLasts(s, c); return left === null ? [] : [{ c, left }]; }).sort((a, b) => a.left - b.left).map(({ c, left }) => ({

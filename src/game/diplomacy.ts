@@ -1,7 +1,7 @@
 import type { City, Officer } from '../data/types';
 import { j } from './josa';
 import { BOND_RULES, hasPartnerIn } from './bonds';
-import { activeCoalition, COALITION, inCoalition, leaveByPact, markAsked, refusesEnvoy } from './coalition';
+import { activeCoalition, COALITION, inCoalition, knownCoalition, leaveByPact, markAsked, refusesEnvoy } from './coalition';
 import { warRival } from './greatWar';
 import { hasSkill } from './growth';
 import { nextRandom, randInt } from './random';
@@ -81,7 +81,8 @@ export function pactChance(s: GameState, envoy: Officer, targetForceId: string, 
   if (commonThreat(s, me, targetForceId)) p += 0.15;
   if (kind === 'marriage' && pactBetween(s, me, targetForceId)?.kind === 'alliance') p += DIPLO.marriageAllied;
   if (hasSkill(envoy, 'eloquence')) p += 0.1;
-  if (inCoalition(s, targetForceId)) p -= activeCoalition(s)!.unity / COALITION.envoyPenalty; // 결속이 단단할수록 떼어 내기 어렵다
+  const league = knownCoalition(s);
+  if (league?.members.includes(targetForceId)) p -= league.unity / COALITION.envoyPenalty; // 결속이 단단할수록 떼어 내기 어렵다
   return Math.max(0.05, Math.min(0.85, p));
 }
 
@@ -235,7 +236,7 @@ export function aiDiplomacy(s: GameState, forceId: string): string[] {
     }
     if (other.isPlayer && inCoalition(s, f.id)) {
       // 연합 세력은 결속이 흔들릴 때만 몰래 휴전을 청한다
-      if (activeCoalition(s)!.unity < COALITION.waver && nextRandom(s) < COALITION.waverOffer) s.offers = [...(s.offers ?? []), { from: f.id, kind: 'truce' }];
+      if (knownCoalition(s) && activeCoalition(s)!.unity < COALITION.waver && nextRandom(s) < COALITION.waverOffer) s.offers = [...(s.offers ?? []), { from: f.id, kind: 'truce' }];
     } else if (other.isPlayer) {
       // 플레이어에게 제안: 플레이어가 만만치 않거나 공동의 적이 있을 때
       if (!pactBetween(s, f.id, me.id) && !(s.offers ?? []).some((o) => o.from === f.id) && nextRandom(s) < DIPLO.aiOfferChance) {

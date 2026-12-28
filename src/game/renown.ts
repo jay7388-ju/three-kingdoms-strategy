@@ -75,13 +75,12 @@ export function renownMonth(s: GameState, news: string[] = []): EventNotice | nu
   if (level < was) news.push(`우리 세력이 약해지자 적의 기세도 누그러졌다 (천하의 경계 ${was} → ${level}단계)`);
   if (level <= (s.renownSeen ?? 0)) return null;
   s.renownSeen = level;
-  if (level === COALITION_RENOWN) return null; // 이 단계는 반대 연합의 조짐이 알린다
   return {
     eventId: 'renown', title: `천하의 ${r.name === '공적' ? '공적' : r.name}`,
     text: [
       '', '우리 세력이 커지자 이웃 제후들이 눈여겨보기 시작했다. 맞닿은 적이 군사를 더 모으고 더 쉽게 쳐들어온다.',
-      '제후들이 우리를 경계한다. 맞닿은 적의 병력과 훈련이 빠르게 늘고, 쉬는 틈도 짧아진다. 더 커지면 힘을 합쳐 맞설지도 모른다.',
-      '', '천하의 절반이 우리 손에 있다. 남은 세력은 모두 우리를 공적으로 여기고 온 힘을 다해 맞선다.',
+      '제후들이 우리를 경계한다. 맞닿은 적의 병력과 훈련이 빠르게 늘고, 쉬는 틈도 짧아진다.',
+      '우리 이름만 들어도 제후들이 떤다. 맞닿은 적은 있는 힘껏 군사를 모으고, 틈만 보이면 쳐들어온다.', '천하의 절반이 우리 손에 있다. 남은 세력은 모두 우리를 공적으로 여기고 온 힘을 다해 맞선다.',
     ][level],
   };
 }
