@@ -56,7 +56,7 @@ export function scoreSolo(s: GameState, b: BattleState): SoloScore {
     else goals.push(line('지킨 관문', gate, 10, 0.5), line('남은 여포군', lubu, 10, 0.5));
   } else {
     const burnt = b.river ? burntShips(b) / b.river.ships : 0;
-    goals.push(side === 'attack' ? line('지킨 배', 1 - burnt, 10) : line('태운 배', burnt, 10, 0.65));
+    goals.push(side === 'attack' ? line('지킨 배', 1 - burnt, 10) : line('태운 배', burnt, 10, b.river ? b.river.goal / b.river.ships : 1));
   }
   const lines = [
     { label: won ? '승리' : '패배', points: won ? 40 : 0 },

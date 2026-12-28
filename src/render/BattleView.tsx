@@ -172,6 +172,23 @@ function drawMarks(b: BattleState, lines = true, camp: Sprite | null = null): Co
   label.anchor.set(0.5, 0);
   label.position.set(kx, ky + 11);
   c.addChild(label);
+  // 적벽: 북안의 북군 진영 (총대장 바로 뒤에 그려 부대에 가리지 않게)
+  const n = b.river?.camp;
+  if (n) {
+    const nx = (n.x - 1) * T + T / 2, ny = n.y * T + T / 2, tent = camp ? campSprite(T) : null;
+    if (tent) {
+      tent.position.x += nx;
+      tent.position.y += ny;
+      c.addChild(tent);
+    } else {
+      g.moveTo(nx - 20, ny + 10).lineTo(nx, ny - 16).lineTo(nx + 20, ny + 10).closePath().fill(0xcfd6dc).stroke({ width: 1.4, color: INK });
+      g.moveTo(nx - 6, ny + 10).lineTo(nx, ny - 4).lineTo(nx + 6, ny + 10).closePath().fill(0x3b4652);
+    }
+    const name = new Text({ text: '진영', style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 12, fill: 0x24394a }), resolution: 3 });
+    name.anchor.set(0.5, 0);
+    name.position.set(nx, ny + 11);
+    c.addChild(name);
+  }
   return c;
 }
 

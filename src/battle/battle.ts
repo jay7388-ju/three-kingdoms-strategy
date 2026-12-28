@@ -7,7 +7,7 @@ import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, UNI
 import type { BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
-import { aiFire, onFire, riverDay } from './river';
+import { aiFire, chaseBonus, campDamage, keepDeck, northOrder, onFire, riverDay, routedFleet, southOrder } from './river';
 import { j } from '../game/josa';
 import type { FieldProfile } from '../data/terrain';
 import { isNavalLayout, makeField, START_X } from './maps';
@@ -156,6 +156,8 @@ export function stepCost(b: BattleState, u: BattleUnit, x: number, y: number): n
   if (onFire(b, x, y)) return Infinity;
   // 수상전에서는 배가 움직이므로 병종과 상관없이 같은 빠르기로 간다
   if (isNaval(b) && (t === 'water' || t === 'ship')) return (UNIT_INFO[u.type].move + (u.moveBonus ?? 0)) / (u.naval ? RIVER.boat.naval : RIVER.boat.other);
+  // 적벽: 선단이 무너지거나 총공격이 시작되면 모두 돛을 올리고 내달린다
+  if (t === 'water' && (routedFleet(b) || b.river?.phase === 'assault')) return RIVER.sail;
   return t === 'water' && u.naval ? 1 : moveCost(t, u.type, u.side);
 }
 
@@ -409,7 +411,7 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const rangedRate = a.type === 'spear' ? BATTLE.spearReachRate : overWall(b, a, d) ? BATTLE.overWallRate : a.type === 'archer' && tierOf(a) >= 3 ? 1 : BATTLE.rangedRate;
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
-  const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
+  const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : campDamage(b, d);
   return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
@@ -549,6 +551,12 @@ export function waitUnit(b0: BattleState, unitId: string): BattleState {
 
 export function checkEnd(b: BattleState) {
   if (b.result) return;
+  const boss = b.river?.commander ? b.units.find((u) => u.id === b.river!.commander) : undefined;
+  if (boss?.routed) {
+    b.result = 'defenderWin';
+    b.log.unshift(`북군 총대장 ${boss.name}의 부대가 무너졌다. 북군이 모두 달아난다!`);
+    return;
+  }
   if (alive(b, 'attack').length === 0) {
     b.result = 'defenderWin';
     b.log.unshift('공격군이 모두 무너졌다');
@@ -557,6 +565,9 @@ export function checkEnd(b: BattleState) {
     b.log.unshift('수비군이 모두 무너졌다');
   }
 }
+
+/** AI 부대가 따를 명령 (없으면 공격군은 본영으로, 수비군은 본영 둘레를 지킨다) */
+const aiOrder = (b: BattleState, u: BattleUnit) => (u.side === 'attack' ? northOrder(b, u) : southOrder(b, u) ?? orderFor(b, u));
 
 /** 부대 하나가 움직일 때마다 그때의 전장을 받는다 (화면에서 한 부대씩 보여 줄 때) */
 export type OnStep = (b: BattleState) => void;
@@ -604,6 +615,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
     const spots = onKeep || u.hold ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
     if (onFire(b, u.x, u.y) && spots.size > 1) spots.delete(`${u.x},${u.y}`); // 불타는 배에서 내린다
+    keepDeck(b, u, spots);
     const engine = u.type === 'ram' || u.type === 'catapult';
     const blocked = side === 'attack' && keepBlocked(b);
 
@@ -635,13 +647,13 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
       }
     }
 
-    const order = side === 'defend' ? orderFor(b, u) : null;
+    const order = aiOrder(b, u);
     // 1) 이동 후 공격할 수 있으면, 예상 피해가 가장 크고 받는 반격이 작은 곳을 고른다
     let bestScore = -Infinity, bestSpot: [number, number] | null = null, bestTarget: BattleUnit | null = null;
     for (const key of spots.keys()) {
       const [x, y] = key.split(',').map(Number);
       // 수비군은 방침이 정한 곳을 벗어나지 않는다 (농성이면 성 둘레)
-      if (side === 'defend' && (order ? dist({ x, y }, order.center) > order.reach : dist({ x, y }, b.keep) > (u.roam ?? 4))) continue;
+      if (order ? dist({ x, y }, order.center) > order.reach : side === 'defend' && dist({ x, y }, b.keep) > (u.roam ?? 4)) continue;
       for (const t of targetsFrom(b, u, x, y)) {
         const moved = { ...u, x, y, run: dist(u, { x, y }) };
         const f = forecast(b, moved, t);
@@ -649,7 +661,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
         const dealt = f.first ? f.dealt : estimateDamage(b, moved, t) * shots;
         const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * counterRateOf(b, t) : 0;
         const finish = dealt >= t.troops ? 2000 : 0;
-        const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t);
+        const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t) + (side === 'defend' ? chaseBonus(b, t) : 0);
         if (score > bestScore) { bestScore = score; bestSpot = [x, y]; bestTarget = t; }
       }
     }
@@ -691,7 +703,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     const keepEmpty = !unitAt(b, b.keep.x, b.keep.y);
     const near = nearest(enemies, u);
     const gate = b.fort ? Object.keys(b.fort.hp).map(Number).find((i) => b.tiles[i] === 'gate') : undefined;
-    const goal = side === 'attack'
+    const goal = side === 'attack' && !order
       ? (dist(near, u) <= 4 && !engine ? near : blocked && gate !== undefined ? { x: gate % b.width, y: Math.floor(gate / b.width) } : b.keep)
       : order ? order.goal ?? near : (keepEmpty || (!b.setpiece && u.roam === undefined && dist(u, b.keep) > 4) ? b.keep : near);
     const field = distanceField(b, goal, u.type, side);
@@ -715,14 +727,14 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
 function pullBack(b: BattleState, id: string): BattleState {
   const u = b.units.find((v) => v.id === id)!;
   const foes = alive(b, u.side === 'attack' ? 'defend' : 'attack');
-  const order = u.side === 'defend' ? orderFor(b, u) : null;
+  const order = aiOrder(b, u);
   const spots = reachable(b, u);
   if (u.side === 'attack' && spots.has(`${b.keep.x},${b.keep.y}`)) return moveUnit(b, id, b.keep.x, b.keep.y);
   if (u.hold || (u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y)) return waitUnit(b, id);
   let best = { x: u.x, y: u.y }, bestRisk = Infinity;
   for (const [key, cost] of spots) {
     const [x, y] = key.split(',').map(Number), me = { ...u, x, y };
-    if (onFire(b, x, y) || (u.side === 'defend' && (order ? dist(me, order.center) > order.reach : dist(me, b.keep) > (u.roam ?? 4)))) continue;
+    if (onFire(b, x, y) || (order ? dist(me, order.center) > order.reach : u.side === 'defend' && dist(me, b.keep) > (u.roam ?? 4))) continue;
     const risk = foes.reduce((n, f) => n + (inReach(b, f, f.x, f.y, x, y) ? estimateDamage(b, f, me) : 0), 0) + cost;
     if (risk < bestRisk) { bestRisk = risk; best = { x, y }; }
   }

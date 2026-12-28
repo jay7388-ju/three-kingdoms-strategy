@@ -6,7 +6,7 @@ import { play } from '../audio/sound';
 import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunHp, gunMax, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
-import { burntShips, fireChance, fireRange, fireSpots, fireTargets, fireTiming, setFire } from '../battle/river';
+import { burntShips, commanderOf, fireChance, fireRange, fireSpots, fireTargets, fireTiming, routedFleet, setFire } from '../battle/river';
 import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
@@ -81,6 +81,13 @@ export function BattleScreen({ state, setState }: Props) {
     if (fresh.some((l) => l.startsWith('바람이 바뀌었다!'))) {
       const u = mySide === 'defend' ? fireTiming(b).ready[0] ?? alive(b, 'defend').find((x) => x.officerId) : undefined;
       setCut({ officerId: u?.officerId ?? null, title: '동남풍', sub: mySide === 'defend' ? '바람이 바뀌었다! 지금부터 화공을 쓸 수 있다' : '바람이 바뀌었다! 배 위의 부대는 화공을 조심하라', side: mySide === 'defend' ? 'left' : 'right' });
+      return;
+    }
+    const turn = fresh.find((l) => l.startsWith('선단이 무너졌다!') || l.endsWith('총공격이다!') || l.endsWith('총공격에 나섰다!'));
+    if (turn) {
+      const boss = commanderOf(b), fell = turn.startsWith('선단');
+      const sub = fell ? (mySide === 'defend' ? `강을 건너 ${j(boss?.name ?? '총대장', '을를')} 쫓아라!` : '배를 잃었다. 총대장을 지켜라!') : mySide === 'defend' ? '북군이 모두 강을 건너온다. 본영을 지켜라!' : '모두 강을 건넌다!';
+      setCut({ officerId: (fell && mySide === 'defend' ? alive(b, 'defend').find((x) => x.officerId) : boss)?.officerId ?? null, title: fell ? '선단 붕괴' : '총공격', sub, side: fell === (mySide === 'defend') ? 'left' : 'right' });
       return;
     }
     for (const line of [...fresh].reverse()) {
@@ -431,7 +438,18 @@ export function BattleScreen({ state, setState }: Props) {
 /** 적벽: 전장 위에 늘 보이는 화공 때 알림. 북군에게는 바람이 바뀐 뒤에만 알린다 */
 function FireNotice({ b, mine, sel, onPick }: { b: BattleState; mine: Side; sel: string | null; onPick?: (id: string) => void }) {
   const t = useMemo(() => fireTiming(b), [b]);
-  const se = b.river!.wind === 'se';
+  const v = b.river!, se = v.wind === 'se', boss = commanderOf(b);
+  if (mine === 'defend' && boss && (routedFleet(b) || v.phase === 'assault')) {
+    const left = (v.assaultDay ?? 0) - b.day, fell = routedFleet(b);
+    return (
+      <div className="fire-notice now" role="status">
+        <p>{v.phase === 'chase' && v.posts
+          ? <><b>추격!</b> 강을 건너 {j(boss.name, '을를')} 무너뜨리면 이겨요. {left}일 뒤에는 북군이 모두 건너와요</>
+          : <><b>북군 총공격!</b> {fell ? `본영을 지키거나 ${j(boss.name, '을를')} 무너뜨리세요` : '본영을 지키며 배를 태우세요'}</>}</p>
+      </div>
+    );
+  }
+  if (mine === 'attack' && routedFleet(b)) return boss ? <div className="fire-notice now"><p><b>선단 붕괴</b> 총대장 {j(boss.name, '이가')} 무너지면 져요. 남군의 본영을 빼앗으면 아직 이길 수 있어요</p></div> : null;
   if (mine === 'attack') return se ? <div className="fire-notice now"><p><b>동남풍</b> 배 위의 부대가 화공에 타기 쉬워요</p></div> : null;
   const names = (l: BattleUnit[]) => l.slice(0, 3).map((u) => u.name).join('·') + (l.length > 3 ? ` 외 ${l.length - 3}부대` : '');
   const list = se ? t.ready : t.go;
@@ -439,7 +457,7 @@ function FireNotice({ b, mine, sel, onPick }: { b: BattleState; mine: Side; sel:
     <div className={`fire-notice ${se ? 'now' : t.left <= 2 ? 'soon' : ''}`} role="status">
       <p>{se
         ? <><b>지금 화공!</b> {t.ready.length ? `오늘 불을 놓을 수 있는 부대: ${names(t.ready)}` : `오늘 더 불을 놓을 부대가 없어요. 장수 부대를 배 ${RIVER.fireRange}칸 안으로 보내세요`}</>
-        : <><b>화공까지 {t.left}일</b> {t.go.length ? `지금 배 쪽으로 떠날 부대: ${names(t.go)}` : '아직은 나루와 본영을 지키세요'}</>}</p>
+        : <><b>화공까지 {t.left}일</b> {t.go.length ? `지금 배 쪽으로 떠날 부대: ${names(t.go)}` : '북군은 배에서 버티며 선봉만 보내요. 나루와 본영을 지키세요'}</>}</p>
       {onPick && list.length > 0 && <button onClick={() => onPick(list[(list.findIndex((u) => u.id === sel) + 1) % list.length].id)}>부대 고르기</button>}
     </div>
   );
@@ -511,9 +529,10 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
   const left = r.windDay - b.day;
   return (
     <div className="river-line">
-      <p><b className={r.wind === 'se' ? 'warn-text' : ''}>{r.wind === 'se' ? '↖ 동남풍' : '↘ 북서풍'}</b> · {r.wind === 'se' ? (mine === 'defend' ? '배를 태울 때다!' : '화공을 조심하라!') : mine === 'defend' ? `바람이 바뀌기까지 ${left}일` : '바람은 언제든 바뀔 수 있다'}</p>
+      <p><b className={r.wind === 'se' ? 'warn-text' : ''}>{r.wind === 'se' ? '↖ 동남풍' : '↘ 북서풍'}</b> · {r.wind === 'se' ? (routedFleet(b) ? '배가 불타 무너졌다' : mine === 'defend' ? '배를 태울 때다!' : '화공을 조심하라!') : mine === 'defend' ? `바람이 바뀌기까지 ${left}일` : '바람은 언제든 바뀔 수 있다'}</p>
       <p>불탄 배 {burnt} / {r.goal} <span className="burn-bar"><i style={{ width: `${Math.min(100, (burnt / r.goal) * 100)}%` }} /></span></p>
-      {mine === 'defend' && <p className="small">{r.wind === 'se' ? `장수 부대를 배에서 ${RIVER.fireRange}칸 안으로 옮기고 「화공」을 누른 뒤 보라색 배를 누르세요` : '「화공」 버튼은 동남풍이 불어야 켜져요. 그때까지 나루와 본영을 지키세요'}</p>}
+      {r.phase && <p>{routedFleet(b) ? '선단 붕괴' : r.phase === 'assault' ? '북군 총공격' : '대치'}{commanderOf(b) ? ` · 북군 총대장 ${commanderOf(b)!.name} ${commanderOf(b)!.troops.toLocaleString()}명` : ''}</p>}
+      {mine === 'defend' && !routedFleet(b) && <p className="small">{r.wind === 'se' ? `장수 부대를 배에서 ${RIVER.fireRange}칸 안으로 옮기고 「화공」을 누른 뒤 보라색 배를 누르세요` : '「화공」 버튼은 동남풍이 불어야 켜져요. 그때까지 나루와 본영을 지키세요'}</p>}
       <p className="small">{r.linked ? '배가 쇠사슬로 묶여 불이 잘 번진다' : '배가 흩어져 불이 잘 번지지 않는다'}{r.defector ? ' · 거짓 항복 성공' : ''}</p>
     </div>
   );
