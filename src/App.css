@@ -945,7 +945,6 @@ html, body { overflow-x: clip; }
 .renown-dots { display: inline-flex; gap: 3px; margin: 0 4px; vertical-align: 1px; }
 .renown-dots i { width: 9px; height: 9px; border: 1px solid #2b2520; border-radius: 50%; }
 .renown-dots i.on { background: var(--seal); }
-.renown-omen { color: #a8322d; font-weight: 700; font-size: 13px; }
 .coalition { border: 1px solid #a8322d66; border-left: 4px solid #a8322d; background: #fbf4e3aa; padding: 6px 8px; border-radius: 2px; font-size: 13px; }
 .coalition h4 { margin: 0 0 4px; font-size: 15px; color: #a8322d; }
 .coalition h4 small { color: #6b5b45; font-weight: 400; margin-left: 4px; }
@@ -954,7 +953,6 @@ html, body { overflow-x: clip; }
 .unity { display: flex; align-items: center; gap: 6px; }
 .unity-bar { flex: 1; height: 9px; border: 1px solid #2b2520aa; background: #e6d9bd; }
 .unity-bar div { height: 100%; background: #a8322d; }
-.strike { display: block; width: 100%; margin: 6px 0; padding: 6px; background: #a8322d; color: #fff8e8; border: 0; border-radius: 3px; font: inherit; font-weight: 700; cursor: pointer; }
 
 /* 55단계: 야전과 농성 고르기, 거점 */
 .duel-box.field-ask { width: min(680px, 94%); }

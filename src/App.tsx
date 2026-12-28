@@ -183,7 +183,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                   ))}
                 </tbody>
               </table>
-              <RenownPanel state={state} onSelect={setSelected} />
+              <RenownPanel state={state} />
               <WarNews state={state} />
               <p className="hint">지도에서 아군 도시를 누르고, 장수를 골라 명령을 내려 보세요. 장수 한 명은 한 달에 명령 하나를 할 수 있어요.</p>
             </>

@@ -1,9 +1,10 @@
 // 54단계: 반대 연합. 위세(renown.ts)가 「공포」에 이르면 다른 세력들이 맹주를 세워 손을 잡고, 몇 달마다 한 도시를 정해 함께 쳐들어온다.
-// 조짐(omen) → 결성(active) → 해산(rest) → 여전히 강하면 다시 조짐
+// 조짐(omen) → 결성(active) → 해산(rest) → 여전히 강하면 다시 조짐. 결성은 첫 총공격이 닥쳐야 드러나고, 총공격은 늘 예고 없이 온다
 import type { City } from '../data/types';
 import { cityCount, pactBetween, strengthOf, forceAlive } from './diplomacy';
-import type { ChoiceResult, EventNotice } from './events';
+import type { EventNotice } from './events';
 import { j } from './josa';
+import { randInt } from './random';
 import { COALITION_RENOWN, RENOWN, renown, renownAt } from './renown';
 import { cityById, forceOf, isRuler, playerForce, rulerOf, type GameState } from './state';
 
@@ -11,11 +12,11 @@ export interface Coalition {
   stage: 'omen' | 'active' | 'rest';
   at: number; // omen: 결성되는 달, active: 결성된 달, rest: 다시 조짐이 보일 수 있는 달 (monthsPlayed)
   count: number; // 지금까지 결성된 횟수
-  gifted?: boolean; // 이번 조짐에 예물을 보냈다
+  hidden?: boolean; // 아직 플레이어에게 드러나지 않았다 (첫 총공격 때 드러난다)
   leader?: string; // 맹주 세력
   members: string[]; // 맹주를 포함한 세력들
   unity: number; // 결속 0~100. 0이 되면 흩어진다
-  next: number; // 다음 총공격을 알리는 달
+  next: number; // 다음 총공격을 벌이는 달
   strike?: { month: number; cityId: string }; // 이 달을 넘기면 이 도시로 함께 쳐들어온다
   asked: string[]; // 이번 달에 이미 사신을 받은 세력
 }
@@ -23,8 +24,6 @@ export interface Coalition {
 export const COALITION = {
   minMonths: 12, // 시작하고 이만큼은 지나야 한다
   omenMonths: 3, // 조짐이 보이고 결성될 때까지
-  giftPerCity: 300, // 예물 값: 내 도시 하나마다 금
-  giftMonths: 12, // 예물로 미뤄지는 기간
   minMembers: 2,
   months: 24, // 가장 오래 이어지는 기간
   restMonths: 18, // 흩어진 뒤 다시 조짐이 보일 때까지
@@ -38,13 +37,14 @@ export const COALITION = {
   // 총공격
   gap: 4, // 총공격 사이의 달 수
   gapFeared: 3, // 위세가 가장 높을 때
+  gapSpread: 1, // 때를 읽히지 않게 이만큼 이르거나 늦다
   volunteers: 300, // 플레이어와 맞닿은 연합 도시에 달마다 더 모이는 의병
   strikeNeed: 0.5, // 노리는 도시를 칠 때 필요한 전력 비에 곱한다
   otherNeed: 1.1, // 플레이어의 다른 도시를 칠 때. 총공격에 힘을 모으느라 덜 건드린다
   outsideNeed: 1.5, // 연합 밖의 다른 세력을 칠 때
   muster: 0.4, // 안쪽 도시에서 앞으로 모으는 병력
   aid: 0.2, // 노리는 도시와 맞닿지 않은 세력이 보태는 병력
-  hostRatio: 1.5, // 모이는 병력은 모두 합쳐 노리는 도시 병력의 이만큼까지. 알림을 보고 대비하면 막을 만하게
+  hostRatio: 1.5, // 모이는 병력은 모두 합쳐 노리는 도시 병력의 이만큼까지.
   hostMin: 15000,
   strikeOfficers: 5,
   loyaltyReward: 5, // 연합을 물리치면 아군 장수 충성
@@ -59,6 +59,8 @@ export function feared(s: GameState): boolean {
 }
 
 export const activeCoalition = (s: GameState): Coalition | null => (s.coalition?.stage === 'active' ? s.coalition : null);
+/** 플레이어가 알고 있는 연합. 화면과 외교 확률은 이것만 본다 */
+export const knownCoalition = (s: GameState): Coalition | null => { const c = activeCoalition(s); return c?.hidden ? null : c; };
 export const inCoalition = (s: GameState, forceId: string | null) => !!forceId && !!activeCoalition(s)?.members.includes(forceId);
 export const coalitionName = (s: GameState) => `반${rulerOf(s, playerForce(s).id)?.name ?? playerForce(s).name} 연합`;
 
@@ -77,7 +79,7 @@ export function coalitionNeed(s: GameState, forceId: string, to: City): number {
 
 /** 이 연합 세력이 지금은 플레이어의 사신을 받지 않는가 (맹주이거나, 이번 달에 이미 만났다) */
 export function refusesEnvoy(s: GameState, forceId: string): boolean {
-  const c = activeCoalition(s);
+  const c = knownCoalition(s);
   return !!c?.members.includes(forceId) && (c.asked.includes(forceId) || (c.leader === forceId && c.unity >= COALITION.waver));
 }
 
@@ -103,7 +105,7 @@ function dissolve(s: GameState, c: Coalition, why: string, beaten: boolean): Eve
   const title = `${coalitionName(s)} 해산`;
   dropPacts(s);
   s.coalition = { stage: 'rest', at: s.monthsPlayed + COALITION.restMonths, count: c.count, members: [], unity: 0, next: 0, asked: [] };
-  if (beaten) for (const o of s.officers) if (o.forceId === playerForce(s).id && !o.captiveOf && !isRuler(s, o.id)) o.loyalty = Math.min(100, o.loyalty + COALITION.loyaltyReward);
+  if (beaten && !c.hidden) for (const o of s.officers) if (o.forceId === playerForce(s).id && !o.captiveOf && !isRuler(s, o.id)) o.loyalty = Math.min(100, o.loyalty + COALITION.loyaltyReward);
   return { eventId: 'coalition-end', title, text: `${why}${beaten ? ` 우리 군의 위엄이 천하에 떨쳐 장수들의 충성이 ${COALITION.loyaltyReward} 올랐다.` : ''}` };
 }
 
@@ -138,15 +140,17 @@ function checkEnd(s: GameState, c: Coalition): EventNotice | null {
 export function leaveByPact(s: GameState, forceId: string): string {
   const c = activeCoalition(s);
   if (!c?.members.includes(forceId)) return '';
+  const hidden = c.hidden;
   const news = removeMembers(s, c, [forceId]);
   const end = checkEnd(s, c);
+  if (hidden) return ''; // 드러나지 않은 연합이 있었다는 것도 알리지 않는다
   if (end) s.eventQueue = [...(s.eventQueue ?? []), end];
   s.log = [...news, ...s.log].slice(0, 80);
   return ` ${news[0]}`;
 }
 
 export function markAsked(s: GameState, forceId: string) {
-  const c = activeCoalition(s);
+  const c = knownCoalition(s);
   if (c?.members.includes(forceId)) c.asked = [...c.asked, forceId];
 }
 
@@ -158,7 +162,7 @@ function pickTarget(s: GameState, c: Coalition): City | null {
 }
 
 /** 노리는 도시 앞으로 군사를 모은다: 안쪽 도시의 병력과 장수, 멀리 있는 세력의 원군 */
-function muster(s: GameState, c: Coalition, target: City): string[] {
+function muster(s: GameState, c: Coalition, target: City) {
   const me = playerForce(s).id;
   const camps: City[] = [];
   const safe = (x: City) => !x.neighbors.some((n) => cityById(s, n).forceId === me);
@@ -189,29 +193,36 @@ function muster(s: GameState, c: Coalition, target: City): string[] {
   if (main) for (const m of c.members.filter((x) => !camps.some((k) => k.forceId === x))) {
     for (const from of s.cities.filter((x) => x.forceId === m && safe(x))) send(from, main, COALITION.aid);
   }
-  return camps.map((x) => x.id);
 }
 
-/** 결성: 동맹·혼인을 맺은 세력은 들어가지 않고, 휴전은 깨진다 */
-function form(s: GameState, old: Coalition): EventNotice {
-  const me = playerForce(s).id;
-  const members = rivals(s).filter((f) => pactBetween(s, me, f.id)?.kind !== 'alliance').map((f) => f.id);
+/** 플레이어와 아무 약속도 없는 세력 */
+const freeRivals = (s: GameState) => rivals(s).filter((f) => !pactBetween(s, playerForce(s).id, f.id)).map((f) => f.id);
+
+/** 몰래 결성한다. 플레이어와 약속이 있는 세력은 들어가지 않고, 모자라면 더 기다린다 */
+function form(s: GameState, old: Coalition) {
+  const members = freeRivals(s);
   if (members.length < COALITION.minMembers) {
-    s.coalition = { ...old, stage: 'rest', at: s.monthsPlayed + COALITION.restMonths };
-    return { eventId: 'coalition-fail', title: '모이지 못한 제후들', text: '연합을 꾀하던 제후들은 뜻을 함께할 세력을 찾지 못하고 흩어졌다. 미리 맺어 둔 동맹이 힘을 냈다.' };
+    s.coalition = { ...old, at: s.monthsPlayed + COALITION.omenMonths };
+    return;
   }
-  const broke = members.filter((m) => pactBetween(s, me, m));
-  s.pacts = (s.pacts ?? []).filter((p) => !((p.a === me && broke.includes(p.b)) || (p.b === me && broke.includes(p.a))));
   s.offers = (s.offers ?? []).filter((o) => !members.includes(o.from));
   const c: Coalition = {
-    stage: 'active', at: s.monthsPlayed, count: old.count + 1, leader: strongest(s, members), members,
+    stage: 'active', hidden: true, at: s.monthsPlayed, count: old.count + 1, leader: strongest(s, members), members,
     unity: Math.min(COALITION.unityMax, COALITION.unity + COALITION.unityPerCount * old.count), next: s.monthsPlayed + 1, asked: [],
   };
   s.coalition = c;
   bindMembers(s, c);
+}
+
+/** 첫 총공격이 닥치면 연합이 드러난다. 화면에는 방어 전투가 끝난 뒤에 뜬다 */
+function reveal(s: GameState, c: Coalition): EventNotice | null {
+  const cityId = c.strike?.cityId;
+  const came = [...new Set(s.pendingAttacks.filter((p) => p.toCityId === cityId).map((p) => cityById(s, p.fromCityId).forceId!))].filter((f) => c.members.includes(f));
+  if (!c.hidden || !cityId || !came.length) return null;
+  delete c.hidden;
   return {
-    eventId: 'coalition-form', title: `${coalitionName(s)} 결성`, scene: { bg: 'camp', who: lords(s, c) },
-    text: `${j(forceOf(s, c.leader!)!.name, '을를')} 맹주로 ${j(names(s, members), '이가')} 손을 잡았다.${broke.length ? ` ${names(s, broke)}과의 휴전은 깨졌다.` : ''} 서로 싸움을 멈추고 몇 달마다 한 도시로 함께 쳐들어온다. 쳐들어온 적을 물리치거나, 도시를 빼앗거나, 사신을 보내 한 세력씩 떼어 내면 결속이 무너진다.`,
+    eventId: 'coalition-form', title: `드러난 ${coalitionName(s)}`, scene: { bg: 'camp', who: lords(s, c) },
+    text: `${j(cityById(s, cityId).name, '으로')} 들이닥친 ${names(s, came)}의 뒤에는 연합이 있었다. ${j(forceOf(s, c.leader!)!.name, '을를')} 맹주로 ${j(names(s, c.members), '이가')} 몰래 손을 잡은 것이다. 언제 어디로 또 쳐들어올지 알 수 없다. 물리치거나, 도시를 빼앗거나, 사신을 보내 한 세력씩 떼어 내면 결속이 무너진다.`,
   };
 }
 
@@ -231,36 +242,41 @@ function countWars(s: GameState, c: Coalition): string[] {
 function activeMonth(s: GameState, c: Coalition): { notices: EventNotice[]; news: string[] } {
   const me = playerForce(s).id;
   c.asked = [];
-  if (c.strike && c.strike.month < s.monthsPlayed) c.strike = undefined;
+  const shown = reveal(s, c);
+  const notices = shown ? [shown] : [];
   const news = countWars(s, c);
+  // 숨어 있는 동안에는 약속이 끝난 세력도 슬며시 들어온다
+  if (c.hidden) c.members.push(...freeRivals(s).filter((f) => !c.members.includes(f)));
   news.push(...removeMembers(s, c, c.members.filter((m) => !forceAlive(s, m) || pactBetween(s, me, m))));
   if (s.monthsPlayed > c.at) change(c, COALITION.monthly);
+  const hidden = c.hidden;
   const end = checkEnd(s, c);
-  if (end) return { notices: [end], news };
-  bindMembers(s, c);
-
-  // 의병: 플레이어와 맞닿은 연합 도시에 병사와 병량이 모인다
-  for (const x of s.cities) if (inCoalition(s, x.forceId) && x.neighbors.some((n) => cityById(s, n).forceId === me)) { x.troops += COALITION.volunteers; x.food += COALITION.volunteers; }
-
-  if (s.monthsPlayed < c.next || s.cliffs?.phase === 'prep') return { notices: [], news };
-  const target = pickTarget(s, c);
-  if (!target) return { notices: [], news };
-  const camps = muster(s, c, target).map((id) => cityById(s, id));
-  c.strike = { month: s.monthsPlayed, cityId: target.id };
-  c.next = s.monthsPlayed + (renown(s) >= RENOWN.length - 1 ? COALITION.gapFeared : COALITION.gap);
-  return {
-    news,
-    notices: [{
-      eventId: 'coalition-strike', title: '연합군 총공격', scene: { bg: 'camp', who: lords(s, c) },
-      text: `연합군이 ${j(target.name, '을를')} 노리고 모여든다. ${camps.map((x) => `${x.name}(${forceOf(s, x.forceId)!.name}) ${x.troops.toLocaleString()}명`).join(', ')}. 이번 달이 끝날 때 지키는 힘이 모자라면 쳐들어올 것이다. 병력을 보내 지키거나, 모인 곳을 먼저 치거나, 사신을 보내 떼어 놓을 수 있다.`,
-    }],
-  };
+  if (!end) gather(s, c);
+  if (hidden) return { notices: [], news: [] }; // 드러나기 전에는 아무 소식도 새지 않는다
+  return { notices: end ? [...notices, end] : notices, news };
 }
 
-const giftCost = (s: GameState) => COALITION.giftPerCity * cityCount(s, playerForce(s).id);
-const treasury = (s: GameState) => s.cities.filter((c) => c.forceId === playerForce(s).id).reduce((a, c) => a + c.gold, 0);
+/** 달마다 서로의 약속을 잇고, 플레이어와 맞닿은 연합 도시에 의병을 모은다 */
+function gather(s: GameState, c: Coalition) {
+  bindMembers(s, c);
+  const me = playerForce(s).id;
+  for (const x of s.cities) if (inCoalition(s, x.forceId) && x.neighbors.some((n) => cityById(s, n).forceId === me)) { x.troops += COALITION.volunteers; x.food += COALITION.volunteers; }
+}
 
-/** 달이 바뀔 때마다. s를 직접 바꾸고 알림과 소식을 돌려준다 */
+/** 총공격할 달이면 노릴 도시를 정하고 그 앞으로 군사를 모은다. 플레이어가 턴을 마친 뒤에 불러 미리 보이지 않게 한다 */
+export function launchStrike(s: GameState) {
+  const c = activeCoalition(s);
+  if (!c || c.strike?.month === s.monthsPlayed) return;
+  c.strike = undefined;
+  if (s.monthsPlayed < c.next || s.cliffs?.phase === 'prep') return;
+  const target = pickTarget(s, c);
+  if (!target) return;
+  muster(s, c, target);
+  c.strike = { month: s.monthsPlayed, cityId: target.id };
+  c.next = s.monthsPlayed + (renown(s) >= RENOWN.length - 1 ? COALITION.gapFeared : COALITION.gap) + randInt(s, -COALITION.gapSpread, COALITION.gapSpread);
+}
+
+/** 달이 바뀔 때마다. s를 직접 바꾸고 알림과 소식을 돌려준다. 조짐과 결성은 알리지 않는다 */
 export function coalitionMonth(s: GameState): { notices: EventNotice[]; news: string[] } {
   const none = { notices: [], news: [] };
   if (s.solo) return none;
@@ -269,38 +285,11 @@ export function coalitionMonth(s: GameState): { notices: EventNotice[]; news: st
   if (s.greatWar || s.cliffs?.phase === 'prep') return none; // 큰 이야기가 벌어지는 동안은 미룬다
   if (c?.stage === 'omen') {
     if (s.monthsPlayed < c.at) return none;
-    if (feared(s)) return { notices: [form(s, c)], news: [] };
-    s.coalition = { ...c, stage: 'rest', at: s.monthsPlayed + COALITION.omenMonths };
-    return { notices: [], news: ['우리 세력이 주춤하자 연합을 꾀하던 제후들의 움직임이 잦아들었다'] };
+    if (feared(s)) form(s, c);
+    else s.coalition = { ...c, stage: 'rest', at: s.monthsPlayed + COALITION.omenMonths };
+    return none;
   }
   if (s.monthsPlayed < Math.max(COALITION.minMonths, c?.at ?? 0) || !feared(s) || rivals(s).length < COALITION.minMembers) return none;
   s.coalition = { stage: 'omen', at: s.monthsPlayed + COALITION.omenMonths, count: c?.count ?? 0, members: [], unity: 0, next: 0, asked: [] };
-  const cost = giftCost(s);
-  return {
-    news: [],
-    notices: [{
-      eventId: 'coalition:omen', title: '두려워하는 제후들',
-      text: `우리 세력이 천하의 으뜸이 되자 제후들 사이에 밀사가 오간다. 이대로면 ${COALITION.omenMonths}달 뒤 우리에게 맞서는 연합이 생길 것이다. 동맹이나 혼인을 맺은 세력은 들어가지 않지만, 휴전은 깨진다. 예물을 돌리면 ${COALITION.giftMonths}달쯤 미룰 수 있다.`,
-      options: ['맞설 준비를 한다', ...(treasury(s) >= cost ? [`예물을 돌린다 (금 ${cost.toLocaleString()})`] : [])],
-    }],
-  };
-}
-
-/** 조짐 알림에서 고른 결과 */
-export function chooseCoalition(s: GameState, option: number): ChoiceResult | null {
-  const c = s.coalition;
-  if (c?.stage !== 'omen') return null;
-  const cost = giftCost(s), all = treasury(s);
-  if (option === 1 && !c.gifted && all >= cost) {
-    // 도시마다 가진 금에 맞춰 나누어 낸다
-    let left = cost;
-    for (const x of s.cities.filter((y) => y.forceId === playerForce(s).id).sort((a, b) => b.gold - a.gold)) {
-      const pay = Math.min(left, x.gold, Math.ceil((cost * x.gold) / all));
-      x.gold -= pay; left -= pay;
-    }
-    c.gifted = true;
-    c.at = s.monthsPlayed + COALITION.giftMonths;
-    return { title: '예물', text: `제후들에게 금 ${cost.toLocaleString()}어치 예물을 돌렸다. 밀사의 발길이 뜸해졌지만 두려움이 사라진 것은 아니다. ${COALITION.giftMonths}달쯤 시간을 벌었다.` };
-  }
-  return { title: '맞설 준비', text: '올 테면 오라. 접경 도시의 병력과 성벽을 살피고, 떼어 놓을 만한 세력에는 미리 동맹을 청해 두자.' };
+  return none;
 }

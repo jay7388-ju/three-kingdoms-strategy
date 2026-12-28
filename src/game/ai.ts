@@ -4,7 +4,7 @@ import type { City, Officer } from '../data/types';
 import { canCommand, costOf, runCommand, type CommandId } from './commands';
 import { governorOf, governorPool } from './governor';
 import { j } from './josa';
-import { coalitionNeed, strikeTarget } from './coalition';
+import { coalitionNeed, launchStrike, strikeTarget } from './coalition';
 import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
 import { goldToHarvest } from './market';
@@ -146,6 +146,7 @@ export function runAiForces(state: GameState): GameState {
   const news: string[] = [];
   const diff = DIFFICULTY[s.difficulty ?? 'normal'];
   s.offers = []; // 지난달 제안 중 답하지 않은 것은 사라진다
+  launchStrike(s); // 반대 연합의 총공격 (예고하지 않는다)
   const graced = s.monthsPlayed < diff.graceMonths;
 
   for (const f of s.forces.filter((x) => !x.isPlayer)) {

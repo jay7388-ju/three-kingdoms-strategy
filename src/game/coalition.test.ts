@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../data/scenarios';
-import { activeCoalition, chooseCoalition, COALITION, coalitionMonth, inCoalition, strikeTarget } from './coalition';
-import { addPact, answerOffer, atWar, pactBetween, pactTargets } from './diplomacy';
-import { resolveNotice } from './events';
+import { adviceFor } from './advice';
+import { activeCoalition, COALITION, coalitionMonth, inCoalition, knownCoalition, launchStrike, strikeTarget } from './coalition';
+import { addPact, answerOffer, atWar, pactTargets } from './diplomacy';
 import { RENOWN, renown, renownAt, renownMonth, vsPlayerNeed, warlike } from './renown';
 import { cityById, createGame, playerForce, type GameState } from './state';
 import { runAiForces } from './ai';
@@ -23,6 +23,12 @@ function formed(n = 13): GameState {
   coalitionMonth(s);
   s.monthsPlayed += COALITION.omenMonths;
   coalitionMonth(s);
+  return s;
+}
+/** 드러난 연합 */
+function shown(): GameState {
+  const s = formed();
+  delete s.coalition!.hidden;
   return s;
 }
 
@@ -59,20 +65,20 @@ describe('위세', () => {
 });
 
 describe('반대 연합', () => {
-  it('조짐이 보이고 석 달 뒤 결성되어 서로 싸우지 않는다', () => {
+  it('석 달 뒤 알리지 않고 결성되어 서로 싸우지 않는다', () => {
     const s = grown(13);
-    expect(coalitionMonth(s).notices[0].eventId).toBe('coalition:omen');
-    expect(coalitionMonth(s).notices).toHaveLength(0);
+    expect(coalitionMonth(s)).toEqual({ notices: [], news: [] });
     s.monthsPlayed += COALITION.omenMonths;
-    expect(coalitionMonth(s).notices[0].title).toBe('반조조 연합 결성');
+    expect(coalitionMonth(s)).toEqual({ notices: [], news: [] });
     const [a, b] = activeCoalition(s)!.members;
+    expect(knownCoalition(s)).toBeNull();
     expect(atWar(s, a, b)).toBe(false);
     expect(atWar(s, a, 'caocao')).toBe(true);
   });
   it('작은 세력에게는 생기지 않는다', () => {
     expect(coalitionMonth(grown(8)).notices).toHaveLength(0);
   });
-  it('동맹은 들어가지 않고 휴전은 깨진다', () => {
+  it('약속이 있는 세력은 들어가지 않고, 휴전이 끝나면 슬며시 들어온다', () => {
     const s = grown(13);
     const [a, b] = s.forces.filter((f) => !f.isPlayer && s.cities.some((c) => c.forceId === f.id)).map((f) => f.id);
     addPact(s, 'caocao', a, 'alliance');
@@ -80,44 +86,48 @@ describe('반대 연합', () => {
     coalitionMonth(s);
     s.monthsPlayed += COALITION.omenMonths;
     coalitionMonth(s);
-    expect(inCoalition(s, a)).toBe(false);
-    expect(inCoalition(s, b)).toBe(true);
-    expect(pactBetween(s, 'caocao', b)).toBeNull();
-  });
-  it('예물을 보내면 금을 쓰고 미뤄진다', () => {
-    const s = grown(13);
-    for (const c of s.cities) c.gold = 1000;
-    s.eventQueue = coalitionMonth(s).notices;
-    const gold = (x: GameState) => x.cities.filter((c) => c.forceId === 'caocao').reduce((a, c) => a + c.gold, 0);
-    const after = resolveNotice(s, 1);
-    expect(gold(s) - gold(after)).toBe(COALITION.giftPerCity * 13);
-    expect(after.cities.every((c) => c.gold >= 0)).toBe(true);
-    expect(after.coalition!.at).toBe(s.monthsPlayed + COALITION.giftMonths);
-    expect(chooseCoalition(createGame(SCENARIOS[0], 1), 0)).toBeNull();
-  });
-  it('총공격을 알린 달에 그 도시로 쳐들어온다', () => {
-    const s = formed();
+    expect([inCoalition(s, a), inCoalition(s, b)]).toEqual([false, false]);
+    s.pacts = s.pacts!.filter((p) => p.kind !== 'truce');
     s.monthsPlayed += 1;
-    const n = coalitionMonth(s).notices[0];
-    expect(n.eventId).toBe('coalition-strike');
-    const target = activeCoalition(s)!.strike!.cityId;
-    expect(activeCoalition(s)!.members.every((m) => strikeTarget(s, m) === target)).toBe(true);
-    cityById(s, target).troops = 3000;
-    const after = runAiForces(s);
-    expect(after.pendingAttacks.some((p) => p.toCityId === target)).toBe(true);
+    expect(coalitionMonth(s)).toEqual({ notices: [], news: [] });
+    expect([inCoalition(s, a), inCoalition(s, b)]).toEqual([false, true]);
   });
-  it('병력을 모아도 온 세상의 병사 수는 의병만큼만 는다', () => {
+  it('숨어 있는 동안 기록·조언·외교에 흔적이 없다', () => {
     const s = formed();
+    const m = activeCoalition(s)!.leader!;
     s.monthsPlayed += 1;
-    const sum = () => s.cities.reduce((a, c) => a + c.troops, 0);
-    const near = s.cities.filter((c) => inCoalition(s, c.forceId) && c.neighbors.some((x) => cityById(s, x).forceId === 'caocao')).length;
-    const before = sum();
     coalitionMonth(s);
-    expect(sum() - before).toBe(near * COALITION.volunteers);
+    expect(pactTargets(s, 'caocao', 'truce').some((f) => f.id === m)).toBe(true);
+    const after = answerOffer({ ...s, offers: [{ from: m, kind: 'truce' }] }, m, true);
+    expect(inCoalition(after, m)).toBe(false);
+    for (const x of [s, after, runAiForces(s)]) expect(JSON.stringify([x.log, x.eventQueue, adviceFor(x)]).replaceAll('반동탁연합', '')).not.toMatch(/연합|총공격/);
+  });
+  it('턴을 마친 뒤에야 군사를 모아 쳐들어오고, 그때 연합이 드러난다', () => {
+    const s = formed();
+    s.monthsPlayed += 1;
+    coalitionMonth(s);
+    expect(activeCoalition(s)!.strike).toBeUndefined();
+    for (const c of s.cities) if (c.forceId === 'caocao') c.troops = 3000;
+    const after = runAiForces(s);
+    const target = activeCoalition(after)!.strike!.cityId;
+    expect(strikeTarget(after, activeCoalition(after)!.leader!)).toBe(target);
+    expect(after.pendingAttacks.some((p) => p.toCityId === target)).toBe(true);
+    after.monthsPlayed += 1;
+    const { notices } = coalitionMonth(after);
+    expect(notices[0].title).toBe('드러난 반조조 연합');
+    expect(knownCoalition(after)).not.toBeNull();
+  });
+  it('군사를 모아도 온 세상의 병사 수는 그대로다', () => {
+    const s = formed();
+    s.monthsPlayed += 1;
+    const sum = () => s.cities.reduce((a, c) => a + c.troops, 0), before = sum();
+    launchStrike(s);
+    expect(activeCoalition(s)!.strike).toBeDefined();
+    expect(sum()).toBe(before);
     expect(s.cities.every((c) => c.troops >= 0 && c.food >= 0)).toBe(true);
   });
   it('물리치고 도시를 빼앗으면 결속이 떨어져 흩어진다', () => {
-    const s = formed();
+    const s = shown();
     const c = activeCoalition(s)!;
     const war = { turn: s.monthsPlayed, year: 1, month: 1, attackerForceId: c.leader!, defenderForceId: 'caocao', fromCityId: '', cityId: '', attackerGeneral: '', defenderGeneral: null, attackerTroops: 0, defenderTroops: 0, attackerLoss: 0, defenderLoss: 0, captured: false };
     s.wars = [war];
@@ -130,7 +140,7 @@ describe('반대 연합', () => {
     expect((s.pacts ?? []).some((p) => p.coalition)).toBe(false);
   });
   it('휴전을 맺은 세력은 바로 빠지고, 맹주는 사신을 받지 않는다', () => {
-    let s = formed();
+    let s = shown();
     const c = activeCoalition(s)!;
     expect(pactTargets(s, 'caocao', 'truce').some((f) => f.id === c.leader)).toBe(false);
     const m = c.members.find((x) => x !== c.leader)!;
@@ -139,10 +149,17 @@ describe('반대 연합', () => {
     expect(activeCoalition(s)!.unity).toBe(COALITION.unity + COALITION.left);
   });
   it('내가 크게 약해지면 연합도 물러간다', () => {
-    const s = formed();
+    const s = shown();
     for (const c of s.cities.filter((x) => x.forceId === playerForce(s).id).slice(6)) c.forceId = null;
     s.monthsPlayed += 1;
     expect(coalitionMonth(s).notices[0].text).toContain('군사를 거두었다');
+    expect(activeCoalition(s)).toBeNull();
+  });
+  it('드러나지 않은 채 흩어지면 아무것도 알리지 않는다', () => {
+    const s = formed();
+    for (const c of s.cities.filter((x) => x.forceId === 'caocao').slice(6)) c.forceId = null;
+    s.monthsPlayed += 1;
+    expect(coalitionMonth(s)).toEqual({ notices: [], news: [] });
     expect(activeCoalition(s)).toBeNull();
   });
 });
