@@ -96,11 +96,11 @@ export interface DepotState {
   burnt: boolean;
 }
 
-/** 길 위의 지원군 한 부대 (수비 쪽) */
+/** 길 위의 지원군 한 부대. 어느 편인지는 unit.side */
 export interface ReliefUnit {
   day: number; // 이날 아침에 도착한다
   from: string; // 떠나온 도시 이름
-  north: boolean; // 전장 오른쪽 위로 들어오는가 (아니면 오른쪽 아래)
+  north: boolean; // 전장 위쪽 모서리로 들어오는가 (아니면 아래쪽). 수비군은 오른쪽 끝, 공격군은 왼쪽 끝
   unit: BattleUnit;
 }
 
@@ -162,6 +162,8 @@ export interface BattleState {
   depot?: DepotState;
   /** 오고 있는 지원군. 도착하면 units로 옮긴다. 없으면(undefined) 아직 부르지 않은 것 */
   relief?: ReliefUnit[];
+  /** 오고 있는 공격 쪽 지원군. 출진할 때 정한다 */
+  aid?: ReliefUnit[];
   /** 수비 AI가 정한 방침. 수비를 사람이 맡았거나 결전이면 없다 */
   defense?: DefenseState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */

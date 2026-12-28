@@ -40,11 +40,11 @@ const fighters = (b: BattleState, side: Side) => b.units.filter((u) => u.side ==
 export const canMeet = (b: BattleState) =>
   !b.setpiece && !b.pitched && !!b.fort && fighters(b, 'attack').length > 0 && enoughUnits(fighters(b, 'defend').filter((u) => u.officerId).length, fighters(b, 'attack').length) && fieldRatio(b.units) >= PITCHED.playerMin;
 
-/** AI 수비군이 성을 나와 맞서는가 */
+/** AI 수비군이 성을 나와 맞서는가. 공격군의 오고 있는 지원군까지 센다 */
 export function willMeet(b: BattleState): boolean {
   if (!canMeet(b)) return false;
   const lead = fighters(b, 'defend').reduce((a, u) => (u.leadership > a.leadership ? u : a));
-  return fieldRatio(b.units) >= meetAt(lead);
+  return fieldRatio([...b.units, ...(b.aid ?? []).map((r) => r.unit)]) >= meetAt(lead);
 }
 
 // ── 전장 ──

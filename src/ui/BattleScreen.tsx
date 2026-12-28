@@ -18,7 +18,7 @@ import { lootOf, PITCHED_NAME, SITE_INFO, siteAt, withdraw } from '../battle/pit
 import { canCallRelief, reliefSources } from '../game/relief';
 import { canUltimate, ultSelfUseful, ultTargets, castUltimate } from '../battle/ultimate';
 import { ULT_KIND } from '../game/officers';
-import type { BattleState, BattleUnit, Side } from '../battle/types';
+import type { BattleState, BattleUnit, ReliefUnit, Side } from '../battle/types';
 import { cityById, forceOf, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import type { PortraitInput } from '../render/portrait';
 import { resolveBattle } from '../game/war';
@@ -379,7 +379,7 @@ export function BattleScreen({ state, setState }: Props) {
           {b.pitched && <FieldLine b={b} mine={mySide} colors={{ attack: atk?.color, defend: def?.color }} />}
           {b.fort && <FortLine b={b} />}
           {b.defense && mySide === 'attack' && !b.result && <p className="small">적의 방침: {b.defense.plan === 'ambush' && !b.defense.sprung ? '움직임이 보이지 않아요' : <><b>{PLAN_INFO[b.defense.plan].name}</b> · {PLAN_INFO[b.defense.plan].desc}</>}</p>}
-          {(b.relief?.length ?? 0) > 0 && !b.result && <ReliefLine b={b} mine={mySide} />}
+          {!b.result && (['attack', 'defend'] as const).map((side) => <ReliefLine key={side} list={(side === 'attack' ? b.aid : b.relief) ?? []} side={side} mine={mySide} />)}
           {!busy && helpers.length > 0 && <button className="expedition-btn relief-btn" onClick={() => setAsked(null)}>지원군 부르기 (오늘까지)</button>}
           {!busy && callable && !helpers.length && <p className="small">지원군: 도와줄 수 있는 이웃 우리 도시가 없어요</p>}
           <div className="sides">
@@ -563,12 +563,14 @@ function RiverLine({ b, mine }: { b: BattleState; mine: Side }) {
 const NAVAL_HINT = '배를 타고 물 위를 오갈 수 있어요. 어느 병종이든 배의 빠르기로 움직이고, 화계가 배에 잘 붙어요.';
 
 /** 오고 있는 지원군 */
-function ReliefLine({ b, mine }: { b: BattleState; mine: Side }) {
+function ReliefLine({ list, side, mine }: { list: ReliefUnit[]; side: Side; mine: Side }) {
+  if (!list.length) return null;
+  const ours = side === mine;
   return (
     <div className="river-line">
-      <p><b className={mine === 'defend' ? '' : 'warn-text'}>{mine === 'defend' ? '지원군이 오고 있어요' : '적의 지원군이 오고 있어요'}</b></p>
-      {b.relief!.map((r) => <p key={r.unit.id}>{r.from} {r.unit.name} · {tierName(r.unit.type, r.unit.tier)} {r.unit.troops.toLocaleString()}명 · {r.day}일째 도착</p>)}
-      <p className="small">{mine === 'defend' ? '오른쪽 끝에 나타나요. 그때까지 성을 지키세요' : '오른쪽 끝에 나타나요. 그 전에 성을 차지하면 돌아가요'}</p>
+      <p><b className={ours ? '' : 'warn-text'}>{ours ? '지원군이 오고 있어요' : '적의 지원군이 오고 있어요'}</b></p>
+      {list.map((r) => <p key={r.unit.id}>{r.from} {r.unit.name} · {tierName(r.unit.type, r.unit.tier)} {r.unit.troops.toLocaleString()}명 · {r.day}일째 도착</p>)}
+      <p className="small">{side === 'attack' ? '왼쪽 끝에 나타나요. 싸움이 끝나면 원래 도시로 돌아가요' : ours ? '오른쪽 끝에 나타나요. 그때까지 성을 지키세요' : '오른쪽 끝에 나타나요. 그 전에 성을 차지하면 돌아가요'}</p>
     </div>
   );
 }

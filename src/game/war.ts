@@ -17,7 +17,7 @@ import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
 import { cityLevel, dropLevel, towerCount } from './cityLevel';
-import { chooseRelief, returnRelief, sendRelief } from './relief';
+import { canSendAid, chooseRelief, returnRelief, sendAid, sendRelief } from './relief';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
 export interface ExpeditionPick {
@@ -89,9 +89,9 @@ export const plan = (s: GameState, o: Officer, type: UnitType, troops: number, t
   naval: isSailor(o.id, o.forceId) || isWaterCity(city.id),
 });
 
-/** 출진: 전투를 시작한 새 상태를 돌려준다 */
-export function startExpedition(state: GameState, fromId: string, toId: string, picks: ExpeditionPick[]): GameState {
-  const why = canExpedition(state, fromId, toId, picks);
+/** 출진: 전투를 시작한 새 상태를 돌려준다. aid는 목표의 다른 이웃인 우리 도시에서 며칠 뒤 오는 지원군 */
+export function startExpedition(state: GameState, fromId: string, toId: string, picks: ExpeditionPick[], aid: ExpeditionPick[] = []): GameState {
+  const why = canExpedition(state, fromId, toId, picks) ?? canSendAid(state, fromId, toId, aid);
   if (why) throw new Error(why);
   const s = structuredClone(state);
   const from = cityById(s, fromId);
@@ -129,6 +129,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     defenders,
     fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to), militia: !!to.forceId && cityLevel(to) === 1 },
   });
+  if (aid.length) sendAid(s, aid); // 수비군은 오고 있는 지원군까지 보고 싸울 곳을 정한다
   // 병력 차에 따라 들판에서 맞서거나 성에서 지킨다. 내가 직접 다스리는 도시는 전투 화면에서 고른다
   if (forceOf(s, to.forceId)?.isPlayer && !to.delegated) { if (canMeet(s.battle)) s.battle.askField = true; }
   else if (willMeet(s.battle)) s.battle = takeField(s.battle, terrainProfile(to.x, to.y));
@@ -240,10 +241,12 @@ export function resolveBattle(state: GameState): GameState {
   const city = cityById(s, b.cityId);
   const atkForce = forceOf(s, b.attackerForceId)!;
   const defForce = forceOf(s, b.defenderForceId);
-  const survivors = (side: 'attack' | 'defend') => b.units.filter((u) => u.side === side && !u.routed);
+  // 본대가 모두 무너지고 지원군만으로 이겼으면 지원군이 돌아가지 않고 빼앗은 성을 지킨다
+  if (b.result === 'attackerWin' && !b.units.some((u) => u.side === 'attack' && !u.routed && !u.homeCityId)) for (const u of b.units) if (u.side === 'attack' && !u.routed) delete u.homeCityId;
+  const survivors = (side: Side) => b.units.filter((u) => u.side === side && !u.routed && !u.homeCityId);
   const atkTroops = survivors('attack').reduce((a, u) => a + u.troops, 0);
   // 지원군의 병사는 이 도시의 것이 아니라서 따로 돌려보낸다
-  const defTroops = survivors('defend').filter((u) => !u.homeCityId).reduce((a, u) => a + u.troops, 0);
+  const defTroops = survivors('defend').reduce((a, u) => a + u.troops, 0);
   const news: string[] = [];
   reportWar(s, b, { captured: b.result === 'attackerWin' });
   // 성문·성벽이 부서진 정도는 도시에 남는다 (수비 측이 급히 손봐서 70%만). 보수 명령과 시간이 지나면 회복
@@ -262,8 +265,9 @@ export function resolveBattle(state: GameState): GameState {
     city.food += loot;
     if (defForce?.isPlayer) news.push(`${city.name}: 적이 버리고 간 병량 ${loot.toLocaleString()}을 거두었다`);
   }
-  const goHome = returnRelief(s);
-  if (goHome && defForce?.isPlayer) news.push(goHome);
+  const goHome = { attack: returnRelief(s, 'attack'), defend: returnRelief(s, 'defend') };
+  if (goHome.attack && atkForce.isPlayer) news.push(goHome.attack);
+  if (goHome.defend && defForce?.isPlayer) news.push(goHome.defend);
   const winSide = b.result === 'attackerWin' ? 'attack' : 'defend';
   const winForceId = b.result === 'attackerWin' ? b.attackerForceId : b.defenderForceId;
   const prisoners = keepCaptured(s, b, winSide, winForceId, news);
@@ -292,7 +296,7 @@ export function resolveBattle(state: GameState): GameState {
     delete city.delegated; // 빼앗긴 도시는 위임이 풀린다 (다시 찾아도 내가 다시 맡겨야 한다)
     city.troops = atkTroops;
     city.training = Math.min(city.training, from.training);
-    for (const u of b.units) if (u.side === 'attack' && u.officerId) officerById(s, u.officerId).cityId = city.id;
+    for (const u of b.units) if (u.side === 'attack' && u.officerId && !u.homeCityId) officerById(s, u.officerId).cityId = city.id;
     news.push(`${j(atkForce.name, '이가')} ${j(city.name, '을를')} 점령했다!`);
     if (lost && (atkForce.isPlayer || defForce?.isPlayer)) news.push(`${city.name}: 싸움에 상해 도시 레벨 ${lost + 1} → ${lost}`);
     if (defForce && !s.cities.some((c) => c.forceId === defForce.id)) {

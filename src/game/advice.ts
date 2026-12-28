@@ -2,7 +2,7 @@
 import type { City, Officer } from '../data/types';
 import { BATTLE } from '../battle/rules';
 import { attackRatio, isBorder } from './ai';
-import { reliefSources } from './relief';
+import { aidSources, reliefSources } from './relief';
 import { canCommand, recruitTargets, stageLock } from './commands';
 import { cityCaps, promotion } from './cityLevel';
 import { DIPLO, atWar, borders, pactBetween, pactName } from './diplomacy';
@@ -158,7 +158,7 @@ export function adviceFor(s: GameState): Advice[] {
   }).sort((a, b) => b.ratio - a.ratio).filter((x, i, all) => all.findIndex((y) => y.to.id === x.to.id || y.c.id === x.c.id) === i).map(({ c, to }) => ({
     id: `attack-${to.id}`, cityId: c.id,
     title: `${c.name}에서 ${j(to.name, '을를')} 쳐 볼 만해요`,
-    text: `${to.forceId ? `${forceOf(s, to.forceId)!.name}의 병력은 ${to.troops.toLocaleString()}` : `주인 없는 도시이고 수비병은 ${to.troops.toLocaleString()}`}, 우리는 ${c.troops.toLocaleString()}이에요. 도시 정보의 「출진」을 누르세요. ${c.name}에도 지킬 병력을 조금 남겨 두세요.${reliefSources(s, to).length ? ' 이웃에서 적의 지원군이 올 수 있어요.' : ''}`,
+    text: `${to.forceId ? `${forceOf(s, to.forceId)!.name}의 병력은 ${to.troops.toLocaleString()}` : `주인 없는 도시이고 수비병은 ${to.troops.toLocaleString()}`}, 우리는 ${c.troops.toLocaleString()}이에요. 도시 정보의 「출진」을 누르세요. ${c.name}에도 지킬 병력을 조금 남겨 두세요.${reliefSources(s, to).length ? ' 이웃에서 적의 지원군이 올 수 있어요.' : ''}${aidSources(s, c, to).length ? ` ${aidSources(s, c, to).map((x) => x.city.name).join('·')}에서 지원군도 한 부대씩 부를 수 있어요.` : ''}`,
   })));
 
   // 곧 끝나는 약속
