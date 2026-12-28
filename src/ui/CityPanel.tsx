@@ -15,6 +15,7 @@ import { dismissGovernor, governorOf, governorPerk, governorPool } from '../game
 import { travelText } from '../game/travel';
 import { cargoText, incoming } from '../game/transport';
 import { RULES } from '../game/rules';
+import { marchTargets } from '../game/war';
 import { cityCaps, cityLevel, levelInfo, maxCityLevel } from '../game/cityLevel';
 import { describeProfile, terrainProfile } from '../data/terrain';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, type GameState } from '../game/state';
@@ -75,7 +76,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
       {mine && !expedition && onEnter && (
         <button className="enter-castle" onClick={onEnter} title="성 안에서 건물을 눌러 내정·군사·외교 명령을 내려요 (지도에서 도시를 두 번 눌러도 돼요)">🏯 성 안으로 <small>내정·명령</small></button>
       )}
-      {mine && !expedition && city.neighbors.some((n) => state.cities.find((c) => c.id === n)!.forceId !== me.id) && (
+      {mine && !expedition && marchTargets(state, city).length > 0 && (
         <button className="expedition-btn" onClick={() => setExpedition(true)}>⚔ 출진</button>
       )}
       {mine && expedition && <ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setExpedition(false)} />}

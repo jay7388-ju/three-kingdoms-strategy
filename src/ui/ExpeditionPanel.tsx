@@ -9,7 +9,7 @@ import { isWaterCity } from '../battle/maps';
 import { attackRatio } from '../game/ai';
 import { atWar } from '../game/diplomacy';
 import { forceOf, playerForce, type GameState } from '../game/state';
-import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
+import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, marchTargets, startExpedition, suggestType, type ExpeditionPick } from '../game/war';
 import { towerCount } from '../game/cityLevel';
 import { aidSources, canSendAid, RELIEF, reliefSources, type ReliefSource } from '../game/relief';
 import { ARMS, ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
@@ -30,7 +30,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   // 칠 수 있는 곳 가운데 가장 쉬운 도시를 먼저 고른다 (책사의 조언과 같은 기준)
   const [targets] = useState(() => {
     const go = [...ready].sort((a, b) => b.stats.leadership - a.stats.leadership).slice(0, BATTLE.maxUnits);
-    return city.neighbors.map((n) => state.cities.find((c) => c.id === n)!).filter((c) => c.forceId !== me.id)
+    return marchTargets(state, city)
       .map((c) => ({ c, open: atWar(state, me.id, c.forceId), ratio: attackRatio(state, city, c, go) }))
       .sort((a, b) => Number(b.open) - Number(a.open) || b.ratio - a.ratio).map((x) => x.c);
   });
