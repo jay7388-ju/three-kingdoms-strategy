@@ -142,7 +142,7 @@
 .cargo-who select { min-width: 0; padding: 7px 8px; font: 600 14px "Noto Serif KR", serif; color: #2b2520; background: #fff; border: 1px solid #2b252088; border-radius: 3px; }
 .castle .cargo-who > small { grid-column: 1 / -1; margin: 0; }
 
-/* 60단계: 성 안에서 출진 */
+/* 61단계: 성 안에서 출진 */
 .castle .expedition-btn:disabled { color: #5a5048; background: #2b25201f; border-color: #2b252055; cursor: default; }
 .march-why { margin: 6px 0 0; font-size: 12.5px; color: var(--seal); word-break: keep-all; }
 .march-top { margin-bottom: 14px; }
