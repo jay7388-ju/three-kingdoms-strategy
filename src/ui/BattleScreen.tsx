@@ -3,7 +3,7 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunHp, gunMax, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
@@ -178,7 +178,7 @@ export function BattleScreen({ state, setState }: Props) {
       }
       for (const t of structuresFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
-        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(b.fort!.hp[t.i], estimateStructure(sel, t.kind)).toLocaleString()}`);
+        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(structureHp(b, t), estimateStructure(sel, t.kind)).toLocaleString()}`);
       }
     }
     return h;
@@ -520,7 +520,7 @@ function FortLine({ b }: { b: BattleState }) {
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
       {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
       {b.fort!.open && !b.setpiece && <><br />성이 뚫려 성 안의 이점이 절반으로 줄었어요</>}
-      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `· ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요`}</>}
+      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `${gunHp(b)} / ${gunMax(b)} · ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요. 발석차가 선 칸을 치면 부서져요`}</>}
     </p>
   );
 }
@@ -561,7 +561,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
         return <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {f.dealt.toLocaleString()}{f.sweep > 0 ? ` · 곁의 적 ${f.sweep.toLocaleString()}` : ''}{f.taken > 0 ? ` · 되받는 피해 ${f.taken.toLocaleString()}` : ''}</p>;
       })}
       {mine && structuresFrom(b, u).map((t) => (
-        <p key={'s' + t.i} className="est">→ {t.kind === 'gate' ? '성문' : '성벽'} ({b.fort!.hp[t.i]}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
+        <p key={'s' + t.i} className="est">→ {STRUCT_NAME[t.kind]} ({structureHp(b, t)}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
       ))}
       {mine && availableTactics(u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || id === 'rally').slice(0, 3).map((t) => (
         <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>

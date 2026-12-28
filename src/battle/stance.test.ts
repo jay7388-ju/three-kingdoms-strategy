@@ -3,7 +3,7 @@ import { SCENARIOS } from '../data/scenarios';
 import { terrainProfile } from '../data/terrain';
 import { resolveNotice } from '../game/events';
 import { createSolo } from '../game/solo';
-import { alive, attackStructure, createBattle, endBattleTurn, fireGun, runAI } from './battle';
+import { gunHp, gunMax, structuresFrom, alive, attackStructure, createBattle, endBattleTurn, fireGun, runAI } from './battle';
 import { choosePlan, orderFor, PLAN_INFO } from './stance';
 import type { BattleState, DefensePlan, UnitType } from './types';
 
@@ -125,13 +125,22 @@ describe('성벽 발석차', () => {
     expect(fireGun(b, { seed: 1 }).fort!.gun!.target).toBe(b.units[1].id);
   });
 
-  it('선 자리의 성벽이 무너지면 부서져 더 쏘지 못한다', () => {
-    const b = facing(1), at = b.fort!.gun!.at;
-    b.fort!.hp[at] = 1;
-    const n = attackStructure(b, { seed: 1 }, b.units[0].id, at % b.width, Math.floor(at / b.width));
-    expect(n.fort!.gun!.broken).toBe(true);
-    n.units[0].x -= 2;
-    expect(fireGun(n, { seed: 1 })).toBe(n);
+  it('선 칸을 치면 발석차부터 깎이고, 부서지면 더 쏘지 못한다. 성벽은 그대로 남는다', () => {
+    let b = facing(1);
+    const at = b.fort!.gun!.at, x = at % b.width, y = Math.floor(at / b.width), wall = b.fort!.hp[at], r = { seed: 1 };
+    expect(gunHp(b)).toBe(gunMax(b));
+    let hits = 0;
+    for (; gunHp(b) > 0 && hits < 30; hits++) {
+      expect(structuresFrom(b, b.units[0]).find((t) => t.i === at)?.kind).toBe('gun');
+      b = attackStructure({ ...b, units: b.units.map((u) => ({ ...u, done: false, moved: false })) }, r, b.units[0].id, x, y);
+    }
+    expect(hits).toBeGreaterThan(2);
+    expect(b.fort!.gun!.broken).toBe(true);
+    expect(b.fort!.hp[at]).toBe(wall);
+    b.units[0].done = false;
+    expect(structuresFrom(b, b.units[0]).find((t) => t.i === at)?.kind).toBe('wall'); // 그다음에는 성벽을 친다
+    b.units[0].x -= 2;
+    expect(fireGun(b, { seed: 1 })).toBe(b);
   });
 
   it('사람이 지킬 때도 하루를 마치면 한 번만 쏜다', () => {

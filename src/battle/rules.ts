@@ -31,6 +31,8 @@ export const WALL_GUN = {
   maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
   engineShare: 0.25, // 충차·발석차에는 더 아프다
   morale: 2,
+  hp: [300, 400, 500], // 성 단계별 내구도. 보통 부대는 여러 번, 우리 발석차는 두세 번 쳐야 부서진다
+  aiTaste: 0.5, // 공격 AI가 성문에 견주어 발석차를 노리는 정도
 };
 
 /** 성 안(성벽·성문·성곽·본성)에서 싸우는 수비군의 이점 */
@@ -122,12 +124,12 @@ export const TIER = {
  * 성문·성벽을 칠 때의 힘. 보통 부대는 (전투력 × 0.022 × 배율), 병기는 정해진 값 × (남은 병력 비율에 따라 0.6~1).
  * 토성 성문(약 300)은 창병 한 부대가 5~6번, 충차는 한두 번에 부순다.
  */
-export const STRUCT_HIT: Record<UnitType, { gate: number; wall: number; fixed: boolean }> = {
-  spear: { gate: 1, wall: 0.5, fixed: false },
-  cavalry: { gate: 0.6, wall: 0.3, fixed: false },
-  archer: { gate: 0.35, wall: 0.2, fixed: false },
-  ram: { gate: 300, wall: 120, fixed: true },
-  catapult: { gate: 170, wall: 210, fixed: true },
+export const STRUCT_HIT: Record<UnitType, { gate: number; wall: number; gun: number; fixed: boolean }> = {
+  spear: { gate: 1, wall: 0.5, gun: 0.8, fixed: false },
+  cavalry: { gate: 0.6, wall: 0.3, gun: 0.6, fixed: false },
+  archer: { gate: 0.35, wall: 0.2, gun: 0.8, fixed: false },
+  ram: { gate: 300, wall: 120, gun: 120, fixed: true },
+  catapult: { gate: 170, wall: 210, gun: 170, fixed: true },
 };
 
 /** 이동 비용. Infinity = 못 들어감 */

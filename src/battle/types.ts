@@ -97,13 +97,17 @@ export interface ReliefUnit {
   unit: BattleUnit;
 }
 
-/** 성문 옆 성벽 위의 발석차. 날마다 한 번 저절로 쏜다. 선 자리의 성벽이 무너지면 함께 부서진다 */
+/** 성문 옆 성벽 위의 발석차. 날마다 한 번 저절로 쏜다. 그 칸을 치면 발석차부터 부서지고, 그다음에 성벽이 깎인다 */
 export interface WallGun {
   at: number; // 칸 번호
   day: number; // 마지막으로 쏜 날
   target: string | null; // 마지막으로 맞힌 부대 (화면 연출용)
   broken: boolean;
+  hp?: number; // 남은 내구도. 없으면 아직 안 맞았다 (예전 저장에도 없다)
 }
+
+/** 공격군이 칠 수 있는 성의 시설 */
+export type StructureKind = 'gate' | 'wall' | 'gun';
 
 /** 수비 AI의 방침 (stance.ts). chase는 싸움 중에 앞설 때만 나온다 */
 export type DefensePlan = 'castle' | 'field' | 'choke' | 'ambush' | 'raid' | 'chase';
