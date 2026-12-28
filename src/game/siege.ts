@@ -35,8 +35,8 @@ export const tierPerks = (type: string, tier = 1): string[] =>
 /** 성 단계: 1 토성, 2 석성, 3 견고한 성. 성문·성벽 한 칸의 기본 내구도 */
 export const WALL_LEVELS = [
   { name: '토성', gate: 320, wall: 500 },
-  { name: '석성', gate: 1000, wall: 1200 },
-  { name: '견고한 성', gate: 1900, wall: 2200 },
+  { name: '석성', gate: 800, wall: 1200 },
+  { name: '견고한 성', gate: 1500, wall: 2200 },
 ];
 /** 다음 단계로 개축하는 금 (index = 지금 단계) */
 export const WALL_UPGRADE_COST = [0, 2000, 4000];

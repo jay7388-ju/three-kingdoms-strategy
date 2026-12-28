@@ -3,7 +3,7 @@ import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { BOND_RULES } from '../game/bonds';
 import { nextRandom } from '../game/random';
 import { aiRaid, depotDay, reachDepot } from './field';
-import { BATTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, UNIT_INFO, WALL_GUN, moveCost } from './rules';
+import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, UNIT_INFO, WALL_GUN, moveCost } from './rules';
 import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
@@ -287,6 +287,10 @@ export function attackStructure(b0: BattleState, r: Rng, unitId: string, x: numb
       b.fort.gun.broken = true;
       b.log.unshift('성벽 위의 발석차도 함께 부서졌다!');
     }
+    if (!b.fort.open && !keepBlocked(b)) {
+      b.fort.open = true;
+      if (!b.setpiece) b.log.unshift('성이 뚫렸다! 성 안의 수비군이 기댈 곳을 잃는다');
+    }
     earn(u, 12, { leadership: 1 });
   } else {
     b.log.unshift(`${u.name} → ${name}: 내구도 ${dmg} 피해 (남은 ${b.fort.hp[i]})`);
@@ -346,11 +350,12 @@ export const aptMul = (u: BattleUnit) => APT_MUL[u.apt ?? 'B'];
 
 function defenseMul(b: BattleState, u: BattleUnit): number {
   const on = tileAt(b, u.x, u.y);
-  let m = (isNaval(b) && on === 'water' ? RIVER.boatDef : isNaval(b) && on === 'ship' ? RIVER.deckDef : TERRAIN_DEFENSE[on]) / UNIT_INFO[u.type].def / TIER.def[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
+  const inside = u.side === 'defend' && (on === 'castle' || on === 'keep' || on === 'wall' || on === 'gate');
+  const hold = inside && b.fort?.open && !b.setpiece ? CASTLE.breached : 1; // 성이 뚫리면 기댈 곳이 줄어든다
+  let m = (isNaval(b) && on === 'water' ? RIVER.boatDef : isNaval(b) && on === 'ship' ? RIVER.deckDef : 1 - (1 - TERRAIN_DEFENSE[on]) * hold) / UNIT_INFO[u.type].def / TIER.def[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
   if (u.skills?.includes('ironwall')) m *= 0.9;
-  const t = tileAt(b, u.x, u.y);
-  if (u.side === 'defend' && (t === 'castle' || t === 'keep' || t === 'wall' || t === 'gate')) {
-    m *= 1 - Math.min(0.35, b.cityDefense / 2500);
+  if (inside) {
+    m *= 1 - Math.min(CASTLE.defenseMax, b.cityDefense / CASTLE.defensePer) * hold;
     if (u.skills?.includes('defender')) m *= 0.85; // 수성 특기
   }
   return m;

@@ -24,10 +24,17 @@ export const BATTLE = {
 export const WALL_GUN = {
   range: 5,
   minRange: 2, // 바로 옆에 붙은 적은 못 쏜다
-  troops: [150, 190, 230], // 성 단계별 피해
+  troops: [100, 125, 150], // 성 단계별 피해
   maxShare: 0.12, // 작은 부대는 남은 병력의 이만큼까지만 잃는다
   engineShare: 0.25, // 충차·발석차에는 더 아프다
   morale: 2,
+};
+
+/** 성 안(성벽·성문·성곽·본성)에서 싸우는 수비군의 이점 */
+export const CASTLE = {
+  defenseMax: 0.2, // 도시 방어로 덜 받는 피해의 한도
+  defensePer: 4000, // 도시 방어 ÷ 이 값만큼 덜 받는다
+  breached: 0.5, // 성이 뚫리면 지형과 도시 방어의 이점이 이만큼만 남는다
 };
 
 /** 수비 AI의 방침 (stance.ts) */
