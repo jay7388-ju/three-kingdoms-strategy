@@ -77,7 +77,14 @@ export interface RiverState {
   defector: string | null; // 거짓 항복이 먹혔다면 그 장수 id (멀리서도 불을 놓는다)
   fire: Record<number, number>; // 불타는 배 칸 → 남은 날
   ships: number; // 처음 배 칸 수
-  goal: number; // 이만큼 타면 북군이 물러난다
+  goal: number; // 이만큼 타면 선단이 무너지고 추격이 시작된다 (예전 저장에서는 그대로 남군 승리)
+  /** 대치 → 추격(배가 탄 북군이 북안 진영으로 물러남) → 총공격. 예전 저장에는 없다 */
+  phase?: 'standoff' | 'chase' | 'assault';
+  fallen?: boolean; // 선단이 무너졌는가
+  commander?: string; // 북군 총대장의 부대 id. 무너지면 남군이 이긴다
+  camp?: { x: number; y: number }; // 북안의 북군 진영
+  assaultDay?: number; // 이날 북군이 모두 강을 건넌다 (북군이 AI일 때만 쓴다)
+  posts?: Record<string, { x: number; y: number }>; // AI 북군: 대치하는 동안 부대가 지킬 자리. 없는 부대는 선봉
 }
 
 /** 적진 뒤의 군량 창고 (오소). 수비군이 들어가면 불탄다 */

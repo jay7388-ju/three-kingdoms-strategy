@@ -2,7 +2,7 @@
 // 208년의 조조만이 아니라, 북쪽을 통일한 세력이 장강까지 내려오면 어느 판에서나 벌어진다.
 import { isSailor, RIVER_FORCES } from './war';
 import { burntShips, createRiverBattle } from '../battle/river';
-import { SETPIECE } from '../battle/rules';
+import { RIVER, SETPIECE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import type { Officer } from '../data/types';
 import { addPact, forceAlive, pactBetween } from './diplomacy';
@@ -40,8 +40,8 @@ export const CLIFFS = {
   seasick: -6,
   /** 북군 병력 상한 (남군의 몇 배까지) */
   ratio: {
-    south: { easy: 0.95, normal: 1.1, hard: 1.21 }, // 플레이어가 남군
-    north: { easy: 1.3, normal: 1.19, hard: 1.13 }, // 플레이어가 북군
+    south: { easy: 1.45, normal: 1.65, hard: 1.85 }, // 플레이어가 남군
+    north: { easy: 1.32, normal: 1.24, hard: 1.16 }, // 플레이어가 북군
   } as Record<'south' | 'north', Record<Difficulty, number>>,
   slack: 0.2, // 남군이 군사를 많이 모았으면 이 비율을 이만큼까지 낮출 수 있다
 };
@@ -277,8 +277,8 @@ function advance(s: GameState, c: Cliffs, r: ChoiceResult): ChoiceResult {
 
 function eve(s: GameState, c: Cliffs, role: 'north' | 'south'): EventNotice {
   const goal = role === 'south'
-    ? `${c.windDay}일째쯤 바람이 동남풍으로 바뀐다. 그때까지 나루와 본영을 지키고, 바람이 바뀌면 배를 내보내 북군의 배를 태워야 한다.`
-    : '강을 건너 남군의 본영을 빼앗아야 한다. 겨울이라 북서풍이 불지만, 언제까지 이 바람이 이어질지는 알 수 없다.';
+    ? `${c.windDay}일째쯤 바람이 동남풍으로 바뀐다. 그때까지 나루와 본영을 지키고, 바람이 바뀌면 배를 내보내 북군의 배를 태운 뒤, 강을 건너 달아나는 북군을 쫓아야 한다. 늦으면 북군이 모두 건너온다.`
+    : '강을 건너 남군의 본영을 빼앗아야 한다. 겨울이라 북서풍이 불지만, 언제까지 이 바람이 이어질지는 알 수 없다. 총대장이 있는 북쪽 진영도 비워 두지 말아야 한다.';
   return {
     eventId: 'cliffs:battle', title: '결전 전야', scene: { bg: 'river', who: [forceOf(s, c.north)!.rulerId, ...c.south.map((f) => forceOf(s, f)!.rulerId)] },
     text: `두 군대가 강을 사이에 두고 마주 섰다. ${goal}`,
@@ -292,9 +292,11 @@ export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const each = SETPIECE.defenders / (c.south.length > 1 ? 2 : 1);
   const brave = bravo(s, c);
   let south = c.south.flatMap((f) => muster(s, { forceId: f, cities: southCities(s, c, f), slots: each, first: brave && c.defector ? [brave.id] : [] }));
-  let north = muster(s, { forceId: c.north, cities: near(s, c.base, c.north, 2), slots: SETPIECE.attackers, first: [forceOf(s, c.north)!.rulerId] }, 0.9);
+  let north = muster(s, { forceId: c.north, cities: near(s, c.base, c.north, 3), slots: RIVER.northUnits, first: [forceOf(s, c.north)!.rulerId] }, 0.9);
   const total = (l: typeof south) => l.reduce((a, p) => a + p.troops, 0);
   if (total(south) < 2000 || total(north) < 2000) return null;
+  // 총대장 곁에는 친위대가 있다: 적어도 다른 부대의 평균만큼
+  north[0].troops = Math.max(north[0].troops, Math.floor(total(north) / north.length / 100) * 100);
   const ratio = CLIFFS.ratio[role ?? 'south'][s.difficulty ?? 'normal'];
   south = capTroops(south, total(north) / (ratio - CLIFFS.slack));
   north = capTroops(north, total(south) * ratio);
@@ -306,7 +308,8 @@ export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const front = southCities(s, c, lead)[0];
   return toughen(s, createRiverBattle({
     attackerForceId: c.north, defenderForceId: lead, fromCityId: c.base, cityId: front,
-    setpiece: { id: 'cliffs', title: title(c), help: '강에서는 배를 타요. 물에 서툰 부대는 느리고 공격도 15% 약해요. 북군은 본영을 빼앗으면 이기고, 남군은 동남풍이 분 뒤 화공으로 배를 65% 태우거나 18일을 버티면 이겨요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.', attackerName: nameOf(s, c.north), defenderName: c.south.length > 1 ? `${c.south.map((f) => bare(s, f)).join('·')} 연합군` : nameOf(s, lead) },
+    setpiece: { id: 'cliffs', title: title(c), help: `남군은 동남풍이 불면 화공으로 선단을 무너뜨리고, 강을 건너 북군 총대장을 무너뜨리면 이겨요. ${RIVER.maxDays}일을 버텨도 이겨요. 북군은 남군의 본영을 빼앗으면 이겨요. 물에 서툰 부대는 물 위에서 느리고 공격도 15% 약해요. 불타는 배에는 오를 수 없고, 그 위에 있으면 다쳐요.`, attackerName: nameOf(s, c.north), defenderName: c.south.length > 1 ? `${c.south.map((f) => bare(s, f)).join('·')} 연합군` : nameOf(s, lead) },
+    northAI: role !== 'north',
     river: { windDay: c.windDay, linked: c.linked, defector: c.defector ? brave?.id ?? null : null },
     north: north.map((p) => ({ ...p, naval: naval(p), moraleBonus: c.morale + (c.linked ? 0 : CLIFFS.seasick) })),
     south: south.map((p) => ({ ...p, naval: naval(p), ...(c.arrows && p.type === 'archer' ? { atkMul: CLIFFS.arrowMul } : {}) })),

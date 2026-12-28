@@ -72,7 +72,7 @@ export const TACTICS: Record<TacticId, { name: string; desc: string; enemy: bool
 
 /** 강 위의 싸움 (적벽) */
 export const RIVER = {
-  maxDays: 18,
+  maxDays: 32,
   waterAtk: 0.85, // 물에 서툰 부대가 배 위에서 칠 때
   boat: { naval: 5, other: 4 }, // 수상전에서 배로 하루에 가는 칸 수 (병종과 상관없다)
   cavalryAfloat: 0.8, // 수상전에서 기병이 물 위에서 칠 때
@@ -83,11 +83,30 @@ export const RIVER = {
   defectorRange: 4, // 거짓 항복한 장수
   fireBase: 0.4, // 화공 성공률 = 이 값 + 지력/300 + (거짓 항복·화신·수군)
   burnDays: 2,
-  burnTroops: 0.2, // 불타는 배 위의 부대가 하루에 잃는 병력 (처음 병력 대비)
-  burnMorale: 18,
-  spread: { linked: { down: 0.6, other: 0.25 }, loose: { down: 0.25, other: 0.08 } }, // 하루에 옆 배로 번질 확률 (바람 쪽/나머지)
+  burnTroops: 0.12, // 불타는 배 위의 부대가 하루에 잃는 병력 (처음 병력 대비)
+  burnMorale: 10,
+  spread: { linked: { down: 0.6, other: 0.25 }, loose: { down: 0.4, other: 0.14 } }, // 하루에 옆 배로 번질 확률 (바람 쪽/나머지)
   fearMax: 10, // 배가 타는 날마다 북군 모두가 잃는 사기 (타는 배 수만큼, 최대)
-  goal: 0.65, // 배가 이만큼 타면 북군이 물러난다
+  looseGoal: 0.35, // 흩어진 배는 더디 타는 대신 이만큼만 타도 무너진다
+  goal: 0.65, // 배가 이만큼 타면 선단이 무너진다 (추격 시작)
+  // 이야기의 흐름: 선봉만 건너오는 대치 → 화공 → 달아나는 북군을 추격. 늦으면 북군이 모두 건너온다
+  northUnits: 12, // 북군이 나설 수 있는 부대 수
+  vanguard: 3, // 대치하는 동안 건너오는 선봉
+  reserve: 2, // 총대장 곁을 지키는 부대
+  deckReach: 3, // 대치하는 부대가 제자리에서 이만큼까지 움직여 싸운다
+  campReach: 6, // 추격당하는 부대가 진영에서 이만큼까지 나가 싸운다
+  guardReach: 8, // 남군이 진영에 이만큼 다가오면 배에 있던 부대도 막으러 온다
+  bodyguard: 0.5, // 선단이 무너지기 전에 총대장이 받는 피해 배수
+  assaultAfter: 7, // 바람이 바뀌고 이만큼 지나도록 배가 남아 있으면 총공격
+  sail: 0.6, // 추격과 총공격 때 물 한 칸에 드는 이동력 (양쪽 모두)
+  regroup: 5, // 선단이 무너지고 이만큼 지나면 남은 북군이 총공격
+  shock: 15, // 선단이 무너질 때 북군이 잃는 사기 (총대장은 빼고)
+  rally: 60, // 총공격에 나설 때 추스르는 사기 (이보다 높으면 그대로)
+  regather: 0.7, // 추격을 피한 북군이 총공격 때 되찾는 병사 (잃은 병사 가운데)
+  disarray: 1.25, // 추격당하는 북군이 받는 피해 배수
+  fearFloor: 25, // 배가 타는 것을 보고 떨어지는 사기의 바닥
+  chaseMin: 0.55, // 남군 AI: 병력이 북군의 이만큼은 되어야 추격한다
+  chaseTaste: 500, // 남군 AI가 총대장을 고를 때 더하는 점수
 };
 
 /** 결전 공통 */

@@ -1,7 +1,6 @@
 // 결전 틀: 성을 치는 싸움이 아니라 이야기로 벌어지는 큰 싸움 (적벽대전·관도대전·호로관)
 // 여러 세력·여러 도시의 장수가 한편으로 나서고, 끝나면 병사를 보낸 도시에서 피해를 뺀다.
 import { endBattleTurn, runAI } from '../battle/battle';
-import { BATTLE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import type { RiverPlan } from '../battle/river';
 import type { Officer } from '../data/types';
@@ -54,7 +53,7 @@ export function capTroops(list: RiverPlan[], cap: number): RiverPlan[] {
 export function autoFight(s: GameState) {
   let b = s.battle!;
   const r = { seed: s.seed };
-  for (let i = 0; i < BATTLE.maxDays + 2 && !b.result; i++) {
+  for (let i = 0; i < b.maxDays + 2 && !b.result; i++) {
     b = runAI(b, r, 'attack');
     if (!b.result) b = endBattleTurn(b, r, 'attack');
   }

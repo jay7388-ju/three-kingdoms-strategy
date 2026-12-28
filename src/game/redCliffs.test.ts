@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { endBattleTurn, moveUnit, reachable } from '../battle/battle';
-import { burntShips, fireSpots, fireTargets, fireTiming, onFire, setFire } from '../battle/river';
+import { attackUnit, endBattleTurn, moveUnit, reachable } from '../battle/battle';
+import { burntShips, commanderOf, fireSpots, fireTargets, fireTiming, onFire, setFire } from '../battle/river';
+import { RIVER } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import { SCENARIOS } from '../data/scenarios';
 import { addPact, pactBetween } from './diplomacy';
@@ -126,6 +127,51 @@ describe('적벽대전: 전장', () => {
     const u = b.units.find((x) => x.side === 'attack')!;
     b.river!.fire[(u.y) * b.width + u.x - 1] = 2;
     expect(reachable(b, u).has(`${u.x - 1},${u.y}`)).toBe(false);
+  });
+  it('대치하는 동안 선봉만 건너오고, 나머지 북군은 배와 진영에 머문다', () => {
+    let b = battle({ linked: true });
+    const north = b.units.filter((u) => u.side === 'attack'), south = b.units.filter((u) => u.side === 'defend');
+    expect(north.reduce((n, u) => n + u.troops, 0)).toBeGreaterThan(south.reduce((n, u) => n + u.troops, 0) * 1.5);
+    const r = { seed: 3 };
+    for (let d = 0; d < 5; d++) b = endBattleTurn(b, r, 'defend');
+    expect(b.river!.phase).toBe('standoff');
+    const over = b.units.filter((u) => u.side === 'attack' && !u.routed && u.x > 13);
+    expect(over.length).toBeLessThanOrEqual(RIVER.vanguard);
+    for (const u of over) expect(b.river!.posts![u.id]).toBeUndefined();
+  });
+  it('배를 목표만큼 태워도 싸움은 이어지고, 총대장을 무너뜨려야 이긴다', () => {
+    let b = battle({ linked: true });
+    b.river!.wind = 'se';
+    b.tiles.forEach((t, i) => { if (t === 'ship') b.river!.fire[i] = 2; });
+    b.units = b.units.map((u) => (u.side === 'attack' && u.id !== b.river!.commander ? { ...u, x: 0, y: u.y } : u));
+    b = endBattleTurn(b, { seed: 3 }, 'defend');
+    expect(b.result).toBeNull();
+    expect(b.river).toMatchObject({ phase: 'chase', fallen: true, assaultDay: b.day + RIVER.regroup });
+    const u = b.units.find((x) => x.side === 'defend')!, boss = commanderOf(b)!;
+    expect(boss.officerId).toBe('caocao');
+    Object.assign(u, { x: boss.x + 1, y: boss.y });
+    boss.troops = 1;
+    expect(attackUnit(b, { seed: 1 }, u.id, boss.id).result).toBe('defenderWin');
+  });
+  it('배를 태우지 못하면 북군이 모두 건너온다', () => {
+    let b = battle({ linked: true });
+    b.day = b.river!.assaultDay! - 1;
+    b = endBattleTurn(b, { seed: 3 }, 'defend');
+    expect(b.river!.phase).toBe('assault');
+    const before = b.units.filter((u) => u.side === 'attack' && b.river!.posts![u.id] && u.id !== b.river!.commander);
+    b = endBattleTurn(b, { seed: 3 }, 'defend');
+    for (const u of before) expect(b.units.find((v) => v.id === u.id)!.x).toBeGreaterThan(u.x);
+  });
+  it('조조로 하면 북군은 자리에 묶이지 않는다', () => {
+    const s = upTo(createSolo('cliffs', 'caocao', 'normal', { seed: 5 }), 'cliffs:battle');
+    expect(resolveNotice(s, 0).battle!.river!.posts).toBeUndefined();
+  });
+  it('규칙이 바뀌기 전에 저장한 싸움은 예전처럼 배가 타면 끝난다', () => {
+    const b = battle({ linked: true });
+    const { wind: _w, phase: _p, commander: _c, camp: _k, assaultDay: _a, posts: _o, ...old } = b.river!;
+    b.river = { ...old, wind: 'se' };
+    b.tiles.forEach((t, i) => { if (t === 'ship') b.river!.fire[i] = 2; });
+    expect(endBattleTurn(b, { seed: 3 }, 'defend').result).toBe('defenderWin');
   });
   it('북군이 본영에 들어가면 이긴다', () => {
     const b = battle();
