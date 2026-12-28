@@ -6,6 +6,7 @@ import { runCommand } from '../game/commands';
 import { startExpedition } from '../game/war';
 import { autoBattle } from '../game/ai';
 import { attackStructure, createBattle, estimateDamage, gateFront, keepBlocked, reachable, runAI, structuresFrom, targetsFrom } from './battle';
+import { CASTLE } from './rules';
 import type { BattleState, UnitType } from './types';
 import { structureMax, wallLevel } from '../game/siege';
 
@@ -86,6 +87,22 @@ describe('성벽·성문', () => {
     for (const i of Object.keys(b.fort!.hp)) b.tiles[Number(i)] = 'castle';
     expect(targetsFrom(b, sp)).toHaveLength(1);
     expect(estimateDamage(b, ar, foe)).toBeGreaterThan(through * 1.3);
+  });
+
+  it('주인이 있는 1레벨 도시는 고을 의병이 거들어 수비군이 덜 다친다', () => {
+    const start = (level: number, owned: boolean) => {
+      const s = createGame(scenario, 5);
+      const from = s.cities.find((c) => c.id === 'chenliu')!, to = cityById(s, from.neighbors[0]);
+      Object.assign(from, { troops: 40000, food: 40000 });
+      Object.assign(to, { level, forceId: owned ? 'dongzhuo' : null });
+      const o = s.officers.find((x) => x.cityId === from.id && x.forceId === from.forceId)!;
+      return startExpedition(s, from.id, to.id, [{ officerId: o.id, type: 'spear', troops: 9000 }]).battle!;
+    };
+    expect(start(2, true).fort!.militia).toBeUndefined();
+    expect(start(1, false).fort!.militia).toBeUndefined();
+    const b = start(1, true), foe = b.units.find((u) => u.side === 'defend')!, plain = { ...b, fort: { ...b.fort!, militia: undefined } };
+    expect(b.fort!.militia).toBe(true);
+    expect(estimateDamage(b, b.units[0], foe) / estimateDamage(plain, b.units[0], foe)).toBeCloseTo(CASTLE.militia, 1);
   });
 
   it('성이 뚫리면 성 안 수비군의 이점이 절반으로 준다. 결전은 그대로다', () => {
