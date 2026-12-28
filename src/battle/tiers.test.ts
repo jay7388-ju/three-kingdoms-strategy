@@ -71,7 +71,7 @@ describe('병종 단계의 고유 능력', () => {
     const u = by(n, 'attack-0');
     expect([u.done, u.moved, u.spent]).toEqual([false, false, true]);
     expect(targetsFrom(n, u)).toEqual([]);
-    expect(availableTactics({ ...u, officerId: 'o', intelligence: 99 })).toEqual([]);
+    expect(availableTactics(n, { ...u, officerId: 'o', intelligence: 99 })).toEqual([]);
     expect(duelTargets(n, { ...u, officerId: 'o' })).toEqual([]);
     for (const k of reachable(n, u).keys()) { const [x, y] = k.split(',').map(Number); expect(Math.abs(x - 5) + Math.abs(y - 5)).toBeLessThanOrEqual(TIER.againMove); }
     expect(attackUnit(n, { seed: 1 }, 'attack-0', 'defend-0')).toBe(n);

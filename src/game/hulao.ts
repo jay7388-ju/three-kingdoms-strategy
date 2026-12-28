@@ -35,6 +35,8 @@ export function makeHulao(s: GameState): BattleState | null {
     if (slots > 0) attackers.push(...muster(s, { forceId: f, cities: s.cities.filter((c) => c.forceId === f).map((c) => c.id), slots, land: true, first: ['liubei', 'guanyu', 'zhangfei'] }, 0.7));
   }
   const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang', 'changan'], slots: SETPIECE.defenders, land: true, first: ['lubu'] }, 0.8);
+  // 플레이어가 연합군인데 보낼 군사가 없으면 지휘할 부대가 없으므로 싸움이 열리지 않는다
+  if (league.includes(me) && !attackers.some((p) => p.forceId === me)) return null;
   if (attackers.length < 3 || guards.length < 2 || guards[0].officerId !== 'lubu') return null;
   // 장안에서 온 부대가 앞장선 여포의 부대보다 크지 않게
   for (const g of guards) g.troops = Math.min(g.troops, guards[0].troops);

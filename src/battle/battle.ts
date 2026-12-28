@@ -3,9 +3,9 @@ import { APT_MUL, type Grade, type Ultimate } from '../game/officers';
 import { BOND_RULES } from '../game/bonds';
 import { nextRandom } from '../game/random';
 import { aiRaid, depotDay, reachDepot } from './field';
-import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, TOWER, UNIT_INFO, moveCost } from './rules';
+import { BATTLE, CASTLE, COMMAND, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, TOWER, UNIT_INFO, moveCost } from './rules';
 import type { ArcherTower, BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
-import { aiSpecial } from './tactics';
+import { aiHeal, aiSpecial } from './tactics';
 import { beginSiege, fallBack, fieldBroken, heightMul, marchTogether, pitchedOrder, shouldWithdraw, siteTaste, takeSite } from './pitched';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
 import { aiFire, chaseBonus, campDamage, keepDeck, northOrder, onFire, riverDay, routedFleet, southOrder } from './river';
@@ -398,6 +398,24 @@ function typeMul(a: BattleUnit, d: BattleUnit) {
 export const bondMates = (b: BattleState, u: BattleUnit) =>
   u.bonds?.length ? b.units.filter((o) => !o.routed && o.side === u.side && o.id !== u.id && o.officerId && u.bonds!.includes(o.officerId)) : [];
 
+/** 지력으로 정해지는 책사의 지휘 (0이면 책사가 아니다) */
+export const commandOf = (intelligence: number) => (intelligence < COMMAND.minInt ? 0 : Math.min(COMMAND.max, (intelligence - COMMAND.from) / COMMAND.per));
+/** 책사 부대인가 (부채 표지) */
+export const isAdvisor = (u: BattleUnit) => !!u.officerId && commandOf(u.intelligence) > 0;
+/** 이 장수가 지금 곁의 아군에게 주는 지휘. 혼란에 빠지면 지휘하지 못한다. 결전은 승률을 따로 맞춰 두어 뺀다 */
+export const commandRate = (b: BattleState, u: BattleUnit) => (b.setpiece || !isAdvisor(u) || u.routed || u.confused > 0 ? 0 : commandOf(u.intelligence));
+
+/** 이 부대가 받는 책사의 지휘. 스스로에게는 듣지 않고, 여럿이면 가장 높은 하나만 */
+export function commandFor(b: BattleState, u: BattleUnit): { by: BattleUnit; rate: number } | null {
+  let best: { by: BattleUnit; rate: number } | null = null;
+  for (const o of b.units) {
+    if (o.side !== u.side || o.id === u.id || dist(o, u) > COMMAND.range) continue;
+    const rate = commandRate(b, o);
+    if (rate > (best?.rate ?? 0)) best = { by: o, rate };
+  }
+  return best;
+}
+
 /** 공격군의 화살이 서 있는 성벽·성문을 넘어가는가 */
 function overWall(b: BattleState, a: BattleUnit, d: BattleUnit): boolean {
   if (!b.fort || a.side !== 'attack' || a.type !== 'archer') return false;
@@ -424,7 +442,7 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : campDamage(b, d);
-  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * heightMul(b, a.side) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * heightMul(b, a.side) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1) * (1 + (commandFor(b, a)?.rate ?? 0)));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -692,6 +710,9 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
       }
     }
     if (u.confused > 0) continue;
+    // 치료로 되찾을 병사가 공격으로 줄 피해보다 많으면 치료한다
+    const healed = aiHeal(b, r, u, bestScore);
+    if (healed) { b = healed; continue; }
     if (bestSpot && bestTarget && !(u.intelligence >= 80 && bestScore < 400)) {
       if (bestSpot[0] !== u.x || bestSpot[1] !== u.y) b = moveUnit(b, u.id, bestSpot[0], bestSpot[1]);
       if (b.result) break;

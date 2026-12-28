@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { UnitBadge } from './UnitBadge';
+import { FanBadge, UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateCell, gateFront, inTowerRange, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, towersUp, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, commandFor, commandRate, endBattleTurn, estimateStructure, forecast, gateCell, gateFront, inTowerRange, isAdvisor, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, towersUp, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers } from '../battle/field';
 import { burntShips, commanderOf, fireChance, fireRange, fireSpots, fireTargets, fireTiming, routedFleet, setFire } from '../battle/river';
-import { BATTLE, CASTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
-import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
+import { BATTLE, CASTLE, COMMAND, HEAL, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
+import { availableTactics, estimateFire, healAmount, healsLeft, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
 import { DuelDialog } from './DuelDialog';
@@ -48,6 +48,12 @@ interface Props {
 
 /** 호표기는 공격한 뒤 한 번 더 움직이므로 고른 채로 둔다 */
 const movesAgain = (u: BattleUnit) => u.type === 'cavalry' && (u.tier ?? 1) >= 3;
+
+const pctOf = (v: number) => `${Math.round(v * 100)}%`;
+/** 계략 대상 위에 적을 글: 성공 확률과 효과 */
+const tacticTip = (b: BattleState, u: BattleUnit, id: TacticId, t: BattleUnit) =>
+  id === 'heal' ? `+${healAmount(u, t).toLocaleString()}` : `${pctOf(tacticChance(b, u, id, t))}${id === 'fire' ? ` 약 ${fireLoss(b, u, t).toLocaleString()}` : ''}`;
+const fireLoss = (b: BattleState, u: BattleUnit, t: BattleUnit, rate = 1) => Math.min(t.troops, Math.floor(estimateFire(b, u, t) * rate));
 
 const hex = (c: string | undefined, fallback = 0x8a8178) => (c ? parseInt(c.slice(1), 16) : fallback);
 
@@ -181,7 +187,7 @@ export function BattleScreen({ state, setState }: Props) {
         const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
         for (const t of list) {
           h.special.add(`${t.x},${t.y}`);
-          if (mode.kind === 'tactic') h.tips!.set(`${t.x},${t.y}`, `${Math.round(tacticChance(sel, mode.id, t) * 100)}%`);
+          if (mode.kind === 'tactic') h.tips!.set(`${t.x},${t.y}`, tacticTip(b, sel, mode.id, t));
           if (mode.kind === 'duel') h.tips!.set(`${t.x},${t.y}`, acceptsDuel(sel, t) ? `무력 ${t.war}` : '피할 듯');
         }
         return h;
@@ -194,6 +200,8 @@ export function BattleScreen({ state, setState }: Props) {
       if (!sel.moved && !sel.spent && !showThreat) h.strike = strikeCells(b, sel);
       // 걸어가서 성문을 칠 수 있는 칸을 알려 준다 (이미 문 앞이면 예상 피해와 겹치니 뺀다)
       if (mySide === 'attack' && !sel.moved && !sel.spent && sel.type !== 'catapult' && !gateFront(b).some((c) => c.x === sel.x && c.y === sel.y)) for (const c of gateFront(b)) if (h.move.has(`${c.x},${c.y}`)) h.tips!.set(`${c.x},${c.y}`, '성문 앞');
+      // 책사를 고르면 지금 지휘를 받는 아군을 알려 준다
+      if (commandRate(b, sel) > 0) for (const u of alive(b, mySide)) if (commandFor(b, u)?.by.id === sel.id) h.tips!.set(`${u.x},${u.y}`, `+${pctOf(commandRate(b, sel))}`);
       // 칠 수 있는 곳 위에 예상 피해를 적는다
       for (const t of targetsFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
@@ -342,6 +350,8 @@ export function BattleScreen({ state, setState }: Props) {
     : mode?.kind === 'fire' ? '보라색 칸의 배를 누르면 불을 놓아요'
     : mode?.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요'
     : mode?.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}`
+    : mode?.id === 'fire' ? `보라색 칸의 적에게 화계를 써요. 실패해도 피해의 ${pctOf(BATTLE.fireMiss)}는 들어가요`
+    : mode?.id === 'heal' ? '보라색 칸의 아군이 잃은 병사를 되찾아요. 숫자는 되찾을 병사예요'
     : mode ? `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`
     : sel.spent ? `공격을 마쳤어요. 파란 칸으로 ${TIER.againMove}칸까지 더 움직일 수 있어요. 그대로 있으려면 「대기」를 눌러요`
     : highlight.attack.size > 0 ? '빨간 칸을 누르면 공격해요. 숫자는 예상 피해예요'
@@ -415,10 +425,10 @@ export function BattleScreen({ state, setState }: Props) {
                     {canUndo && undo!.unitId === sel.id && (
                       <button title="방금 한 이동을 되돌려요" onClick={() => { setState({ ...state, battle: undo!.battle }); setUndo(null); setMode(null); }}>↶ 이동 취소</button>
                     )}
-                    {availableTactics(sel).map((id) => (
+                    {availableTactics(b, sel).map((id) => (
                       <button key={id} className={mode?.kind === 'tactic' && mode.id === id ? 'on' : ''} title={TACTICS[id].desc}
                         disabled={tacticTargets(b, sel, id).length === 0}
-                        onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
+                        onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}{id === 'heal' ? ` (${healsLeft(sel)}번)` : ''}</button>
                     ))}
                     {b.river && mySide === 'defend' && sel.officerId && (
                       <button className={mode?.kind === 'fire' ? 'on' : 'fire-ready'} disabled={fireTargets(b, sel).length === 0}
@@ -615,7 +625,7 @@ function SideList({ title, color, units, onPick, sel }: { title: string; color?:
       <ul className="officers">
         {units.map((u) => (
           <li key={u.id} className={`pick ${u.id === sel ? 'on' : ''} ${u.routed ? 'done' : ''}`} onClick={() => !u.routed && onPick(u.id)}>
-            <b>{u.name}{u.id.startsWith('relief') && <small className="relief-tag">지원군</small>}</b>
+            <b>{u.name}{isAdvisor(u) && <> <FanBadge /></>}{u.id.startsWith('relief') && <small className="relief-tag">지원군</small>}</b>
             <span className="st"><UnitBadge type={u.type} /> {tierName(u.type, u.tier)} {u.routed ? '궤멸' : `${u.troops.toLocaleString()} · 사기 ${u.morale}`}</span>
           </li>
         ))}
@@ -627,6 +637,7 @@ function SideList({ title, color, units, onPick, sel }: { title: string; color?:
 function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean }) {
   const enemies = targetsFrom(b, u);
   const mates = bondMates(b, u);
+  const led = commandFor(b, u), leads = commandRate(b, u);
   return (
     <div className="unit-card">
       <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {siteAt(b, u.x, u.y) ? SITE_INFO[siteAt(b, u.x, u.y)!.kind].name : TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
@@ -634,7 +645,10 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       {!b.setpiece && u.troops > BATTLE.massCap && <p>한 부대에 너무 많이 뭉쳤어요. {BATTLE.massCap.toLocaleString()}명을 넘는 병사는 공격 힘을 {Math.round(BATTLE.massOver * 100)}%만 내요</p>}
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)}{isNaval(b) ? ` (물 ${u.naval ? RIVER.boat.naval : RIVER.boat.other})` : ''} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
       {tierPerks(u.type, u.tier).map((p) => <p key={p} className="skills-line">★ {p}</p>)}
-      <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
+      <p>{isAdvisor(u) && <FanBadge />} 지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
+      {leads > 0 && <p className="command-line">책사의 지휘: {COMMAND.range}칸 안의 다른 아군 공격 +{pctOf(leads)}, 적의 계략에 걸릴 확률 −{pctOf(leads)}</p>}
+      {led && <p className="command-line">{led.by.name}의 지휘를 받아 공격 +{pctOf(led.rate)}, 적의 계략에 걸릴 확률 −{pctOf(led.rate)}</p>}
+      {availableTactics(b, u).includes('heal') && <p className="command-line">치료 {healsLeft(u)}/{HEAL.uses}번 남음{mine && healsLeft(u) > 0 && !tacticTargets(b, u, 'heal').length ? ` · ${BATTLE.tacticRange}칸 안에 다친 아군이 있어야 써요` : ''}</p>}
       {isNaval(b) && <p>{u.naval ? '물에 익숙한 부대예요' : `물에 서툴러요 (물 위에서 공격 −${Math.round((1 - RIVER.waterAtk) * 100)}%)`}{u.type === 'cavalry' ? `, 기병은 물 위에서 공격 −${Math.round((1 - RIVER.cavalryAfloat) * 100)}%` : ''}</p>}
       {(u.apt || u.ult) && <p className="skills-line">{u.apt && <>적성 <b className={`apt apt-${u.apt}`}>{u.apt}</b></>}{u.ult && <> · 필살기 <b>{u.ult.name}</b> <small>{u.ultUsed ? '(사용함)' : `— ${ULT_KIND[u.ult.kind].desc}`}</small></>}</p>}
       {mates.length > 0 && <p className="bond-line">인연: {mates.map((m) => m.name).join(', ')} — 함께 싸워 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
@@ -646,8 +660,8 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       {mine && structuresFrom(b, u).map((t) => (
         <p key={'s' + t.i} className="est">→ {STRUCT_NAME[t.kind]} ({structureHp(b, t)}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
       ))}
-      {mine && availableTactics(u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || id === 'rally').slice(0, 3).map((t) => (
-        <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>
+      {mine && availableTactics(b, u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || !TACTICS[id].enemy).slice(0, 3).map((t) => (
+        <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: {id === 'heal' ? `병사 ${healAmount(u, t).toLocaleString()} 회복` : `성공 ${pctOf(tacticChance(b, u, id, t))}`}{id === 'fire' ? ` · 약 ${fireLoss(b, u, t).toLocaleString()} (실패하면 약 ${fireLoss(b, u, t, BATTLE.fireMiss).toLocaleString()})` : ''}</p>
       )))}
       {mine && duelTargets(b, u).map((t) => (
         <p key={'d' + t.id} className="est tac">일기토 → {t.name} (무력 {t.war}){duelHelpers(b, u, t).length ? ` · ${duelHelpers(b, u, t).map((h) => h.name).join(', ')}도 함께` : ''}{acceptsDuel(u, t) ? '' : ' · 피할 것 같아요'}</p>

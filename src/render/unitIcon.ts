@@ -15,6 +15,11 @@ const SHAPE: Record<UnitType, { s?: string; f?: string }> = {
   catapult: { s: 'M2.5 13L13.5 13M8 13L8 8M3.5 11L11.5 5', f: 'M10.6 4.2L12.6 2.2L14.4 4.2L12.4 6.2Z' },
 };
 
+/** 책사 표지: 보랏빛 바탕의 흰 깃털 부채 */
+export const fanIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 0L13 0L16 3L16 13L13 16L3 16L0 13L0 3Z" fill="#6b3a8c"/>'
+  + '<path d="M8 11.5L1.8 6.6Q2.4 4.6 4.2 4Q5.6 2.2 8 2.1Q10.4 2.2 11.8 4Q13.6 4.6 14.2 6.6Z" fill="#ffffff"/>'
+  + '<path d="M8 11L4.2 4M8 11L8 2.1M8 11L11.8 4" fill="none" stroke="#6b3a8c" stroke-width="0.8"/><path d="M8 10.5L8 14.4" fill="none" stroke="#f2c94c" stroke-width="1.8"/></svg>';
+
 export function unitIconSvg(type: UnitType): string {
   const { s, f } = SHAPE[type];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 0L13 0L16 3L16 13L13 16L3 16L0 13L0 3Z" fill="${TYPE_COLOR[type]}"/>`

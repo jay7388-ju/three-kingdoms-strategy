@@ -3,7 +3,8 @@ import { BOND_RULES, partnerIds } from '../game/bonds';
 import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
-import { BATTLE, UNIT_INFO } from '../battle/rules';
+import { commandOf } from '../battle/battle';
+import { BATTLE, COMMAND, HEAL, TACTICS, UNIT_INFO } from '../battle/rules';
 import { enoughUnits, meetAt } from '../battle/pitched';
 import { isWaterCity } from '../battle/maps';
 import { attackRatio } from '../game/ai';
@@ -13,6 +14,8 @@ import { MIN_UNIT_TROOPS, canExpedition, expeditionFoodFor, isEngine, startExped
 import { towerCount } from '../game/cityLevel';
 import { aidSources, canSendAid, RELIEF, reliefSources, type ReliefSource } from '../game/relief';
 import { ARMS, ENGINE_INFO, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierName, tiersOf, wallLevel } from '../game/siege';
+import { FanBadge } from './UnitBadge';
+import { j } from '../game/josa';
 import { NumberInput } from './NumberInput';
 import { SameTroops } from './SameTroops';
 import { evenShare, troopsAfterToggle } from './evenTroops';
@@ -69,6 +72,9 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const helpers = tc ? reliefSources(state, tc) : [];
 
   const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
+
+  const smart = ready.filter((o) => commandOf(o.stats.intelligence) > 0).sort((a, b) => b.stats.intelligence - a.stats.intelligence);
+  const advisor = smart.find((o) => picked[o.id].on), advisable = smart[0];
 
   const upd = (id: string, patch: Partial<{ on: boolean; type: UnitType; troops: number }>) => {
     if ('troops' in patch) setSame(0);
@@ -152,6 +158,8 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
       )}
       <p className="small">출진 병력 {total.toLocaleString()} / {city.troops.toLocaleString()} · 병량 {expeditionFoodFor(city, picks).toLocaleString()} 사용</p>
       {bonded.length > 0 && <p className="small bond-line">인연: {bonded.map((o) => o.name).join(', ')} — 함께 싸우면 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}
+      {advisor && <p className="small command-line"><FanBadge /> 책사 {advisor.name}: 곁 {COMMAND.range}칸 안의 아군 공격 +{Math.round(commandOf(advisor.stats.intelligence) * 100)}%, {TACTICS.heal.name} {HEAL.uses}번</p>}
+      {!advisor && advisable && <p className="small command-line">지력 {COMMAND.minInt} 이상인 {j(advisable.name, '을를')} 데려가면 책사로 곁의 아군을 도와요</p>}
       {why && <p className="warn">{why}</p>}
       <div className="battle-actions">
         <button className="end-turn" disabled={!!why} onClick={() => onStart(startExpedition(state, city.id, target, picks, aids))}>출진!</button>

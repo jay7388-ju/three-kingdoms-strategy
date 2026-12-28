@@ -1,55 +1,74 @@
 import { nextRandom, randInt } from '../game/random';
-import { afloat, alive, checkEnd, damage, earn, isNaval, rout, tileAt } from './battle';
+import { afloat, alive, checkEnd, commandFor, damage, earn, isNaval, rout, tileAt } from './battle';
 import { igniteUnder } from './river';
 import { duelHelpers } from './field';
-import { BATTLE, SETPIECE, TACTICS, type TacticId } from './rules';
+import { BATTLE, HEAL, SETPIECE, TACTICS, type TacticId } from './rules';
 import type { BattleState, BattleUnit, DuelRecord } from './types';
 import { j } from '../game/josa';
 
 type Rng = { seed: number };
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-/** 계략 성공 확률: 지력 차이로 정해진다 */
-export function tacticChance(u: BattleUnit, id: TacticId, t: BattleUnit): number {
+/** 계략 성공 확률: 지력 차이로 정해진다. 책사의 지휘를 받는 적에게는 덜 통한다 */
+export function tacticChance(b: BattleState, u: BattleUnit, id: TacticId, t: BattleUnit): number {
   const bonus = u.skills?.includes('strategist') ? 0.15 : 0;
+  if (id === 'heal') return 1; // 쓰는 횟수가 정해져 있어 늘 통한다
   if (id === 'rally') return Math.min(0.95, 0.5 + u.intelligence / 200 + bonus);
   const base = id === 'fire' ? 0.4 : 0.3;
-  const guard = t.skills?.includes('insight') ? 0.15 : 0;
+  const guard = (t.skills?.includes('insight') ? 0.15 : 0) + (commandFor(b, t)?.rate ?? 0);
   return Math.max(0.05, Math.min(0.9, base + (u.intelligence - t.intelligence) / 100 + bonus - guard));
 }
 
-/** 이 부대가 쓸 수 있는 계략 */
-export function availableTactics(u: BattleUnit): TacticId[] {
+/** 이 부대가 쓸 수 있는 계략. 결전은 승률을 따로 맞춰 두어 치료를 뺀다 */
+export function availableTactics(b: BattleState, u: BattleUnit): TacticId[] {
   if (!u.officerId || u.spent) return [];
-  return (Object.keys(TACTICS) as TacticId[]).filter((id) => u.intelligence >= TACTICS[id].minInt);
+  return (Object.keys(TACTICS) as TacticId[]).filter((id) => u.intelligence >= TACTICS[id].minInt && !(id === 'heal' && b.setpiece));
+}
+
+/** 남은 치료 횟수 */
+export const healsLeft = (u: BattleUnit) => HEAL.uses - (u.heals ?? 0);
+/** 치료로 되찾을 병사 (처음 병력을 넘지 않는다) */
+export function healAmount(u: BattleUnit, t: BattleUnit): number {
+  const min = TACTICS.heal.minInt, k = Math.max(0, Math.min(1, (u.intelligence - min) / (100 - min)));
+  return Math.floor(Math.max(0, t.maxTroops - t.troops) * (HEAL.low + (HEAL.high - HEAL.low) * k));
 }
 
 /** 계략 대상이 될 수 있는 부대 */
 export function tacticTargets(b: BattleState, u: BattleUnit, id: TacticId): BattleUnit[] {
   const enemy = TACTICS[id].enemy;
-  return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= BATTLE.tacticRange);
+  return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= BATTLE.tacticRange
+    && (id !== 'heal' || (healsLeft(u) > 0 && healAmount(u, o) > 0)));
+}
+
+/** 화계가 통했을 때의 예상 피해 (난수 없음). 실패하면 이 가운데 BATTLE.fireMiss만 들어간다 */
+export function estimateFire(b: BattleState, u: BattleUnit, t: BattleUnit): number {
+  const terrain = tileAt(b, t.x, t.y);
+  // 수상전에서는 배에 불이 붙는다
+  const mul = isNaval(b) && afloat(b, t) ? 1.3 : terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
+  return (300 + u.intelligence * 12) * mul * (u.skills?.includes('fireMaster') ? 1.3 : 1);
 }
 
 export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId, targetId: string): BattleState {
   const b = structuredClone(b0);
   const u = b.units.find((v) => v.id === unitId)!;
   const t = b.units.find((v) => v.id === targetId)!;
-  if (u.done || b.result || !availableTactics(u).includes(id) || !tacticTargets(b, u, id).some((x) => x.id === t.id)) return b0;
+  if (u.done || b.result || !availableTactics(b, u).includes(id) || !tacticTargets(b, u, id).some((x) => x.id === t.id)) return b0;
   u.moved = true;
   u.done = true;
   const name = TACTICS[id].name;
-  if (nextRandom(r) >= tacticChance(u, id, t)) {
-    b.log.unshift(`${u.name}의 ${name} → ${t.name}: 실패`);
+  if (nextRandom(r) >= tacticChance(b, u, id, t)) {
     earn(u, 3, { intelligence: 1 });
+    if (id === 'fire') {
+      const loss = Math.min(t.troops, Math.floor(estimateFire(b, u, t) * BATTLE.fireMiss * (0.9 + nextRandom(r) * 0.2)));
+      b.log.unshift(`${u.name}의 화계 → ${t.name}: 크게 번지지 못해 병사 ${loss.toLocaleString()} 피해`);
+      damage(b, r, t, loss, 0);
+      checkEnd(b);
+    } else b.log.unshift(`${u.name}의 ${name} → ${t.name}: 실패`);
     return b;
   }
   earn(u, 10, { intelligence: 2 });
   if (id === 'fire') {
-    const terrain = tileAt(b, t.x, t.y);
-    // 수상전에서는 배에 불이 붙는다
-    const mul = isNaval(b) && afloat(b, t) ? 1.3 : terrain === 'forest' ? 1.5 : terrain === 'ship' ? 1.3 : terrain === 'river' || terrain === 'water' || terrain === 'castle' || terrain === 'keep' ? 0.5 : 1;
-    const fm = u.skills?.includes('fireMaster') ? 1.3 : 1;
-    const loss = Math.min(t.troops, Math.floor((300 + u.intelligence * 12) * mul * fm * (0.9 + nextRandom(r) * 0.2)));
+    const loss = Math.min(t.troops, Math.floor(estimateFire(b, u, t) * (0.9 + nextRandom(r) * 0.2)));
     b.log.unshift(`${u.name}의 화계 → ${t.name}: 불길에 병사 ${loss.toLocaleString()} 피해!`);
     damage(b, r, t, loss, 8);
     if (u.side === 'defend') igniteUnder(b, t);
@@ -58,6 +77,11 @@ export function castTactic(b0: BattleState, r: Rng, unitId: string, id: TacticId
     t.moved = true;
     t.done = true;
     b.log.unshift(`${u.name}의 혼란 → ${t.name}: 부대가 혼란에 빠졌다!`);
+  } else if (id === 'heal') {
+    const back = healAmount(u, t);
+    u.heals = (u.heals ?? 0) + 1;
+    t.troops += back;
+    b.log.unshift(`${u.name}의 치료 → ${t.name}: 병사 ${back.toLocaleString()} 회복`);
   } else {
     const gain = Math.round((10 + Math.floor(u.intelligence / 10)) * (u.skills?.includes('inspire') ? 1.5 : 1));
     t.morale = Math.min(100, t.morale + gain);
@@ -135,6 +159,15 @@ export function duel(b0: BattleState, r: Rng, unitId: string, targetId: string):
   return b;
 }
 
+/** AI: 가장 많이 되찾을 아군을 치료한다. 공격하는 편(attack)이 낫거나 되찾을 병사가 적으면 null */
+export function aiHeal(b: BattleState, r: Rng, u: BattleUnit, attack: number): BattleState | null {
+  if (!availableTactics(b, u).includes('heal')) return null;
+  const list = tacticTargets(b, u, 'heal');
+  if (!list.length) return null;
+  const t = list.reduce((x, y) => (healAmount(u, y) > healAmount(u, x) ? y : x)), back = healAmount(u, t);
+  return back >= HEAL.aiMin && back > attack ? castTactic(b, r, u.id, 'heal', t.id) : null;
+}
+
 /** AI 보조: 공격 대신 쓸 만한 계략이나 일기토가 있으면 실행한다. 아무것도 안 했으면 null */
 export function aiSpecial(b: BattleState, r: Rng, u: BattleUnit): BattleState | null {
   // 일기토: 무력이 크게 앞서면 가끔 신청
@@ -142,13 +175,14 @@ export function aiSpecial(b: BattleState, r: Rng, u: BattleUnit): BattleState | 
     if (u.war + duelHelpers(b, u, t).length * SETPIECE.helperWar >= t.war + 8 && acceptsDuel(u, t) && nextRandom(r) < 0.35) return duel(b, r, u.id, t.id);
   }
   // 계략: 지력이 높으면 성공 확률이 좋은 대상에게
-  for (const id of availableTactics(u)) {
+  for (const id of availableTactics(b, u)) {
+    if (id === 'heal') continue; // aiHeal이 따로 정한다
     if (id === 'rally') {
       const low = tacticTargets(b, u, id).find((t) => t.morale < 45);
       if (low) return castTactic(b, r, u.id, id, low.id);
       continue;
     }
-    const cands = tacticTargets(b, u, id).filter((t) => tacticChance(u, id, t) >= 0.55);
+    const cands = tacticTargets(b, u, id).filter((t) => tacticChance(b, u, id, t) >= 0.55);
     if (!cands.length) continue;
     const t = cands.reduce((x, y) => (y.troops > x.troops ? y : x));
     if (id === 'confuse' && t.confused > 0) continue;

@@ -4,8 +4,9 @@ import type { Scenario } from '../data/types';
 import { executePrisoner, persuadePrisoner, prisonersOf, releasePrisoner } from '../game/prisoners';
 import { cityById, createGame, endTurn, officerById } from '../game/state';
 import { resolveBattle, startExpedition } from '../game/war';
-import { createBattle, endBattleTurn } from './battle';
-import { acceptsDuel, availableTactics, duel, tacticChance, castTactic } from './tactics';
+import { commandFor, createBattle, endBattleTurn, estimateDamage } from './battle';
+import { BATTLE, HEAL } from './rules';
+import { acceptsDuel, availableTactics, duel, estimateFire, healAmount, tacticChance, tacticTargets, castTactic } from './tactics';
 import type { UnitType } from './types';
 
 const scenario = scenarioData as Scenario;
@@ -21,9 +22,9 @@ const field = (a: ReturnType<typeof unit>[], d: ReturnType<typeof unit>[]) => {
 describe('계략', () => {
   it('지력이 낮으면 계략을 못 쓰고, 지력 차이가 성공률을 정한다', () => {
     const b = field([unit('책사', 'archer', { intelligence: 95 }), unit('무장', 'spear', { intelligence: 30 })], [unit('적', 'spear', { intelligence: 40 })]);
-    expect(availableTactics(b.units[1])).toEqual([]);
-    expect(availableTactics(b.units[0])).toContain('fire');
-    expect(tacticChance(b.units[0], 'fire', b.units[2])).toBeGreaterThan(0.8);
+    expect(availableTactics(b, b.units[1])).toEqual([]);
+    expect(availableTactics(b, b.units[0])).toContain('fire');
+    expect(tacticChance(b, b.units[0], 'fire', b.units[2])).toBeGreaterThan(0.8);
   });
   it('화계는 병력을 깎고, 혼란에 빠진 부대는 이틀 동안 못 움직인다', () => {
     let hits = 0;
@@ -43,6 +44,61 @@ describe('계략', () => {
     expect(b.units[1].done).toBe(true);
     b = endBattleTurn(b, r, 'attack');
     expect(b.units[1].confused).toBe(0);
+  });
+});
+
+describe('책사', () => {
+  const team = () => field([unit('책사', 'archer', { intelligence: 100 }), unit('무장', 'spear', { intelligence: 30 })], [unit('적', 'archer', { intelligence: 90 })]);
+  it('곁의 다른 아군만 지휘하고, 멀거나 혼란에 빠지거나 결전이면 끊긴다', () => {
+    const b = team(), [a, m, e] = b.units;
+    expect(commandFor(b, m)).toMatchObject({ by: { id: a.id }, rate: 0.1 });
+    expect(commandFor(b, a)).toBeNull();
+    const led = estimateDamage(b, m, e), risk = tacticChance(b, e, 'fire', m);
+    a.x = 9; // 네 칸 넘게 떨어졌다
+    expect(commandFor(b, m)).toBeNull();
+    expect(led / estimateDamage(b, m, e)).toBeCloseTo(1.1, 1);
+    expect(tacticChance(b, e, 'fire', m) - risk).toBeGreaterThanOrEqual(0);
+    a.x = 3;
+    a.confused = 2;
+    expect(commandFor(b, m)).toBeNull();
+    a.confused = 0;
+    b.setpiece = { id: 'hulao', help: '', title: '', attackerName: '', defenderName: '' };
+    expect(commandFor(b, m)).toBeNull();
+    expect(availableTactics(b, a)).not.toContain('heal');
+  });
+  it('책사 곁의 부대에는 적의 계략이 덜 통한다', () => {
+    const b = team(), [a, m, e] = b.units;
+    m.intelligence = 80;
+    const near = tacticChance(b, e, 'fire', m);
+    a.x = 9;
+    expect(tacticChance(b, e, 'fire', m) - near).toBeCloseTo(0.1);
+  });
+  it('화계는 실패해도 피해의 일부가 들어간다', () => {
+    let missed = 0;
+    for (let seed = 1; seed < 30; seed++) {
+      const b = field([unit('책사', 'archer', { intelligence: 60 })], [unit('적', 'spear', { intelligence: 95 })]);
+      const after = castTactic(b, { seed }, 'attack-0', 'fire', 'defend-0');
+      const loss = 5000 - after.units[1].troops, full = estimateFire(b, b.units[0], b.units[1]);
+      if (!after.log[0].includes('크게 번지지 못해')) continue;
+      missed++;
+      expect(loss).toBeGreaterThan(full * BATTLE.fireMiss * 0.85);
+      expect(loss).toBeLessThan(full * BATTLE.fireMiss * 1.15);
+    }
+    expect(missed).toBeGreaterThan(5);
+  });
+  it('치료는 잃은 병사의 일부를 되찾고, 정해진 횟수만 쓴다', () => {
+    let b = team();
+    expect(tacticTargets(b, b.units[0], 'heal')).toEqual([]); // 다친 부대가 없다
+    b.units[1].troops = 1000;
+    expect(healAmount(b.units[0], b.units[1])).toBe(4000 * HEAL.high);
+    for (let i = 0; i < HEAL.uses; i++) {
+      const had = b.units[1].troops;
+      b = castTactic(b, { seed: 1 }, 'attack-0', 'heal', 'attack-1');
+      expect(b.units[1].troops).toBeGreaterThan(had);
+      expect(b.units[1].troops).toBeLessThan(5000);
+      b.units[0].done = false;
+    }
+    expect(castTactic(b, { seed: 1 }, 'attack-0', 'heal', 'attack-1')).toBe(b);
   });
 });
 
