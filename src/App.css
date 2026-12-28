@@ -931,3 +931,21 @@ html, body { overflow-x: clip; }
 .fire-notice.now { background: #a8322d; color: #fff; }
 .battle-actions button.fire-ready:not(:disabled) { background: #a8322d; border-color: #7a1f1b; color: #fff; font-weight: 700; }
 @media (max-width: 900px) { .fire-notice { padding: 4px 12px; font-size: 13px; } .fire-notice b { font-size: 14px; } }
+
+/* 천하의 경계와 반대 연합 */
+.renown { margin: 8px 0; }
+.renown h3 { margin-bottom: 2px; }
+.renown p { margin: 2px 0 6px; }
+.renown-dots { display: inline-flex; gap: 3px; margin: 0 4px; vertical-align: 1px; }
+.renown-dots i { width: 9px; height: 9px; border: 1px solid #2b2520; border-radius: 50%; }
+.renown-dots i.on { background: var(--seal); }
+.renown-omen { color: #a8322d; font-weight: 700; font-size: 13px; }
+.coalition { border: 1px solid #a8322d66; border-left: 4px solid #a8322d; background: #fbf4e3aa; padding: 6px 8px; border-radius: 2px; font-size: 13px; }
+.coalition h4 { margin: 0 0 4px; font-size: 15px; color: #a8322d; }
+.coalition h4 small { color: #6b5b45; font-weight: 400; margin-left: 4px; }
+.coalition-member { display: inline-block; margin-right: 8px; white-space: nowrap; }
+.coalition-member i { display: inline-block; width: 9px; height: 9px; margin-right: 3px; border: 1px solid #2b2520; }
+.unity { display: flex; align-items: center; gap: 6px; }
+.unity-bar { flex: 1; height: 9px; border: 1px solid #2b2520aa; background: #e6d9bd; }
+.unity-bar div { height: 100%; background: #a8322d; }
+.strike { display: block; width: 100%; margin: 6px 0; padding: 6px; background: #a8322d; color: #fff8e8; border: 0; border-radius: 3px; font: inherit; font-weight: 700; cursor: pointer; }

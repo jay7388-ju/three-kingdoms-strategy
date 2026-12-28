@@ -1,6 +1,7 @@
 import type { City, Officer } from '../data/types';
 import { j } from './josa';
 import { BOND_RULES, hasPartnerIn } from './bonds';
+import { activeCoalition, COALITION, inCoalition, leaveByPact, markAsked, refusesEnvoy } from './coalition';
 import { warRival } from './greatWar';
 import { hasSkill } from './growth';
 import { nextRandom, randInt } from './random';
@@ -14,6 +15,7 @@ export interface Pact {
   b: string;
   kind: PactKind;
   marriage?: boolean; // 혼인으로 맺은 동맹
+  coalition?: boolean; // 플레이어에 맞선 연합끼리의 약속 (src/game/coalition.ts)
   until: number; // 이 monthsPlayed가 되면 끝난다
 }
 
@@ -46,12 +48,14 @@ export const DIPLO = {
 export const pactBetween = (s: GameState, a: string | null, b: string | null): Pact | null =>
   (a && b && (s.pacts ?? []).find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))) || null;
 
-export const pactName = (p: Pact) => (p.marriage ? '혼인 동맹' : DIPLO[p.kind].name);
+export const pactName = (p: Pact) => (p.marriage ? '혼인 동맹' : p.coalition ? '연합' : DIPLO[p.kind].name);
 
 /** 서로 공격할 수 있는 사이인가 (약속이 없으면 된다) */
 export const atWar = (s: GameState, a: string | null, b: string | null) => !pactBetween(s, a, b);
 
 export const forceAlive = (s: GameState, id: string) => s.cities.some((c) => c.forceId === id);
+
+export const cityCount = (s: GameState, id: string) => s.cities.filter((c) => c.forceId === id).length;
 
 /** 세력 병력 합계 */
 export const strengthOf = (s: GameState, forceId: string) =>
@@ -77,6 +81,7 @@ export function pactChance(s: GameState, envoy: Officer, targetForceId: string, 
   if (commonThreat(s, me, targetForceId)) p += 0.15;
   if (kind === 'marriage' && pactBetween(s, me, targetForceId)?.kind === 'alliance') p += DIPLO.marriageAllied;
   if (hasSkill(envoy, 'eloquence')) p += 0.1;
+  if (inCoalition(s, targetForceId)) p -= activeCoalition(s)!.unity / COALITION.envoyPenalty; // 결속이 단단할수록 떼어 내기 어렵다
   return Math.max(0.05, Math.min(0.85, p));
 }
 
@@ -107,6 +112,7 @@ export const rumorTargets = (s: GameState, o: Officer): City[] =>
 export const pactTargets = (s: GameState, forceId: string, kind: DealKind) =>
   s.forces.filter((f) => {
     if (f.id === forceId || !forceAlive(s, f.id) || warRival(s, forceId) === f.id) return false; // 관도대전의 맞수와는 맺을 수 없다
+    if (refusesEnvoy(s, f.id)) return false; // 연합의 맹주이거나 이번 달에 이미 사신을 만났다
     const p = pactBetween(s, forceId, f.id);
     return kind === 'marriage' ? !!p && !p.marriage : p?.kind !== kind && p?.kind !== 'alliance';
   });
@@ -124,9 +130,12 @@ export function sendEnvoy(s: GameState, o: Officer, kind: DealKind, targetForceI
   if (!target || !pactTargets(s, o.forceId!, kind).some((f) => f.id === targetForceId)) return { ok: false, message: '그 세력과는 맺을 수 없다' };
   c.gold -= DIPLO[kind].cost;
   const name = DIPLO[kind].name;
-  if (nextRandom(s) < pactChance(s, o, targetForceId, kind)) {
+  const chance = pactChance(s, o, targetForceId, kind);
+  markAsked(s, targetForceId);
+  if (nextRandom(s) < chance) {
     addPact(s, o.forceId!, targetForceId, kind);
-    return { ok: true, message: `${j(o.name, '이가')} ${target.name}과 ${j(name, '을를')} 맺었다! (${DIPLO[kind].months}개월)` };
+    const left = leaveByPact(s, targetForceId);
+    return { ok: true, message: `${j(o.name, '이가')} ${target.name}과 ${j(name, '을를')} 맺었다! (${DIPLO[kind].months}개월)${left}` };
   }
   return { ok: true, message: `${j(target.name, '이가')} ${o.name}의 ${name} 제안을 거절했다` };
 }
@@ -182,6 +191,7 @@ export function answerOffer(state: GameState, from: string, accept: boolean): Ga
   if (accept && forceAlive(s, from)) {
     addPact(s, playerForce(s).id, from, offer.kind);
     s.log = [`${f.name}과 ${j(name, '을를')} 맺었다 (${DIPLO[offer.kind].months}개월)`, ...s.log].slice(0, 80);
+    leaveByPact(s, from);
   } else {
     s.log = [`${f.name}의 ${name} 제안을 거절했다`, ...s.log].slice(0, 80);
   }
@@ -223,13 +233,18 @@ export function aiDiplomacy(s: GameState, forceId: string): string[] {
         news.push(`${f.name}과 ${j(other.name, '이가')} 혼인으로 동맹을 굳혔다`);
       }
     }
-    if (other.isPlayer) {
+    if (other.isPlayer && inCoalition(s, f.id)) {
+      // 연합 세력은 결속이 흔들릴 때만 몰래 휴전을 청한다
+      if (activeCoalition(s)!.unity < COALITION.waver && nextRandom(s) < COALITION.waverOffer) s.offers = [...(s.offers ?? []), { from: f.id, kind: 'truce' }];
+    } else if (other.isPlayer) {
       // 플레이어에게 제안: 플레이어가 만만치 않거나 공동의 적이 있을 때
       if (!pactBetween(s, f.id, me.id) && !(s.offers ?? []).some((o) => o.from === f.id) && nextRandom(s) < DIPLO.aiOfferChance) {
         const respect = strengthOf(s, me.id) >= strengthOf(s, f.id) * 0.7;
         const threat = commonThreat(s, f.id, me.id);
         if (threat || respect) s.offers = [...(s.offers ?? []), { from: f.id, kind: threat && nextRandom(s) < 0.5 ? 'alliance' : 'truce' }];
       }
+    }
+    if (other.isPlayer) {
       // 이간: 접경의 플레이어 장수 중 충성이 아주 높지 않은 장수
       if (atWar(s, f.id, me.id) && nextRandom(s) < DIPLO.aiSowChance) {
         const agents = s.officers.filter((o) => o.forceId === f.id && !o.captiveOf).sort((a, b) => b.stats.intelligence - a.stats.intelligence);

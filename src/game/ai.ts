@@ -4,10 +4,12 @@ import type { City, Officer } from '../data/types';
 import { canCommand, costOf, runCommand, type CommandId } from './commands';
 import { governorOf, governorPool } from './governor';
 import { j } from './josa';
+import { coalitionNeed, strikeTarget } from './coalition';
 import { aiDiplomacy, atWar } from './diplomacy';
 import { WAR_RULES, warRival } from './greatWar';
 import { goldToHarvest } from './market';
 import { nextRandom } from './random';
+import { vsPlayerNeed, warlike } from './renown';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, foodUpkeep, forceOf, isRuler, type GameState } from './state';
 import { canExpedition, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
@@ -153,7 +155,9 @@ export function runAiForces(state: GameState): GameState {
     // 1) 공격 (한 달에 한 번까지)
     const rested = (s.aiNextAttack?.[f.id] ?? 0) <= s.monthsPlayed;
     const rival = warRival(s, f.id); // 관도대전 중이면 맞수를 먼저 노린다
-    if (rested && nextRandom(s) < diff.aggression * (rival ? WAR_RULES.aggression : 1)) {
+    const mood = warlike(s, f.id); // 플레이어가 커질수록 맞닿은 세력이 거세진다
+    const strike = strikeTarget(s, f.id); // 연합군 총공격 달이면 쉬지 않고 플레이어를 친다
+    if (strike || (rested && nextRandom(s) < mood.aggression * (rival ? WAR_RULES.aggression : 1))) {
       let best: { from: City; to: City; ratio: number; officers: Officer[] } | null = null;
       for (const from of cities) {
         const mine = s.officers
@@ -166,9 +170,9 @@ export function runAiForces(state: GameState): GameState {
           const to = cityById(s, n);
           if (to.forceId === f.id || !atWar(s, f.id, to.forceId)) continue;
           const vsPlayer = !!forceOf(s, to.forceId)?.isPlayer;
-          if (vsPlayer && graced) continue;
+          if (vsPlayer ? graced : strike) continue;
           const ratio = attackRatio(s, from, to, go);
-          const need = (vsPlayer ? diff.vsPlayerRatio : RULES.aiAttackRatio) * (!rival ? 1 : to.forceId === rival ? WAR_RULES.rivalNeed : WAR_RULES.otherNeed);
+          const need = (vsPlayer ? vsPlayerNeed(s) : RULES.aiAttackRatio) * (!rival ? 1 : to.forceId === rival ? WAR_RULES.rivalNeed : WAR_RULES.otherNeed) * coalitionNeed(s, f.id, to);
           if (ratio >= need && (!best || ratio / need > best.ratio)) best = { from, to, ratio: ratio / need, officers: go };
         }
       }
@@ -184,7 +188,7 @@ export function runAiForces(state: GameState): GameState {
         if (picks.length >= 2 && e.ram > 0) Object.assign(slots[0], { type: 'ram', troops: MIN_UNIT_TROOPS });
         if (picks.length >= 3 && e.catapult > 0 && wallLevel(best.to) >= 2) Object.assign(slots[1], { type: 'catapult', troops: MIN_UNIT_TROOPS });
         if (picks.length && canExpedition(s, best.from.id, best.to.id, picks) === null) {
-          s.aiNextAttack = { ...s.aiNextAttack, [f.id]: s.monthsPlayed + 1 + diff.aiRest };
+          s.aiNextAttack = { ...s.aiNextAttack, [f.id]: s.monthsPlayed + 1 + mood.rest };
           const target = forceOf(s, best.to.forceId);
           if (target?.isPlayer) {
             // 플레이어 도시: 다음 달 초에 직접 방어 전투를 한다

@@ -4,6 +4,7 @@ import type { City, Officer } from '../data/types';
 import { BOND_RULES, bondsOf, pairKey, swornName } from './bonds';
 import { addPact, borders, forceAlive, pactBetween } from './diplomacy';
 import type { ChoiceResult, EventNotice, HistEvent } from './events';
+import { inCoalition } from './coalition';
 import { WAR_RULES } from './greatWar';
 import { dropItems } from './items';
 import { j } from './josa';
@@ -286,7 +287,8 @@ export const STORY_EVENTS: HistEvent[] = [
   {
     id: 'guandu', scenario: S189, year: 193, month: 1, until: 215,
     when: (s) => rules(s, 'caocao') && rules(s, 'yuanshao') && borders(s, 'caocao', 'yuanshao') && !pactBetween(s, 'caocao', 'yuanshao')?.marriage
-      && citiesOf(s, 'caocao').length >= WAR_RULES.minCities && citiesOf(s, 'yuanshao').length >= WAR_RULES.minCities,
+      && citiesOf(s, 'caocao').length >= WAR_RULES.minCities && citiesOf(s, 'yuanshao').length >= WAR_RULES.minCities
+      && !(inCoalition(s, 'caocao') && inCoalition(s, 'yuanshao')), // 함께 연합에 든 동안은 싸우지 않는다
     run: (s) => {
       const me = playerForce(s).id;
       const base = { eventId: 'guandu', title: '관도대전', scene: { bg: 'camp' as const, who: ['caocao', 'yuanshao'] } };

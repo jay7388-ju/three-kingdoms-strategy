@@ -4,7 +4,9 @@ import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
 import { COMMANDS } from '../game/commands';
+import { COALITION } from '../game/coalition';
 import { DIPLO } from '../game/diplomacy';
+import { RENOWN } from '../game/renown';
 import { GOVERNOR } from '../game/governor';
 import { GROWTH, SKILLS } from '../game/growth';
 import { ITEM_RULES } from '../game/items';
@@ -326,6 +328,22 @@ export const HELP: HelpTopic[] = [
         ],
       },
       { h: '적을 흔들기', items: [{ t: '이간', d: `이웃한 적 도시 장수의 충성을 떨어뜨려요 (금 ${DIPLO.sowCost}). 충성이 낮은 장수에게 잘 통해요.` }, { t: '유언비어', d: `이웃한 적 도시의 훈련도와 금을 깎아요 (금 ${DIPLO.rumorCost}). 치기 전에 쓰면 좋아요.` }] },
+      {
+        h: '천하의 경계', items: [
+          { d: '우리 도시가 늘수록 적이 단계별로 거세져요. 맞닿은 적 도시에 병사가 더 모이고, 더 자주 더 과감하게 쳐들어와요. 처음에 고른 난이도 위에 얹혀요.' },
+          ...RENOWN.slice(1).map((r) => ({ t: r.name, d: `온 도시의 ${Math.round(r.share * 100)}%부터. 맞닿은 적 도시마다 달마다 병사 +${r.troops.toLocaleString()}` })),
+          { t: '큰 세력으로 시작하면', d: '처음 도시 수보다 더 늘려야 단계가 올라요. 정확한 수는 천하 정세의 「천하의 경계」에 나와요.' },
+          { t: '약해지면', d: '도시를 잃으면 단계가 바로 내려가요. 병력이 가장 센 적보다 적을 때도 한 단계 낮아져요.' },
+        ],
+      },
+      {
+        h: '반대 연합', items: [
+          { t: '결성', d: `경계가 「공포」에 이르고 도시가 가장 많으면, 조짐이 보인 뒤 ${COALITION.omenMonths}달 만에 다른 세력들이 맹주를 세워 뭉쳐요. 예물을 돌려 ${COALITION.giftMonths}달쯤 미룰 수 있어요.` },
+          { t: '들어가지 않는 세력', d: '우리와 동맹이나 혼인을 맺은 세력이에요. 휴전은 깨져요.' },
+          { t: '총공격', d: `${COALITION.gap}달쯤마다 한 도시를 정해 함께 쳐들어와요. 한 달 전에 어디를 노리는지 알려 줘요.` },
+          { t: '무너뜨리기', d: `쳐들어온 적을 물리치거나 연합의 도시를 빼앗으면 결속이 떨어져요. 맹주의 도시는 더 크게 떨어져요. 휴전이나 동맹을 맺은 세력은 연합에서 빠져요. 결속이 0이 되거나 ${COALITION.months / 12}년이 지나면 흩어지고 장수들의 충성이 ${COALITION.loyaltyReward} 올라요.` },
+        ],
+      },
     ],
   },
   {
