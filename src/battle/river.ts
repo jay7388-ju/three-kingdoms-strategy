@@ -12,29 +12,29 @@ const xy = (b: BattleState, i: number) => ({ x: i % b.width, y: Math.floor(i / b
 export type RiverPlan = UnitPlan & Pick<BattleUnit, 'forceId' | 'homeCityId' | 'naval' | 'atkMul'> & { moraleBonus?: number };
 
 /** 자리: 북군은 배 위, 남군은 나루와 본영 */
-const NORTH_SPOTS = [[10, 9], [10, 6], [10, 12], [9, 8], [9, 10], [9, 4]];
-const SOUTH_SPOTS = [[19, 9], [19, 4], [19, 13], [22, 9], [20, 6], [20, 11]];
+const NORTH_SPOTS = [[13, 11], [13, 7], [13, 15], [12, 10], [12, 12], [12, 5], [11, 8], [11, 11], [11, 14], [12, 17]];
+const SOUTH_SPOTS = [[23, 9], [23, 4], [23, 13], [26, 11], [23, 18], [24, 11], [24, 6], [24, 15]];
 
-/** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 셋)과 본영 */
+/** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 넷)과 본영 */
 export function riverField(linked: boolean): { tiles: Terrain[]; keep: { x: number; y: number } } {
   const { width: W, height: H } = SETPIECE;
   const tiles: Terrain[] = Array(W * H).fill('water');
   const set = (x: number, y: number, t: Terrain) => { tiles[y * W + x] = t; };
-  const landings = [4, 9, 13];
+  const landings = [4, 9, 13, 18];
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x <= 3; x++) set(x, y, x >= 2 && (y < 3 || y > 14) ? 'forest' : 'plain');
-    for (let x = 6; x <= 10; x++) {
-      const corner = (x === 6 || x === 10) && (y === 2 || y === 15);
-      if (y >= 2 && y <= 15 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
+    for (let x = 0; x <= 4; x++) set(x, y, x >= 3 && (y < 4 || y > 17) ? 'forest' : 'plain');
+    for (let x = 8; x <= 13; x++) {
+      const corner = (x === 8 || x === 13) && (y === 2 || y === 19);
+      if (y >= 2 && y <= 19 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
     }
     // 남안: 물가는 절벽이고 나루로만 오른다
-    set(18, y, landings.includes(y) ? 'plain' : 'mountain');
-    for (let x = 19; x < W; x++) set(x, y, 'plain');
+    set(22, y, landings.includes(y) ? 'plain' : 'mountain');
+    for (let x = 23; x < W; x++) set(x, y, 'plain');
   }
-  for (const [x, y] of [[19, 0], [20, 0], [21, 1], [24, 1], [19, 6], [21, 15], [19, 17], [20, 17], [25, 17], [24, 16], [25, 12], [23, 4]]) set(x, y, 'forest');
-  for (const [x, y] of [[20, 7], [20, 12], [25, 5], [19, 11], [22, 13], [22, 3]]) set(x, y, 'hill');
+  for (const [x, y] of [[23, 0], [24, 0], [25, 1], [29, 1], [23, 7], [25, 19], [23, 21], [24, 21], [31, 21], [30, 20], [30, 14], [28, 5], [27, 17]]) set(x, y, 'forest');
+  for (const [x, y] of [[24, 8], [24, 14], [30, 6], [23, 11], [26, 16], [26, 4], [29, 11]]) set(x, y, 'hill');
   for (const [x, y] of NORTH_SPOTS) set(x, y, 'ship'); // 북군은 모두 배 위에서 시작한다
-  const keep = { x: 22, y: 9 };
+  const keep = { x: 26, y: 11 };
   set(keep.x, keep.y, 'keep');
   return { tiles, keep };
 }

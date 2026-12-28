@@ -15,9 +15,9 @@ export const gradeOf = (total: number): Grade => GRADE_AT.find(([, at]) => total
 
 /** 맹장전: 난이도 '어려움'에 더해 적의 병사를 이만큼 곱한다 */
 export const ELITE: Record<SoloId, { base: number } & Record<string, number>> = {
-  cliffs: { base: 1.05 },
-  guandu: { base: 1.04, yuanshao: 1.07 },
-  hulao: { base: 1.08, liubei: 1.03 }, // 유비로 하면 삼형제의 군사가 적어 조금만 올린다
+  cliffs: { base: 1.04 },
+  guandu: { base: 1.04, yuanshao: 1.03 },
+  hulao: { base: 1.05, liubei: 1.03 }, // 유비로 하면 삼형제의 군사가 적어 조금만 올린다
 };
 
 const sideOf = (s: GameState, b: BattleState): Side => (b.attackerForceId === playerForce(s).id ? 'attack' : 'defend');

@@ -11,7 +11,7 @@ const rows = (cells: number[], w: number) => [...new Set(cells.map((i) => Math.f
 
 describe('전장 그림: 여울 자리', () => {
   it('관도의 여울 여섯 줄을 모두 찾는다', () => {
-    expect(rows(fordCells(guanduField().tiles, SETPIECE.width, SETPIECE.height), SETPIECE.width)).toEqual([2, 6, 9, 12, 16, 17]);
+    expect(rows(fordCells(guanduField().tiles, SETPIECE.width, SETPIECE.height), SETPIECE.width)).toEqual([3, 7, 11, 15, 20, 21]);
   });
 
   it('여울은 언제나 지나갈 수 있는 평지이고, 강이 없는 도시에는 없다', () => {

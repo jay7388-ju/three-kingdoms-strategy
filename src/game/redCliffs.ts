@@ -2,6 +2,7 @@
 // 208년의 조조만이 아니라, 북쪽을 통일한 세력이 장강까지 내려오면 어느 판에서나 벌어진다.
 import { isSailor, RIVER_FORCES } from './war';
 import { burntShips, createRiverBattle } from '../battle/river';
+import { SETPIECE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import type { Officer } from '../data/types';
 import { addPact, forceAlive, pactBetween } from './diplomacy';
@@ -39,8 +40,8 @@ export const CLIFFS = {
   seasick: -6,
   /** 북군 병력 상한 (남군의 몇 배까지) */
   ratio: {
-    south: { easy: 1.11, normal: 1.22, hard: 1.28 }, // 플레이어가 남군
-    north: { easy: 1.36, normal: 1.3, hard: 1.24 }, // 플레이어가 북군
+    south: { easy: 0.95, normal: 1.1, hard: 1.21 }, // 플레이어가 남군
+    north: { easy: 1.3, normal: 1.19, hard: 1.13 }, // 플레이어가 북군
   } as Record<'south' | 'north', Record<Difficulty, number>>,
   slack: 0.2, // 남군이 군사를 많이 모았으면 이 비율을 이만큼까지 낮출 수 있다
 };
@@ -288,10 +289,10 @@ function eve(s: GameState, c: Cliffs, role: 'north' | 'south'): EventNotice {
 // ── 결전 ──
 export function makeCliffsBattle(s: GameState, c: Cliffs): BattleState | null {
   const role = roleOf(s, c);
-  const each = c.south.length > 1 ? 3 : 5;
+  const each = SETPIECE.defenders / (c.south.length > 1 ? 2 : 1);
   const brave = bravo(s, c);
   let south = c.south.flatMap((f) => muster(s, { forceId: f, cities: southCities(s, c, f), slots: each, first: brave && c.defector ? [brave.id] : [] }));
-  let north = muster(s, { forceId: c.north, cities: near(s, c.base, c.north, 2), slots: 6, first: [forceOf(s, c.north)!.rulerId] }, 0.9);
+  let north = muster(s, { forceId: c.north, cities: near(s, c.base, c.north, 2), slots: SETPIECE.attackers, first: [forceOf(s, c.north)!.rulerId] }, 0.9);
   const total = (l: typeof south) => l.reduce((a, p) => a + p.troops, 0);
   if (total(south) < 2000 || total(north) < 2000) return null;
   const ratio = CLIFFS.ratio[role ?? 'south'][s.difficulty ?? 'normal'];

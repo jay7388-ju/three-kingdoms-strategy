@@ -1,5 +1,6 @@
 // 호로관 전투: 반동탁연합(190년 1월) 다음 달, 관문을 막아선 여포와 싸운다
 import { createFieldBattle, hulaoField, type FieldPlan } from '../battle/field';
+import { SETPIECE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import { forceAlive } from './diplomacy';
 import type { HistEvent } from './events';
@@ -13,8 +14,8 @@ export const HULAO = {
   gate: 230,
   wall: 1500,
   /** 연합군은 동탁군의 몇 배까지 */
-  ratio: { coalition: { easy: 1.1, normal: 0.99, hard: 0.96 }, dongzhuo: { easy: 1, normal: 1.08, hard: 1.2 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
-  soloDefend: { easy: 0.81, normal: 0.86, hard: 0.98 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
+  ratio: { coalition: { easy: 0.98, normal: 0.87, hard: 0.85 }, dongzhuo: { easy: 0.74, normal: 0.8, hard: 0.85 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
+  soloDefend: { easy: 0.71, normal: 0.745, hard: 0.8 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
 };
 const LEAGUE = ['liubei', 'caocao', 'sunjian', 'yuanshao', 'gongsunzan', 'yuanshu', 'taoqian'];
 const officer = (s: GameState, id: string) => s.officers.find((o) => o.id === id);
@@ -27,10 +28,10 @@ export function makeHulao(s: GameState): BattleState | null {
   const order = [...new Set([...(league.includes('liubei') ? ['liubei'] : []), ...(league.includes(me) ? [me] : []), ...league])];
   const attackers: FieldPlan[] = [];
   for (const f of order) {
-    const slots = Math.min(6 - attackers.length, f === 'liubei' ? 3 : f === me ? 2 : 1);
+    const slots = Math.min(SETPIECE.attackers - attackers.length, f === 'liubei' ? 3 : f === me ? 2 : 1);
     if (slots > 0) attackers.push(...muster(s, { forceId: f, cities: s.cities.filter((c) => c.forceId === f).map((c) => c.id), slots, land: true, first: ['liubei', 'guanyu', 'zhangfei'] }, 0.7));
   }
-  const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang'], slots: 5, land: true, first: ['lubu'] }, 0.8);
+  const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang', 'changan'], slots: SETPIECE.defenders, land: true, first: ['lubu'] }, 0.8);
   if (attackers.length < 3 || guards.length < 2 || guards[0].officerId !== 'lubu') return null;
   const total = (l: FieldPlan[]) => l.reduce((a, p) => a + p.troops, 0);
   const ratio = (s.solo && me === 'dongzhuo' ? HULAO.soloDefend : HULAO.ratio[me === 'dongzhuo' ? 'dongzhuo' : 'coalition'])[s.difficulty ?? 'normal'];

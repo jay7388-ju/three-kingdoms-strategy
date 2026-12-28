@@ -87,8 +87,10 @@ export const RIVER = {
 
 /** 결전 공통 */
 export const SETPIECE = {
-  width: 26, // 큰 싸움답게 보통 전장(20×15)보다 넓다
-  height: 18,
+  width: 32, // 큰 싸움답게 보통 전장(20×15)보다 넓다
+  height: 22,
+  attackers: 10, // 나설 수 있는 부대 수 (장수나 병사가 모자라면 줄어든다)
+  defenders: 8,
   championFall: 20, // 으뜸 장수가 무너질 때 그편이 잃는 사기
   championGuard: 0.45, // 으뜸 장수가 받는 병사 피해 배수 (일기토는 그대로)
   helperWar: 7, // 함께 에워싼 의형제 한 명마다 일기토 무력

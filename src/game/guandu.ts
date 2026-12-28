@@ -1,5 +1,6 @@
 // 관도 결전: 관도대전(story.ts)이 시작되고 두 달 뒤, 조조나 원소로 하면 직접 싸운다
 import { createFieldBattle, DEPOT, guanduField } from '../battle/field';
+import { SETPIECE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import type { HistEvent } from './events';
 import { WAR_RULES } from './greatWar';
@@ -15,9 +16,9 @@ export const GUANDU = {
   elite: 1.1, // 조조의 정예: 공격 배수
   guard: 2500, // 오소를 지키는 군사
   /** 원소군은 조조군의 몇 배까지 */
-  ratio: { caocao: { easy: 1.18, normal: 1.26, hard: 1.36 }, yuanshao: { easy: 1.26, normal: 1.16, hard: 1.11 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  ratio: { caocao: { easy: 0.8, normal: 0.88, hard: 0.93 }, yuanshao: { easy: 1.1, normal: 1.02, hard: 0.97 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
   /** 단판: 양쪽 군사가 꽉 찬 채로 만나므로 따로 맞춘다 */
-  soloRatio: { caocao: { easy: 1, normal: 1.01, hard: 1.04 }, yuanshao: { easy: 1.13, normal: 1.09, hard: 1.06 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  soloRatio: { caocao: { easy: 1.17, normal: 1.21, hard: 1.26 }, yuanshao: { easy: 1.31, normal: 1.25, hard: 1.21 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
 };
 type Rival = 'caocao' | 'yuanshao';
 
@@ -30,8 +31,10 @@ function camps(s: GameState, f: Rival): string[] {
 export function makeGuandu(s: GameState): BattleState | null {
   const yc = camps(s, 'yuanshao'), cc = camps(s, 'caocao');
   if (!yc.length || !cc.length) return null;
-  let yuan = muster(s, { forceId: 'yuanshao', cities: yc, slots: 6, land: true, first: ['yanliang', 'wenchou'] }, 0.85);
-  let cao = muster(s, { forceId: 'caocao', cities: cc, slots: 5, land: true, first: ['caocao'] });
+  let yuan = muster(s, { forceId: 'yuanshao', cities: yc, slots: SETPIECE.attackers, land: true, first: ['yanliang', 'wenchou'] }, 0.85);
+  let cao = muster(s, { forceId: 'caocao', cities: cc, slots: SETPIECE.defenders, land: true, first: ['caocao'] });
+  // 단판: 장수 명단에 없는 원소의 부장들도 한 부대씩 이끈다
+  if (s.solo && yuan.length) for (const name of ['고람', '한맹']) yuan.push({ officerId: null, name, type: 'spear', troops: yuan[0].troops, leadership: 72, war: 74, intelligence: 45, training: 65, forceId: 'yuanshao' });
   if (yuan.length < 2 || cao.length < 2) return null;
   const me = playerForce(s).id as Rival;
   const total = (l: typeof cao) => l.reduce((a, p) => a + p.troops, 0);
