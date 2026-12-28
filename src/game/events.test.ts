@@ -35,6 +35,17 @@ describe('시나리오 데이터', () => {
 });
 
 describe('역사 사건', () => {
+  it('도겸이 죽으면 서주는 유비에게 넘어가지만, 내가 도겸이면 후계자가 잇는다', () => {
+    for (const me of ['taoqian', 'caocao']) {
+      const s0 = at(createGame(s189, 1, 'normal', me), 194, 12);
+      for (const n of cityById(s0, 'xiaopei').neighbors) if (cityById(s0, n).forceId !== 'taoqian') cityById(s0, n).forceId = 'liubei';
+      s0.firedEvents = ['coalition', 'move-capital', 'sunjian-death', 'lianhuan'];
+      const s = checkOutcome(runEvents(s0));
+      expect(s.officers.some((o) => o.id === 'taoqian')).toBe(false);
+      expect(cityById(s, 'xiapi').forceId).toBe(me === 'taoqian' ? 'taoqian' : 'liubei');
+      if (me === 'taoqian') { expect(s.outcome).toBeFalsy(); expect(s.officers.find((o) => o.id === playerForce(s).rulerId)?.forceId).toBe('taoqian'); }
+    }
+  });
   it('190년 1월 반동탁연합: 제후끼리 동맹, 동탁과는 아니다', () => {
     const s = runEvents(at(createGame(s189, 1), 190, 1));
     expect(atWar(s, 'caocao', 'yuanshao')).toBe(false);
