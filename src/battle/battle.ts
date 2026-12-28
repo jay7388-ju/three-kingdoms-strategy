@@ -6,6 +6,7 @@ import { aiRaid, depotDay, reachDepot } from './field';
 import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, TOWER, UNIT_INFO, moveCost } from './rules';
 import type { ArcherTower, BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
+import { beginSiege, fallBack, fieldBroken, heightMul, marchTogether, pitchedOrder, shouldWithdraw, siteTaste, takeSite } from './pitched';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
 import { aiFire, chaseBonus, campDamage, keepDeck, northOrder, onFire, riverDay, routedFleet, southOrder } from './river';
 import { j } from '../game/josa';
@@ -422,7 +423,7 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : campDamage(b, d);
-  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * heightMul(b, a.side) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
@@ -493,11 +494,12 @@ export function moveUnit(b0: BattleState, unitId: string, x: number, y: number):
   u.y = y;
   u.moved = true;
   if (u.spent) u.done = true; // 호표기의 공격 뒤 이동
-  if (u.side === 'attack' && x === b.keep.x && y === b.keep.y) {
+  if (u.side === 'attack' && !b.pitched && x === b.keep.x && y === b.keep.y) {
     b.log.unshift(`${u.name} 부대가 ${b.setpiece ? '본영' : '본성'}을 점령했다!`);
     b.result = 'attackerWin';
   }
   reachDepot(b, u);
+  takeSite(b, u);
   return b;
 }
 
@@ -567,6 +569,10 @@ export function checkEnd(b: BattleState) {
     b.log.unshift(`북군 총대장 ${boss.name}의 부대가 무너졌다. 북군이 모두 달아난다!`);
     return;
   }
+  if (b.pitched) {
+    if (!alive(b, 'attack').length || !alive(b, 'defend').length) fieldBroken(b);
+    return;
+  }
   if (alive(b, 'attack').length === 0) {
     b.result = 'defenderWin';
     b.log.unshift('공격군이 모두 무너졌다');
@@ -580,7 +586,7 @@ export function checkEnd(b: BattleState) {
 const guardReach = (b: BattleState) => (b.setpiece ? 4 : CASTLE.guard);
 
 /** AI 부대가 따를 명령 (없으면 공격군은 본영으로, 수비군은 본영 둘레를 지킨다) */
-const aiOrder = (b: BattleState, u: BattleUnit) => (u.side === 'attack' ? northOrder(b, u) : southOrder(b, u) ?? orderFor(b, u));
+const aiOrder = (b: BattleState, u: BattleUnit) => (b.pitched ? pitchedOrder(b, u) : u.side === 'attack' ? northOrder(b, u) : southOrder(b, u) ?? orderFor(b, u));
 
 /** 부대 하나가 움직일 때마다 그때의 전장을 받는다 (화면에서 한 부대씩 보여 줄 때) */
 export type OnStep = (b: BattleState) => void;
@@ -602,7 +608,12 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     }
     tell();
   };
-  if (side === 'defend' && !b.setpiece && alive(b, 'defend').length && alive(b, 'attack').length) {
+  if (side === 'defend' && b.pitched && shouldWithdraw(b)) {
+    b = structuredClone(b);
+    fallBack(b, '수비군이 성으로 물러났다');
+    if (b.result) { onStep?.(b); return b; }
+  }
+  if (side === 'defend' && !b.setpiece && !b.pitched && alive(b, 'defend').length && alive(b, 'attack').length) {
     b = structuredClone(b);
     if (!b.defense) choosePlan(b, r);
     updatePlan(b);
@@ -625,10 +636,11 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
     }
     const enemies = alive(b, side === 'attack' ? 'defend' : 'attack');
     if (!enemies.length) break;
-    const onKeep = u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
+    const onKeep = !b.pitched && u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y;
     const spots = onKeep || u.hold ? new Map([[`${u.x},${u.y}`, 0]]) : reachable(b, u);
     if (onFire(b, u.x, u.y) && spots.size > 1) spots.delete(`${u.x},${u.y}`); // 불타는 배에서 내린다
     keepDeck(b, u, spots);
+    if (b.pitched) marchTogether(b, u, spots);
     const engine = u.type === 'ram' || u.type === 'catapult';
     const blocked = side === 'attack' && keepBlocked(b);
 
@@ -674,7 +686,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
         const dealt = f.first ? f.dealt : estimateDamage(b, moved, t) * shots;
         const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * counterRateOf(b, t) : 0;
         const finish = dealt >= t.troops ? 2000 : 0;
-        const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t) + (side === 'defend' ? chaseBonus(b, t) : 0);
+        const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t) + siteTaste(b, u, x, y) + (side === 'defend' ? chaseBonus(b, t) : 0);
         if (score > bestScore) { bestScore = score; bestSpot = [x, y]; bestTarget = t; }
       }
     }
@@ -742,8 +754,8 @@ function pullBack(b: BattleState, id: string): BattleState {
   const foes = alive(b, u.side === 'attack' ? 'defend' : 'attack');
   const order = aiOrder(b, u);
   const spots = reachable(b, u);
-  if (u.side === 'attack' && spots.has(`${b.keep.x},${b.keep.y}`)) return moveUnit(b, id, b.keep.x, b.keep.y);
-  if (u.hold || (u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y)) return waitUnit(b, id);
+  if (u.side === 'attack' && !b.pitched && spots.has(`${b.keep.x},${b.keep.y}`)) return moveUnit(b, id, b.keep.x, b.keep.y);
+  if (u.hold || (!b.pitched && u.side === 'defend' && u.x === b.keep.x && u.y === b.keep.y)) return waitUnit(b, id);
   let best = { x: u.x, y: u.y }, bestRisk = Infinity;
   for (const [key, cost] of spots) {
     const [x, y] = key.split(',').map(Number), me = { ...u, x, y };
@@ -862,6 +874,13 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side, onStep?
   if (b.river) riverDay(b, r);
   if (b.depot) depotDay(b, r);
   if (b.result) return b;
+  if (b.pitched && b.day > b.pitched.until) {
+    if (b.log[0]?.startsWith('──')) b.log.shift();
+    b.log.unshift(`── ${b.day}일째 ──`);
+    beginSiege(b, '들판에서 승부가 나지 않아 수비군이 성으로 물러났다', true);
+    reliefArrive(b);
+    return b;
+  }
   if (b.day > b.maxDays) {
     b.result = 'defenderWin';
     b.log.unshift(`${b.maxDays}일이 지나 공격군이 물러났다`);

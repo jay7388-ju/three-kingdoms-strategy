@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { City } from '../data/types';
 import type { UnitType } from '../battle/types';
 import { BATTLE, UNIT_INFO } from '../battle/rules';
+import { enoughUnits, meetAt } from '../battle/pitched';
 import { isWaterCity } from '../battle/maps';
 import { attackRatio } from '../game/ai';
 import { atWar } from '../game/diplomacy';
@@ -49,6 +50,12 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
   const tc = state.cities.find((c) => c.id === target);
   const guards = tc ? state.officers.filter((o) => o.cityId === tc.id && o.forceId && o.forceId === tc.forceId && !o.captiveOf && !o.travel) : [];
 
+  // 병력 차를 보면 적이 들판으로 나올지 짐작할 수 있다
+  const lead = [...guards].sort((a, b) => b.stats.leadership - a.stats.leadership)[0];
+  const force = picks.reduce((a, p) => a + (isEngine(p.type) ? 0 : p.troops), 0);
+  const canStand = enoughUnits(Math.min(guards.length, BATTLE.maxUnits), picks.filter((p) => !isEngine(p.type)).length);
+  const meets = !!tc && canStand && force > 0 && tc.troops / force >= meetAt(lead.stats);
+
   const helpers = tc ? reliefSources(state, tc) : [];
 
   const bonded = ready.filter((o) => picked[o.id].on && partnerIds(state, o.id).some((id) => picked[id]?.on));
@@ -81,6 +88,7 @@ export function ExpeditionPanel({ state, city, onStart, onCancel }: Props) {
       </label>
       {tc && <p className="small">수비: 병력 {tc.troops.toLocaleString()}, 장수 {guards.length ? guards.map((o) => o.name).join(', ') : '없음'}<br />
         성: {WALL_LEVELS[wallLevel(tc) - 1].name} (성문 {Math.round(structureMax(tc, 'gate') * (1 - fortDamage(tc)))} · 성벽 {Math.round(structureMax(tc, 'wall') * (1 - fortDamage(tc)))}{towerCount(tc) > 0 && ` · 궁병탑 ${towerCount(tc)}개`}){wallLevel(tc) >= 2 && ' — 충차·발석차가 있으면 수월해요'}{helpers.length > 0 && <><br />지원군: {helpers.map((h) => h.city.name).join(', ')}에서 {helpers[0].day}일째부터 올 수 있어요</>}{isWaterCity(tc.id) && <><br />수상전: 배를 타고 싸워요. 기병은 물 위에서 약하고, 화계가 잘 통해요</>}</p>}
+      {tc && force > 0 && <p className="small">{meets ? <><b>야전이 될 듯해요.</b> 병력 차가 크지 않아 수비군이 성을 나와 맞서요. 크게 이기면 성이 문을 열고, 병기는 이어지는 공성전에서만 써요</> : <><b>공성전이 될 듯해요.</b> {canStand ? '우리 병력이 훨씬 많아 수비군이 성에서 지켜요' : '적의 장수가 우리 부대보다 훨씬 적어 성에서 지켜요'}</>}</p>}
       <SameTroops values={picks.map((p) => p.troops)} available={city.troops} onSet={setAll} />
       {picks.some((p) => p.troops > BATTLE.massCap) && <p className="small">한 부대에서 {BATTLE.massCap.toLocaleString()}명을 넘는 병사는 공격 힘을 {Math.round(BATTLE.massOver * 100)}%만 내요. 장수를 더 데려가 나누면 좋아요</p>}
       <ul className="exp-list">

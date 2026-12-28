@@ -78,6 +78,8 @@ export function layWorks(box: Container, b: BattleState, T: number): boolean {
   const put = (s: Sprite) => box.addChild(s);
   const d = b.depot;
   if (d && (d.known || d.burnt)) put(stand(d.burnt ? PART.depotfire : PART.depot, (d.x + 0.5) * T, (d.y + 1) * T, T * 1.15));
+  // 야전의 거점: 공방 터는 장막, 군량 창고는 곳간 (고지는 언덕 위의 깃발뿐)
+  for (const s of b.pitched?.sites ?? []) if (s.kind !== 'height') put(stand(s.kind === 'granary' ? PART.depot : PART.camp, (s.x + 0.5) * T, (s.y + 1) * T, T * 1.15));
   // 위 칸부터 놓아야 아래 배가 앞에 온다
   b.tiles.forEach((t, i) => {
     if (t !== 'ship') return;

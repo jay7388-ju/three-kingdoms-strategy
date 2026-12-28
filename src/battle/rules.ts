@@ -23,6 +23,33 @@ export const BATTLE = {
   duelRounds: 10,
 };
 
+/** 야전: 수비군이 성을 나와 들판에서 맞서는 싸움 (pitched.ts) */
+export const PITCHED = {
+  width: 26,
+  height: 17,
+  days: 12, // 이날까지 승부가 안 나면 수비군이 성으로 물러난다
+  siegeDays: 25, // 이어지는 공성전의 날수
+  // AI 수비군이 나와 싸우는 병력 비 (수비 ÷ 공격). 용맹한 장수는 적어도, 지략가는 넉넉해야 나온다
+  meet: { usual: 0.6, bold: 0.5, sly: 0.75 },
+  playerMin: 0.5, // 플레이어도 병력이 적의 이만큼은 되어야 나갈 수 있다
+  advise: 0.85, // 책사가 나가 싸우라고 권하는 병력 비
+  outnumber: 2.5, // 공격군 부대 수가 수비군의 이만큼을 넘으면 에워싸이므로 나오지 않는다
+  retreatAt: 0.4, // 들판에서 병력 비가 이보다 낮아지면 AI 수비군이 성으로 물러난다
+  regather: 0.5, // 들판에서 무너진 수비 부대가 성에서 다시 모으는 병사
+  minUnit: 300, // 이보다 적으면 흩어진다
+  yield: 0.35, // 모은 병사가 공격군의 이만큼도 안 되면 성문이 열린다
+  restMorale: 50, // 공성전을 앞두고 추스르는 사기
+  heightAttack: 0.1, // 고지를 쥔 쪽의 공격
+  siteWalls: 0.3, // 공방 터를 빼앗겼을 때 깎이는 성문·성벽 내구도
+  siteMorale: 15, // 군량 창고를 빼앗겼을 때 깎이는 사기
+  lootPerTroop: 0.05, // 들판에서 이긴 수비군이 얻는 병량 (공격군 처음 병사 한 명마다. 가져온 병량의 절반)
+  engageAt: 7, // AI: 적이 이만큼 가까우면 싸우러 나선다
+  marchPace: 4, // AI: 적이 멀 때 하루에 걷는 거리
+  siteTaste: 300, // AI: 거점을 밟으며 싸울 때 더하는 점수
+  siteLean: 0, // AI: 거점이 적보다 이만큼 더 가까워야 거점으로 간다
+  lineAt: 21, // 수비군이 늘어서는 줄 (공격군은 2)
+};
+
 /** 성벽 모서리 밖에 붙여 세운 궁병탑. 개수는 도시 레벨이 정한다 (game/cityLevel.ts의 towerCount) */
 export const TOWER = {
   max: 4, // 성의 네 모서리

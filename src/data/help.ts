@@ -1,5 +1,6 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER } from '../battle/rules';
+import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER, PITCHED } from '../battle/rules';
+import { SITE_INFO } from '../battle/pitched';
 import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
@@ -248,6 +249,16 @@ export const HELP: HelpTopic[] = [
           '배에 탄 부대는 화계 피해가 커요. 작은 배 위에서는 더 많이 다치고, 매어 둔 큰 배나 섬에 오르면 덜 다쳐요.',
           '수비 부대가 셋 이상이면 하나나 둘이 성 앞에 배를 띄우고 맞서요.',
         ),
+      },
+      {
+        h: '야전과 공성전', items: [
+          { t: '언제', d: `수비 병력이 공격 병력의 ${pct(PITCHED.meet.usual)}쯤 되면 수비군이 성을 나와 들판에서 맞서요. 용맹한 장수는 ${pct(PITCHED.meet.bold)}에도 나오고, 지략가는 ${pct(PITCHED.meet.sly)}는 되어야 나와요. 출진 화면에서 미리 볼 수 있어요.` },
+          { t: '우리가 지킬 때', d: `병력이 적의 ${pct(PITCHED.playerMin)} 이상이고 에워싸이지 않을 만큼 장수가 있으면 (다섯 부대에는 둘, 두 부대에는 하나) 야전과 농성 가운데 직접 골라요. 맡긴 도시는 알아서 정해요.` },
+          { t: '끝나면', d: `수비군이 물러나거나 ${PITCHED.days}일이 지나면 남은 부대로 공성전이 이어져요. 남은 수비군이 공격군의 ${pct(PITCHED.yield)}도 안 되면 성이 바로 문을 열고, 이때는 도시 레벨이 떨어지지 않아요.` },
+          { t: '물리치면', d: '들판에서 공격군을 모두 무너뜨린 수비군은 적이 가져온 병량의 절반을 얻고, 성도 상하지 않아요.' },
+          ...Object.values(SITE_INFO).map((x) => ({ t: `거점: ${x.name}`, d: `${x.effect}. 부대가 들어서면 차지하고, 다시 빼앗을 수도 있어요.` })),
+          { t: '병기', d: '충차와 발석차는 들판 뒤에서 기다렸다가 공성전에 나와요.' },
+        ],
       },
       {
         h: '수비군의 방침', items: [
