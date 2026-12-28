@@ -4,7 +4,7 @@ import type { Scenario } from '../data/types';
 import { terrainProfile } from '../data/terrain';
 import { cityById, createGame, officerById } from '../game/state';
 import { canExpedition, resolveBattle, startExpedition } from '../game/war';
-import { attackUnit, createBattle, distanceField, endBattleTurn, estimateDamage, makeField, moveUnit, rangeCells, reachable, runAI, sideTotal, strikeCells, targetsFrom, tileAt } from './battle';
+import { attackUnit, counterRateOf, createBattle, distanceField, endBattleTurn, estimateDamage, forecast, makeField, moveUnit, rangeCells, reachable, runAI, sideTotal, strikeCells, targetsFrom, tileAt } from './battle';
 import { BATTLE } from './rules';
 import type { UnitType } from './types';
 
@@ -158,5 +158,37 @@ describe('양쪽 총 병력', () => {
     expect(sideTotal(bt, 'defend')).toEqual({ troops: 4000, units: 1 });
     bt.units.find((u) => u.name === '나')!.routed = true;
     expect(sideTotal(bt, 'attack')).toEqual({ troops: 5000, units: 1 });
+  });
+});
+
+describe('뭉친 부대와 거듭된 반격', () => {
+  const mk = (atk: number, def: number) => {
+    const bt = createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId: 'xuchang', cityDefense: 0, attackers: [unit('가', 'spear', atk), unit('나', 'spear', atk), unit('다', 'spear', atk)], defenders: [unit('적', 'spear', def)] });
+    bt.tiles.fill('plain');
+    const at = [[9, 7], [10, 6], [10, 8]];
+    bt.units.forEach((u, i) => { [u.x, u.y] = at[i] ?? [10, 7]; });
+    return bt;
+  };
+  const hulao = { id: 'hulao' } as never;
+  it('한 부대에서 1만을 넘는 병사는 힘을 다 내지 못한다. 결전은 그대로다', () => {
+    const dealt = (n: number, set = false) => { const bt = mk(5000, n); if (set) bt.setpiece = hulao; return estimateDamage(bt, bt.units[3], bt.units[0]); };
+    const full = dealt(BATTLE.massCap);
+    expect(dealt(BATTLE.massCap / 2) / full).toBeCloseTo(0.5, 2);
+    expect(dealt(BATTLE.massCap * 2) / full).toBeCloseTo(1 + BATTLE.massOver, 2);
+    expect(dealt(BATTLE.massCap * 2, true) / full).toBeCloseTo(2, 2);
+  });
+  it('같은 날 거듭 맞은 부대는 갈수록 약하게 받아치고, 날이 바뀌면 되살아난다', () => {
+    const bt = mk(5000, 9000), foe = () => b.units[3], r = { seed: 4 };
+    let b = bt;
+    expect(counterRateOf(b, foe())).toBe(BATTLE.counterRate);
+    for (const [i, n] of [[0, 1], [1, 2]]) {
+      const seen = forecast(b, b.units[i], foe()).taken, had = b.units[i].troops;
+      b = attackUnit(b, r, b.units[i].id, foe().id);
+      expect(Math.abs(had - b.units[i].troops - seen) / seen).toBeLessThan(0.15); // 예상 피해도 같은 규칙을 쓴다
+      expect(counterRateOf(b, foe())).toBeCloseTo(BATTLE.counterRate * BATTLE.counterTire ** n);
+    }
+    expect(counterRateOf({ ...b, setpiece: hulao }, foe())).toBe(BATTLE.counterRate);
+    b = endBattleTurn({ ...b, units: b.units.map((u) => ({ ...u, confused: u.side === 'defend' ? 1 : 0 })) }, r, 'attack');
+    expect(foe().countered).toBeUndefined();
   });
 });

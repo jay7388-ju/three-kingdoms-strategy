@@ -10,12 +10,14 @@ import { toughen } from './soloScore';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 export const HULAO = {
-  maxDays: 21,
-  gate: 230,
+  maxDays: 24,
+  gate: 180,
   wall: 1500,
   /** 연합군은 동탁군의 몇 배까지 */
-  ratio: { coalition: { easy: 0.98, normal: 0.87, hard: 0.85 }, dongzhuo: { easy: 0.74, normal: 0.8, hard: 0.85 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
-  soloDefend: { easy: 0.71, normal: 0.745, hard: 0.8 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
+  ratio: { coalition: { easy: 1.05, normal: 0.93, hard: 0.88 }, dongzhuo: { easy: 0.76, normal: 0.86, hard: 0.92 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
+  /** 이끄는 제후마다 장수들의 힘이 달라 비율을 조금 고친다 */
+  lead: { liubei: 0.95, sunjian: 1.17 } as Record<string, number>,
+  soloDefend: { easy: 0.74, normal: 0.82, hard: 0.87 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
 };
 const LEAGUE = ['liubei', 'caocao', 'sunjian', 'yuanshao', 'gongsunzan', 'yuanshu', 'taoqian'];
 const officer = (s: GameState, id: string) => s.officers.find((o) => o.id === id);
@@ -33,8 +35,10 @@ export function makeHulao(s: GameState): BattleState | null {
   }
   const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang', 'changan'], slots: SETPIECE.defenders, land: true, first: ['lubu'] }, 0.8);
   if (attackers.length < 3 || guards.length < 2 || guards[0].officerId !== 'lubu') return null;
+  // 장안에서 온 부대가 앞장선 여포의 부대보다 크지 않게
+  for (const g of guards) g.troops = Math.min(g.troops, guards[0].troops);
   const total = (l: FieldPlan[]) => l.reduce((a, p) => a + p.troops, 0);
-  const ratio = (s.solo && me === 'dongzhuo' ? HULAO.soloDefend : HULAO.ratio[me === 'dongzhuo' ? 'dongzhuo' : 'coalition'])[s.difficulty ?? 'normal'];
+  const ratio = (s.solo && me === 'dongzhuo' ? HULAO.soloDefend : HULAO.ratio[me === 'dongzhuo' ? 'dongzhuo' : 'coalition'])[s.difficulty ?? 'normal'] * (HULAO.lead[me] ?? 1);
   // 먼 길을 온 제후들은 군사가 적다: 수비군도 관문의 좁은 자리에 맞춰 줄인다
   const defenders: FieldPlan[] = capTroops(guards, total(attackers) / (ratio - 0.1));
   const lead = league.includes(me) ? me : attackers[0].forceId!;

@@ -18,7 +18,7 @@ export const GUANDU = {
   /** 원소군은 조조군의 몇 배까지 */
   ratio: { caocao: { easy: 0.8, normal: 0.88, hard: 0.93 }, yuanshao: { easy: 1.1, normal: 1.02, hard: 0.97 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
   /** 단판: 양쪽 군사가 꽉 찬 채로 만나므로 따로 맞춘다 */
-  soloRatio: { caocao: { easy: 1.17, normal: 1.21, hard: 1.26 }, yuanshao: { easy: 1.31, normal: 1.25, hard: 1.21 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  soloRatio: { caocao: { easy: 1.06, normal: 1.1, hard: 1.13 }, yuanshao: { easy: 1.27, normal: 1.24, hard: 1.14 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
 };
 type Rival = 'caocao' | 'yuanshao';
 

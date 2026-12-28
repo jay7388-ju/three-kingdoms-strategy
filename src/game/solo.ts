@@ -32,7 +32,7 @@ export const SOLO: Record<SoloId, SoloDef> = {
       give(s, 'caocao', 44000, ['chenliu', 'puyang', 'xuchang', 'runan', 'luoyang', 'xiaopei', 'xiapi']);
       give(s, 'yuanshao', 60000, ['ye', 'nanpi', 'pingyuan', 'jinyang', 'beiping']);
       give(s, null, 3000, ['changan', 'tianshui']); // 동탁은 이미 없다
-      for (const o of s.officers) if (['zhangliao', 'jiaxu'].includes(o.id)) Object.assign(o, { forceId: 'caocao', cityId: 'xuchang', loyalty: 90 }); // 이때는 조조의 장수다
+      for (const o of s.officers) if (['zhangliao', 'jiaxu'].includes(o.id)) Object.assign(o, { forceId: 'caocao', cityId: 'chenliu', loyalty: 90 }); // 이때는 조조의 장수다
       const held = (f: string) => s.cities.filter((c) => c.forceId === f).map((c) => c.id);
       s.greatWar = { start: 0, side: null, cities: { caocao: held('caocao'), yuanshao: held('yuanshao') } };
       fight(s, 'guandu-battle', forceId === 'caocao' ? '원소의 대군이 관도수 앞까지 밀려왔다. 진영을 굳게 지키며 틈을 기다려야 한다. 원소의 군량이 있는 곳만 알아낸다면 단숨에 뒤집을 수 있다.' : undefined);

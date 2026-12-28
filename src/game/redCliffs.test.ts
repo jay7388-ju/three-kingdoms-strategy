@@ -95,7 +95,7 @@ describe('적벽대전: 전장', () => {
         let b = battle({ linked });
         b.river!.wind = 'se';
         b.units = b.units.filter((u) => u.officerId === 'zhouyu' || u.officerId === 'caocao').map((u) => ({ ...u, ...(u.side === 'attack' ? { x: 0, y: 0, troops: 90000, maxTroops: 90000 } : { ...b.keep }), confused: 99 }));
-        const i = b.tiles.findIndex((t, k) => t === 'ship' && k % b.width === 9 && k > b.width * 7);
+        const i = b.tiles.findIndex((t, k) => t === 'ship' && k % b.width === 11 && k > b.width * 7);
         b.river!.fire[i] = 2;
         const r = { seed };
         for (let d = 0; d < 4 && !b.result; d++) b = endBattleTurn(b, r, 'defend');

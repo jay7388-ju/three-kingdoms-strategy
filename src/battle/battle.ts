@@ -4,7 +4,7 @@ import { BOND_RULES } from '../game/bonds';
 import { nextRandom } from '../game/random';
 import { aiRaid, depotDay, reachDepot } from './field';
 import { BATTLE, CASTLE, RIVER, SETPIECE, STRUCT_HIT, TERRAIN_DEFENSE, TIER, UNIT_INFO, WALL_GUN, moveCost } from './rules';
-import type { BattleState, BattleUnit, Side, Terrain, UnitType } from './types';
+import type { BattleState, BattleUnit, Side, StructureKind, Terrain, UnitType } from './types';
 import { aiSpecial } from './tactics';
 import { choosePlan, orderFor, raidBonus, updatePlan } from './stance';
 import { aiFire, onFire, riverDay } from './river';
@@ -232,17 +232,24 @@ export function targetsFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): Ba
   return b.units.filter((o) => !o.routed && o.side !== u.side && inReach(b, u, x, y, o.x, o.y));
 }
 
-/** 지금 자리에서 칠 수 있는 성문·성벽 칸 (공격군만) */
-export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number; i: number; kind: 'gate' | 'wall' }[] {
+/** 성벽 발석차의 남은 내구도 (부서졌거나 없으면 0) */
+export const gunMax = (b: BattleState) => WALL_GUN.hp[Math.max(0, Math.min(2, (b.fort?.level ?? 1) - 1))];
+export const gunHp = (b: BattleState) => (!b.fort?.gun || b.fort.gun.broken ? 0 : b.fort.gun.hp ?? gunMax(b));
+/** 칠 시설의 남은 내구도 */
+export const structureHp = (b: BattleState, t: { i: number; kind: StructureKind }) => (t.kind === 'gun' ? gunHp(b) : b.fort?.hp[t.i] ?? 0);
+export const STRUCT_NAME: Record<StructureKind, string> = { gate: '성문', wall: '성벽', gun: '성벽 발석차' };
+
+/** 지금 자리에서 칠 수 있는 성문·성벽 칸 (공격군만). 발석차가 선 칸은 발석차부터 친다 */
+export function structuresFrom(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { x: number; y: number; i: number; kind: StructureKind }[] {
   if (!b.fort || u.side !== 'attack' || u.spent) return [];
   const { minRange } = UNIT_INFO[u.type];
   const range = u.type === 'spear' ? 1 : rangeOf(u); // 창으로 성을 부수려면 붙어야 한다
-  const out: { x: number; y: number; i: number; kind: 'gate' | 'wall' }[] = [];
+  const out: { x: number; y: number; i: number; kind: StructureKind }[] = [];
   for (const k of Object.keys(b.fort.hp)) {
     const i = Number(k);
     const sx = i % b.width, sy = Math.floor(i / b.width);
     const d = Math.abs(sx - x) + Math.abs(sy - y);
-    const kind = b.tiles[i] === 'gate' ? 'gate' : 'wall';
+    const kind = b.tiles[i] === 'gate' ? 'gate' : i === b.fort.gun?.at && gunHp(b) > 0 ? 'gun' : 'wall';
     // 성문은 비스듬히 붙어서도 친다. 문 앞 한 칸에만 매달리지 않고 세 부대가 함께 부술 수 있다 (결전은 관문의 좁은 자리에 맞춰 병력을 정해서 뺀다)
     const beside = !b.setpiece && kind === 'gate' && minRange <= 1 && Math.abs(sx - x) === 1 && Math.abs(sy - y) === 1;
     if ((d >= minRange && d <= range) || beside) out.push({ x: sx, y: sy, i, kind });
@@ -261,8 +268,8 @@ export function gateFront(b: BattleState): { x: number; y: number }[] {
   return out;
 }
 
-/** 성문·성벽에 주는 예상 피해 (난수 없음) */
-export function estimateStructure(u: BattleUnit, kind: 'gate' | 'wall'): number {
+/** 성문·성벽·성벽 발석차에 주는 예상 피해 (난수 없음) */
+export function estimateStructure(u: BattleUnit, kind: StructureKind): number {
   const h = STRUCT_HIT[u.type];
   const siege = (u.skills?.includes('siege') ? 1.3 : 1) * aptMul(u);
   if (h.fixed) return Math.round(h[kind] * (0.6 + 0.4 * Math.min(1, u.troops / Math.max(1, u.maxTroops))) * siege);
@@ -277,16 +284,21 @@ export function attackStructure(b0: BattleState, r: Rng, unitId: string, x: numb
   const target = structuresFrom(b, u).find((t) => t.i === i);
   if (u.done || b.result || !target || !b.fort) return b0;
   const dmg = Math.max(1, Math.round(estimateStructure(u, target.kind) * (0.9 + nextRandom(r) * 0.2)));
-  const name = target.kind === 'gate' ? '성문' : '성벽';
+  const name = STRUCT_NAME[target.kind];
+  if (target.kind === 'gun') {
+    const gun = b.fort.gun!, left = Math.max(0, gunHp(b) - dmg);
+    gun.hp = left;
+    gun.broken = left <= 0;
+    b.log.unshift(gun.broken ? `${u.name} 부대가 성벽 위의 발석차를 부쉈다!` : `${u.name} → ${name}: 내구도 ${dmg} 피해 (남은 ${left})`);
+    earn(u, gun.broken ? 8 : 3, { leadership: 1 });
+    endStrike(u);
+    return b;
+  }
   b.fort.hp[i] = Math.max(0, b.fort.hp[i] - dmg);
   if (b.fort.hp[i] <= 0) {
     delete b.fort.hp[i];
     b.tiles[i] = 'castle';
     b.log.unshift(`${j(name, '이가')} 무너졌다!`);
-    if (b.fort.gun?.at === i && !b.fort.gun.broken) {
-      b.fort.gun.broken = true;
-      b.log.unshift('성벽 위의 발석차도 함께 부서졌다!');
-    }
     if (!b.fort.open && !keepBlocked(b)) {
       b.fort.open = true;
       if (!b.setpiece) b.log.unshift('성이 뚫렸다! 성 안의 수비군이 기댈 곳을 잃는다');
@@ -383,6 +395,12 @@ function overWall(b: BattleState, a: BattleUnit, d: BattleUnit): boolean {
 /** 철기병(기병 2단계부터)의 돌격: 제 차례에 멀리 달려와 칠수록 세다 */
 const chargeMul = (a: BattleUnit) => (a.type === 'cavalry' && tierOf(a) >= 2 && !a.done ? 1 + Math.min(TIER.chargeMax, (a.run ?? 0) * TIER.chargePerTile) : 1);
 
+/** 한 부대에 너무 많이 뭉치면 넘는 병사는 다 싸우지 못한다. 결전은 병력을 따로 맞춰 두어 뺀다 */
+const massMul = (b: BattleState, u: BattleUnit) => {
+  const over = u.troops - BATTLE.massCap;
+  return b.setpiece || over <= 0 ? 1 : (BATTLE.massCap + over * BATTLE.massOver) / u.troops;
+};
+
 /** 한 번 치는 예상 피해 (난수 없음) */
 export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): number {
   const ranged = dist(a, d) > 1;
@@ -392,13 +410,22 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
-  return Math.floor(power(a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
   const dmg = Math.min(d.troops, Math.max(1, Math.floor(estimateDamage(b, a, d) * rate * (0.9 + nextRandom(r) * 0.2))));
   damage(b, r, d, dmg, 0);
   return dmg;
+}
+
+/** 지금 이 부대가 되받아칠 때의 피해 배율. 하루에 여러 번 맞으면 지쳐서 갈수록 약하게 받아친다 (결전은 뺀다) */
+export const counterRateOf = (b: BattleState, d: BattleUnit) => BATTLE.counterRate * (b.setpiece ? 1 : BATTLE.counterTire ** (d.countered ?? 0));
+/** 한 번 되받아친다 */
+function counterHit(b: BattleState, r: Rng, d: BattleUnit, a: BattleUnit): number {
+  const n = hit(b, r, d, a, counterRateOf(b, d));
+  d.countered = (d.countered ?? 0) + 1;
+  return n;
 }
 
 /** 장창병(창병 2단계부터)은 달려든 기병을 먼저 찌른다 */
@@ -411,7 +438,7 @@ const shootsTwice = (a: BattleUnit) => a.type === 'archer' && tierOf(a) >= 3;
 
 /** 공격 한 번의 결과를 미리 셈한다: 상대가 잃을 병사, 곁의 적이 함께 잃을 병사, 되받을 피해 (난수 없음) */
 export function forecast(b: BattleState, a: BattleUnit, d: BattleUnit): { dealt: number; sweep: number; taken: number; first: boolean } {
-  const back = (troops: number, morale: number) => Math.min(a.troops, Math.floor(estimateDamage(b, { ...d, troops, morale }, a) * BATTLE.counterRate));
+  const back = (troops: number, morale: number) => Math.min(a.troops, Math.floor(estimateDamage(b, { ...d, troops, morale }, a) * counterRateOf(b, d)));
   const lost = (u: BattleUnit, n: number) => Math.max(0, u.morale - Math.ceil((n / u.maxTroops) * BATTLE.moraleLossPerTroopShare));
   const first = strikesFirst(b, d, a) ? back(d.troops, d.morale) : 0;
   const me = first ? { ...a, troops: a.troops - first, morale: lost(a, first) } : a;
@@ -476,7 +503,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   const d = b.units.find((v) => v.id === targetId)!;
   if (a.done || b.result || !targetsFrom(b, a).some((t) => t.id === d.id)) return b0;
   const before = b.log.length;
-  const first = strikesFirst(b, d, a) ? hit(b, r, d, a, BATTLE.counterRate) : 0;
+  const first = strikesFirst(b, d, a) ? counterHit(b, r, d, a) : 0;
   if (a.routed) {
     earn(d, 8, { war: 1, leadership: 1 });
     logBefore(b, before, `${a.name} → ${d.name}: 창에 먼저 찔려 병사 ${first.toLocaleString()} 잃음`);
@@ -492,7 +519,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   if (beside.length) msg += `, 곁의 ${beside.map((o) => o.name).join('·')}에게 ${beside.reduce((n, o) => n + hit(b, r, a, o, TIER.sweepRate), 0).toLocaleString()}`;
   if (first) msg += `, 먼저 찔려 ${first.toLocaleString()} 잃음`;
   else if (!d.routed && canCounter(b, d, a)) {
-    const back = hit(b, r, d, a, BATTLE.counterRate);
+    const back = counterHit(b, r, d, a);
     msg += `, 반격 ${back.toLocaleString()}`;
   }
   if (!a.routed) a.morale = Math.min(100, a.morale + BATTLE.moraleWinGain);
@@ -620,7 +647,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
         const f = forecast(b, moved, t);
         const shots = shootsTwice(u) ? 1 + TIER.secondShot : 1;
         const dealt = f.first ? f.dealt : estimateDamage(b, moved, t) * shots;
-        const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * BATTLE.counterRate : 0;
+        const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * counterRateOf(b, t) : 0;
         const finish = dealt >= t.troops ? 2000 : 0;
         const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t);
         if (score > bestScore) { bestScore = score; bestSpot = [x, y]; bestTarget = t; }
@@ -757,9 +784,9 @@ function bestStructureHit(b: BattleState, u: BattleUnit, spots: Map<string, numb
     const [x, y] = key.split(',').map(Number);
     for (const t of structuresFrom(b, u, x, y)) {
       // 충차는 성문을 노린다 (성문이 없으면 성벽)
-      if (u.type === 'ram' && t.kind === 'wall' && Object.keys(b.fort!.hp).some((i) => b.tiles[Number(i)] === 'gate')) continue;
+      if (u.type === 'ram' && t.kind !== 'gate' && Object.keys(b.fort!.hp).some((i) => b.tiles[Number(i)] === 'gate')) continue;
       const dmg = estimateStructure(u, t.kind);
-      const score = (dmg / b.fort!.hp[t.i]) * (t.kind === 'gate' ? 2 : 1) - (spots.get(key) ?? 0) * 0.001;
+      const score = Math.min(1, dmg / structureHp(b, t)) * (t.kind === 'gate' ? 2 : t.kind === 'gun' ? WALL_GUN.aiTaste : 1) - (spots.get(key) ?? 0) * 0.001;
       if (score > bestScore) { bestScore = score; best = { x, y, tx: t.x, ty: t.y }; }
     }
   }
@@ -799,6 +826,7 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side, onStep?
     u.moved = false;
     u.done = false;
     delete u.run;
+    delete u.countered;
     delete u.spent;
     if (u.confused > 0) {
       u.confused -= 1;

@@ -3,11 +3,11 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structuresFrom, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunHp, gunMax, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
 import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
-import { RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
+import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
@@ -178,7 +178,7 @@ export function BattleScreen({ state, setState }: Props) {
       }
       for (const t of structuresFrom(b, sel)) {
         h.attack.add(`${t.x},${t.y}`);
-        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(b.fort!.hp[t.i], estimateStructure(sel, t.kind)).toLocaleString()}`);
+        h.tips!.set(`${t.x},${t.y}`, `약 ${Math.min(structureHp(b, t), estimateStructure(sel, t.kind)).toLocaleString()}`);
       }
     }
     return h;
@@ -520,7 +520,7 @@ function FortLine({ b }: { b: BattleState }) {
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
       {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
       {b.fort!.open && !b.setpiece && <><br />성이 뚫려 성 안의 이점이 절반으로 줄었어요</>}
-      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `· ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요`}</>}
+      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `${gunHp(b)} / ${gunMax(b)} · ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요. 발석차가 선 칸을 치면 부서져요`}</>}
     </p>
   );
 }
@@ -548,6 +548,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
     <div className="unit-card">
       <h3>{u.name} <small><UnitBadge type={u.type} /> {tierName(u.type, u.tier)}{(u.tier ?? 1) > 1 ? ` (${u.tier}단계)` : ''} · {TERRAIN_NAME[tileAt(b, u.x, u.y)]}</small></h3>
       <p>병력 {u.troops.toLocaleString()} / {u.maxTroops.toLocaleString()} · 사기 {u.morale} · 훈련 {u.training}</p>
+      {!b.setpiece && u.troops > BATTLE.massCap && <p>한 부대에 너무 많이 뭉쳤어요. {BATTLE.massCap.toLocaleString()}명을 넘는 병사는 공격 힘을 {Math.round(BATTLE.massOver * 100)}%만 내요</p>}
       <p>통솔 {u.leadership} · 무력 {u.war} · 이동 {UNIT_INFO[u.type].move + (u.moveBonus ?? 0)}{isNaval(b) ? ` (물 ${u.naval ? RIVER.boat.naval : RIVER.boat.other})` : ''} · 사거리 {UNIT_INFO[u.type].minRange > 1 ? `${UNIT_INFO[u.type].minRange}~` : ''}{rangeOf(u)}</p>
       {tierPerks(u.type, u.tier).map((p) => <p key={p} className="skills-line">★ {p}</p>)}
       <p>지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
@@ -560,7 +561,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
         return <p key={t.id} className="est">→ {t.name} 공격 시 예상 피해 약 {f.dealt.toLocaleString()}{f.sweep > 0 ? ` · 곁의 적 ${f.sweep.toLocaleString()}` : ''}{f.taken > 0 ? ` · 되받는 피해 ${f.taken.toLocaleString()}` : ''}</p>;
       })}
       {mine && structuresFrom(b, u).map((t) => (
-        <p key={'s' + t.i} className="est">→ {t.kind === 'gate' ? '성문' : '성벽'} ({b.fort!.hp[t.i]}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
+        <p key={'s' + t.i} className="est">→ {STRUCT_NAME[t.kind]} ({structureHp(b, t)}) 칠 때 약 {estimateStructure(u, t.kind)}</p>
       ))}
       {mine && availableTactics(u).flatMap((id) => tacticTargets(b, u, id).filter((t) => t.id !== u.id || id === 'rally').slice(0, 3).map((t) => (
         <p key={id + t.id} className="est tac">{TACTICS[id].name} → {t.name}: 성공 {Math.round(tacticChance(u, id, t) * 100)}%</p>

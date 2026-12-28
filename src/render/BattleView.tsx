@@ -6,7 +6,7 @@ import { loadUnitArt, officerMedal, troopArt } from './unitArt';
 import type { PortraitInput } from './portrait';
 import type { BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
 import { TYPE_COLOR, unitIconSvg } from './unitIcon';
-import { rangeOf } from '../battle/battle';
+import { gunHp, gunMax, rangeOf } from '../battle/battle';
 import { UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { SKY_TINT, type SkyId } from './fieldTheme';
@@ -533,19 +533,22 @@ function drawGun(box: Container, b: BattleState, color: string) {
   const gun = b.fort?.gun;
   if (!gun || gun.broken) return;
   box.position.set((gun.at % b.width + 0.5) * T, (Math.floor(gun.at / b.width) + 1) * T);
+  // 맞은 뒤에는 남은 내구도를 막대로 보인다
+  const bar = new Graphics(), left = gunHp(b) / gunMax(b);
+  if (left < 1) bar.rect(-15, -8, 30, 5).fill({ color: 0x1c1712, alpha: 0.8 }).rect(-14, -7, 28 * left, 3).fill(0xe0a33a);
   const art = getSettings().units === 'art' ? troopArt('catapult', 1, color) : null;
   if (art) {
     const s = new Sprite(smooth(art));
     s.anchor.set(0.5, 0.985);
     s.scale.set(-0.27, 0.27);
     s.position.set(0, -10);
-    box.addChild(s);
+    box.addChild(s, bar);
     return;
   }
   const g = new Graphics();
   g.moveTo(-14, -12).lineTo(14, -12).moveTo(-9, -12).lineTo(0, -32).lineTo(9, -12).stroke({ width: 4, color: 0x6b4a2a });
   g.moveTo(14, -20).lineTo(-14, -42).stroke({ width: 3, color: 0x8a6236 }).circle(-15, -43, 5).fill(0x8f8b82).stroke({ width: 1, color: INK });
-  box.addChild(g);
+  box.addChild(g, bar);
 }
 
 /** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
@@ -586,7 +589,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; gun: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
-  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; gunDay?: number } | null>(null);
+  const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; gunDay?: number; gunHp?: number } | null>(null);
   const textScale = useRef(1);
   const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
   const [zoomed, setZoomed] = useState(false);
@@ -1095,11 +1098,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     // 성문·성벽이 깎이거나 무너지면
     let crash = false;
     if (prev?.fort && b.fort) {
-      for (const k of Object.keys(prev.fort)) {
-        const i = Number(k), before = prev.fort[i], now = b.fort.hp[i];
+      const gun = b.fort.gun, left = gunHp(b);
+      const all: [number, number, number | undefined][] = Object.keys(prev.fort).map((k) => [Number(k), prev.fort![Number(k)], b.fort!.hp[Number(k)]]);
+      if (gun && prev.gunHp) all.push([gun.at, prev.gunHp, left || undefined]); // 성벽 위의 발석차도 같은 연출
+      for (const [i, before, now] of all) {
         if (now === before) continue;
         const cx = (i % b.width) * T + T / 2, cy = Math.floor(i / b.width) * T + T / 2;
-        if (now === undefined) { floatText(b.tiles[i] === 'castle' ? '무너짐!' : '', cx, cy - 20, 0xa8322d); burst(cx, cy, false); burst(cx, cy + 8, false); crash = true; }
+        if (now === undefined) { floatText(b.tiles[i] === 'castle' ? '무너짐!' : i === gun?.at ? '부서짐!' : '', cx, cy - 20, 0xa8322d); burst(cx, cy, false); burst(cx, cy + 8, false); crash = true; }
         else { floatText(`-${before - now}`, cx, cy - 22, 0x6b5233); burst(cx, cy, false); }
         hits++;
         // 방금 행동을 마친 공격군 가운데 닿는 부대가 친 것으로 본다
@@ -1124,6 +1129,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       logLen: b.log.length,
       fort: b.fort ? { ...b.fort.hp } : undefined,
       gunDay: b.fort?.gun?.day,
+      gunHp: gunHp(b),
     };
   }
 
