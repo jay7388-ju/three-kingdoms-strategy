@@ -89,7 +89,7 @@ describe('성벽·성문', () => {
   });
 
   it('성이 뚫리면 성 안 수비군의 이점이 절반으로 준다. 결전은 그대로다', () => {
-    const b = fortBattle([unit('창', 'spear', 60000)]);
+    const b = fortBattle([unit('창', 'spear', 9000)]);
     const [u, foe] = b.units, k = b.keep;
     Object.assign(foe, { x: k.x, y: k.y });
     Object.assign(u, { x: k.x - 3, y: k.y });

@@ -383,6 +383,12 @@ function overWall(b: BattleState, a: BattleUnit, d: BattleUnit): boolean {
 /** 철기병(기병 2단계부터)의 돌격: 제 차례에 멀리 달려와 칠수록 세다 */
 const chargeMul = (a: BattleUnit) => (a.type === 'cavalry' && tierOf(a) >= 2 && !a.done ? 1 + Math.min(TIER.chargeMax, (a.run ?? 0) * TIER.chargePerTile) : 1);
 
+/** 한 부대에 너무 많이 뭉치면 넘는 병사는 다 싸우지 못한다. 결전은 병력을 따로 맞춰 두어 뺀다 */
+const massMul = (b: BattleState, u: BattleUnit) => {
+  const over = u.troops - BATTLE.massCap;
+  return b.setpiece || over <= 0 ? 1 : (BATTLE.massCap + over * BATTLE.massOver) / u.troops;
+};
+
 /** 한 번 치는 예상 피해 (난수 없음) */
 export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): number {
   const ranged = dist(a, d) > 1;
@@ -392,13 +398,22 @@ export function estimateDamage(b: BattleState, a: BattleUnit, d: BattleUnit): nu
   const water = !a.naval && tileAt(b, a.x, a.y) === 'water' ? RIVER.waterAtk : 1;
   const saddle = a.type === 'cavalry' && isNaval(b) && afloat(b, a) ? RIVER.cavalryAfloat : 1; // 배 위에서는 말을 달릴 수 없다
   const guard = d.officerId && b.setpiece?.champion === d.officerId ? SETPIECE.championGuard : 1;
-  return Math.floor(power(a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
+  return Math.floor(power(a) * massMul(b, a) * water * saddle * guard * (a.atkMul ?? 1) * BATTLE.baseDamage * UNIT_INFO[a.type].atk * TIER.atk[a.type][tierOf(a) - 1] * (isNaval(b) && afloat(b, a) ? 1 : chargeMul(a)) * typeMul(a, d) * defenseMul(b, d) * (ranged && a.type !== 'catapult' ? rangedRate : 1) * skill * aptMul(a) * (bondMates(b, a).length ? BOND_RULES.attack : 1));
 }
 
 export function hit(b: BattleState, r: Rng, a: BattleUnit, d: BattleUnit, rate: number): number {
   const dmg = Math.min(d.troops, Math.max(1, Math.floor(estimateDamage(b, a, d) * rate * (0.9 + nextRandom(r) * 0.2))));
   damage(b, r, d, dmg, 0);
   return dmg;
+}
+
+/** 지금 이 부대가 되받아칠 때의 피해 배율. 하루에 여러 번 맞으면 지쳐서 갈수록 약하게 받아친다 (결전은 뺀다) */
+export const counterRateOf = (b: BattleState, d: BattleUnit) => BATTLE.counterRate * (b.setpiece ? 1 : BATTLE.counterTire ** (d.countered ?? 0));
+/** 한 번 되받아친다 */
+function counterHit(b: BattleState, r: Rng, d: BattleUnit, a: BattleUnit): number {
+  const n = hit(b, r, d, a, counterRateOf(b, d));
+  d.countered = (d.countered ?? 0) + 1;
+  return n;
 }
 
 /** 장창병(창병 2단계부터)은 달려든 기병을 먼저 찌른다 */
@@ -411,7 +426,7 @@ const shootsTwice = (a: BattleUnit) => a.type === 'archer' && tierOf(a) >= 3;
 
 /** 공격 한 번의 결과를 미리 셈한다: 상대가 잃을 병사, 곁의 적이 함께 잃을 병사, 되받을 피해 (난수 없음) */
 export function forecast(b: BattleState, a: BattleUnit, d: BattleUnit): { dealt: number; sweep: number; taken: number; first: boolean } {
-  const back = (troops: number, morale: number) => Math.min(a.troops, Math.floor(estimateDamage(b, { ...d, troops, morale }, a) * BATTLE.counterRate));
+  const back = (troops: number, morale: number) => Math.min(a.troops, Math.floor(estimateDamage(b, { ...d, troops, morale }, a) * counterRateOf(b, d)));
   const lost = (u: BattleUnit, n: number) => Math.max(0, u.morale - Math.ceil((n / u.maxTroops) * BATTLE.moraleLossPerTroopShare));
   const first = strikesFirst(b, d, a) ? back(d.troops, d.morale) : 0;
   const me = first ? { ...a, troops: a.troops - first, morale: lost(a, first) } : a;
@@ -476,7 +491,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   const d = b.units.find((v) => v.id === targetId)!;
   if (a.done || b.result || !targetsFrom(b, a).some((t) => t.id === d.id)) return b0;
   const before = b.log.length;
-  const first = strikesFirst(b, d, a) ? hit(b, r, d, a, BATTLE.counterRate) : 0;
+  const first = strikesFirst(b, d, a) ? counterHit(b, r, d, a) : 0;
   if (a.routed) {
     earn(d, 8, { war: 1, leadership: 1 });
     logBefore(b, before, `${a.name} → ${d.name}: 창에 먼저 찔려 병사 ${first.toLocaleString()} 잃음`);
@@ -492,7 +507,7 @@ export function attackUnit(b0: BattleState, r: Rng, unitId: string, targetId: st
   if (beside.length) msg += `, 곁의 ${beside.map((o) => o.name).join('·')}에게 ${beside.reduce((n, o) => n + hit(b, r, a, o, TIER.sweepRate), 0).toLocaleString()}`;
   if (first) msg += `, 먼저 찔려 ${first.toLocaleString()} 잃음`;
   else if (!d.routed && canCounter(b, d, a)) {
-    const back = hit(b, r, d, a, BATTLE.counterRate);
+    const back = counterHit(b, r, d, a);
     msg += `, 반격 ${back.toLocaleString()}`;
   }
   if (!a.routed) a.morale = Math.min(100, a.morale + BATTLE.moraleWinGain);
@@ -620,7 +635,7 @@ export function runAI(b0: BattleState, r: Rng, side: Side, onStep?: OnStep): Bat
         const f = forecast(b, moved, t);
         const shots = shootsTwice(u) ? 1 + TIER.secondShot : 1;
         const dealt = f.first ? f.dealt : estimateDamage(b, moved, t) * shots;
-        const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * BATTLE.counterRate : 0;
+        const taken = f.first ? f.taken : canCounter(b, t, moved) ? estimateDamage(b, t, moved) * counterRateOf(b, t) : 0;
         const finish = dealt >= t.troops ? 2000 : 0;
         const score = dealt + f.sweep - taken * 0.7 + finish + raidBonus(b, u, t);
         if (score > bestScore) { bestScore = score; bestSpot = [x, y]; bestTarget = t; }
@@ -799,6 +814,7 @@ export function endBattleTurn(b0: BattleState, r: Rng, playerSide: Side, onStep?
     u.moved = false;
     u.done = false;
     delete u.run;
+    delete u.countered;
     delete u.spent;
     if (u.confused > 0) {
       u.confused -= 1;

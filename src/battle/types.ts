@@ -30,6 +30,7 @@ export interface BattleUnit {
   duelWins?: number;
   moveBonus?: number; // 명마: 이동력 추가
   run?: number; // 이번 차례에 달려온 칸 수 (철기병의 돌격)
+  countered?: number; // 오늘 되받아친 횟수 (여러 번이면 지쳐서 약해진다)
   spent?: boolean; // 이번 차례 공격을 마치고 이동만 남았다 (호표기)
   tier?: number; // 병종 단계 1~3
   apt?: 'S' | 'A' | 'B' | 'C'; // 이 병종의 적성

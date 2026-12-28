@@ -7,6 +7,9 @@ export const BATTLE = {
   maxUnits: 5, // 한쪽 최대 부대 수
   baseDamage: 0.22, // 공격력 대비 피해 비율
   counterRate: 0.5, // 자기 사거리 안에서 맞으면 이만큼 반격
+  counterTire: 0.6, // 같은 날 다시 반격할 때마다 이만큼으로 약해진다
+  massCap: 10000, // 한 부대에서 온 힘으로 싸우는 병사 수
+  massOver: 0.2, // 그보다 많은 병사는 이만큼의 힘만 낸다
   rangedRate: 0.8, // 궁병 원거리 공격 배율
   spearReachRate: 0.6, // 창병이 2칸 밖에서 찌를 때 배율
   overWallRate: 0.55, // 공격군 궁병이 성벽 너머로 쏠 때 배율
