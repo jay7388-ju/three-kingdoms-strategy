@@ -14,7 +14,7 @@ import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
-import { dropLevel, towerCount } from './cityLevel';
+import { cityLevel, dropLevel, towerCount } from './cityLevel';
 import { chooseRelief, returnRelief, sendRelief } from './relief';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
@@ -125,7 +125,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     profile: terrainProfile(to.x, to.y),
     attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training, from)),
     defenders,
-    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to) },
+    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to), militia: !!to.forceId && cityLevel(to) === 1 },
   });
   const atk = forceOf(s, from.forceId)!;
   s.log = [`${j(atk.name, '이가')} ${from.name}에서 ${j(to.name, '으로')} 출진했다 (병사 ${total.toLocaleString()})`, ...s.log].slice(0, 80);
