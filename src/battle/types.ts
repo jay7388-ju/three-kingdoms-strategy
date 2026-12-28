@@ -124,6 +124,19 @@ export interface DefenseState {
   sprung: boolean; // 매복이 드러났는가
 }
 
+/** 야전(성 밖 들판의 싸움)의 거점 */
+export type SiteKind = 'height' | 'works' | 'granary';
+export type PitchedLayout = 'plains' | 'ford' | 'woodland' | 'ridge' | 'lanes' | 'lakes';
+export interface Site { kind: SiteKind; x: number; y: number; side: Side | null } // side: 차지한 쪽 (null이면 아직 아무도)
+/** 야전 (pitched.ts). 끝나면 home의 성에서 공성전이 이어진다 */
+export interface PitchedState {
+  until: number; // 이날까지 승부가 안 나면 수비군이 성으로 물러난다
+  layout: PitchedLayout;
+  sites: Site[];
+  rear: BattleUnit[]; // 들판에서는 뒤에 두는 병기 부대
+  home: Pick<BattleState, 'width' | 'height' | 'tiles' | 'keep' | 'layout' | 'fort'>;
+}
+
 export interface BattleState {
   width: number;
   height: number;
@@ -143,6 +156,8 @@ export interface BattleState {
   lastDuel: DuelRecord | null; // 화면에 보여 줄 마지막 일기토
   result: null | 'attackerWin' | 'defenderWin';
   setpiece?: Setpiece;
+  pitched?: PitchedState; // 있으면 지금은 야전
+  askField?: boolean; // 플레이어가 야전과 농성 가운데 고르기를 기다린다 (공격군은 아직 움직이지 않았다)
   river?: RiverState;
   depot?: DepotState;
   /** 오고 있는 지원군. 도착하면 units로 옮긴다. 없으면(undefined) 아직 부르지 않은 것 */

@@ -94,7 +94,7 @@ describe('성벽·성문', () => {
       const s = createGame(scenario, 5);
       const from = s.cities.find((c) => c.id === 'chenliu')!, to = cityById(s, from.neighbors[0]);
       Object.assign(from, { troops: 40000, food: 40000 });
-      Object.assign(to, { level, forceId: owned ? 'dongzhuo' : null });
+      Object.assign(to, { level, troops: 3000, forceId: owned ? 'dongzhuo' : null });
       const o = s.officers.find((x) => x.cityId === from.id && x.forceId === from.forceId)!;
       return startExpedition(s, from.id, to.id, [{ officerId: o.id, type: 'spear', troops: 9000 }]).battle!;
     };
@@ -133,6 +133,7 @@ describe('성벽·성문', () => {
     const to = cityById(s, from.neighbors.find((n) => { const t = cityById(s, n); return t.forceId && t.forceId !== from.forceId; })!);
     s = structuredClone(s);
     cityById(s, from.id).troops = 40000;
+    cityById(s, to.id).troops = 9000; // 병력 차가 커서 성에서 지킨다
     const officers = s.officers.filter((o) => o.cityId === from.id && o.forceId === from.forceId).slice(0, 3);
     s = startExpedition(s, from.id, to.id, officers.map((o) => ({ officerId: o.id, type: 'spear' as const, troops: 12000 })));
     expect(s.battle!.fort).toBeTruthy();

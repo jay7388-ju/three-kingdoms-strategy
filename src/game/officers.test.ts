@@ -100,8 +100,10 @@ describe('장수 수와 배치', () => {
   it('나중에 나오는 가상 장수는 정해진 해에 소문과 함께 숨은 재야로 나타난다', () => {
     let g = createGame(scenarios[0], 7);
     const s = (g.reserve ?? []).find((o) => o.fictional && officerGrade(o) === 'S')!;
-    for (let i = 0; i < 12 * (s.debutYear! - 189) + 1; i++) g = { ...advanceMonth(g), battle: null, pendingAttacks: [], eventQueue: [], offers: [] };
+    for (let i = 0; i < 12 * (s.debutYear! - 189) + 1 && !g.officers.some((x) => x.id === s.id); i++) g = { ...advanceMonth(g), battle: null, pendingAttacks: [], eventQueue: [], offers: [] };
+    // 나온 바로 그달에 본다 (그 뒤로는 다른 세력이 찾아낼 수 있다)
     const o = g.officers.find((x) => x.id === s.id)!;
+    expect(g.year).toBe(s.debutYear);
     expect(o.hidden).toBe(true);
     expect(o.debutYear).toBeUndefined();
     expect(g.log.some((l) => l.includes('기재가 숨어 있다'))).toBe(true);

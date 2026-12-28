@@ -10,6 +10,7 @@ import { rangeOf, towersUp } from '../battle/battle';
 import { TOWER, UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { SKY_TINT, type SkyId } from './fieldTheme';
+import { SITE_INFO } from '../battle/pitched';
 import { boatSprite, campSprite, layWorks, loadWorksArt, towerArt } from './worksArt';
 
 const T = 52; // 칸 크기
@@ -141,6 +142,17 @@ function drawMarks(b: BattleState, lines = true, camp: Sprite | null = null): Co
   }
   // 성벽: 두꺼운 먹선 + 성가퀴 (내구도가 있는 성벽·성문은 따로 그때그때 그린다)
   const k = b.keep;
+  if (b.pitched) {
+    // 야전: 성은 없고 거점의 이름만 적는다
+    c.addChild(g);
+    for (const s of b.pitched.sites) {
+      const t = new Text({ text: SITE_INFO[s.kind].name, style: new TextStyle({ fontFamily: TITLE_FONT, fontSize: 13, fill: 0xfff3c4, stroke: { color: 0x2b2520, width: 4 } }), resolution: 3 });
+      t.anchor.set(0.5, 1);
+      t.position.set(s.x * T + T / 2, s.y * T - 22);
+      c.addChild(t);
+    }
+    return c;
+  }
   if (!b.fort && !b.setpiece) {
     const x0 = (k.x - 2) * T, y0 = (k.y - 2) * T, s = 4 * T;
     g.rect(x0, y0, s, s).stroke({ width: 6, color: 0x6f6458 }).stroke({ width: 2, color: INK, alpha: 0.7 });
@@ -266,12 +278,28 @@ function drawChains(g: Graphics, b: BattleState) {
 }
 
 /** art: 성벽·배·창고를 그림으로 이미 놓았으면 금과 내구도 막대만 그린다 */
-function drawFort(g: Graphics, b: BattleState, art: boolean) {
+/** 거점의 깃발: 차지한 쪽의 색. 비어 있으면 흰 깃발 */
+function drawSites(g: Graphics, b: BattleState, art: boolean, colors: { attack: number; defend: number }) {
+  for (const s of b.pitched?.sites ?? []) {
+    const x = s.x * T, y = s.y * T;
+    if (!art && s.kind !== 'height') {
+      g.rect(x + 12, y + 22, 26, 20).fill(0xb08a58).stroke({ width: 1.4, color: INK });
+      g.poly([x + 8, y + 24, x + 25, y + 10, x + 42, y + 24]).fill(0x8a6f49).stroke({ width: 1.4, color: INK });
+    }
+    const color = s.side ? colors[s.side] : 0xf4f1e8;
+    g.rect(x + 1.5, y + 1.5, T - 3, T - 3).stroke({ width: 3, color, alpha: 0.95 });
+    g.moveTo(x + 7, y + T - 6).lineTo(x + 7, y - 22).stroke({ width: 4, color: INK });
+    g.poly([x + 8, y - 22, x + 42, y - 12, x + 8, y - 1]).fill(color).stroke({ width: 2, color: 0xfff3c4 });
+  }
+}
+
+function drawFort(g: Graphics, b: BattleState, art: boolean, colors: { attack: number; defend: number }) {
   g.clear();
   if (!art) {
     drawDepot(g, b);
     drawShips(g, b);
   } else if (b.river?.linked) drawChains(g, b);
+  drawSites(g, b, art, colors);
   if (!b.fort) return;
   const look = WALL_LOOK[b.fort.level - 1] ?? WALL_LOOK[0];
   const r = rng(7);
@@ -1032,7 +1060,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     const { battle: b, colors, highlight, faces } = propsRef.current;
     let movedAny = false;
     const art = getSettings().units !== 'token' && layWorks(L.works, b, T);
-    drawFort(L.fort, b, art);
+    drawFort(L.fort, b, art, colors);
     drawTowers(L.towers, b, '#' + colors.defend.toString(16).padStart(6, '0'));
     L.over.clear();
     const box = (key: string, color: number, a: number, w: number) => {
