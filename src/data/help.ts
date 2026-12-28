@@ -1,5 +1,5 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, CASTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER, PITCHED } from '../battle/rules';
+import { BATTLE, CASTLE, COMMAND, HEAL, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER, PITCHED } from '../battle/rules';
 import { SITE_INFO } from '../battle/pitched';
 import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
@@ -238,8 +238,19 @@ export const HELP: HelpTopic[] = [
         },
       },
       {
+        h: '책사', items: [
+          { t: '누구', d: `지력 ${COMMAND.minInt} 이상인 장수예요. 전장에서 흰 깃털 부채를 펼치고 있어요.` },
+          { t: '책사의 지휘', d: `${COMMAND.range}칸 안의 다른 아군은 공격이 세지고, 적의 계략에 걸릴 확률도 그만큼 낮아져요. 지력 ${COMMAND.minInt}이면 ${pct((COMMAND.minInt - COMMAND.from) / COMMAND.per)}, 100이면 ${pct(COMMAND.max)}예요. 책사가 여럿이어도 가장 높은 하나만 들어요.` },
+          { t: '범위', d: '책사를 누르면 지휘가 닿는 곳이 보라색 테두리로, 지금 도움을 받는 아군 위에 오르는 공격이 보여요. 적의 책사를 눌러도 보여요.' },
+          { t: '약점', d: '책사가 무너지거나 혼란에 빠지면 지휘가 끊겨요. 적의 책사를 먼저 노리세요.' },
+          { t: '결전', d: '적벽·관도·호로관 같은 결전에는 지휘와 치료가 없어요.' },
+        ],
+      },
+      {
         h: '계략과 일기토', items: [
-          ...Object.values(TACTICS).map((t) => ({ t: t.name, d: `${t.desc}. 지력 ${t.minInt} 이상, ${BATTLE.tacticRange}칸 안` })),
+          ...Object.values(TACTICS).filter((t) => t !== TACTICS.heal).map((t) => ({ t: t.name, d: `${t.desc}. 지력 ${t.minInt} 이상, ${BATTLE.tacticRange}칸 안` })),
+          { t: '화계가 실패하면', d: `크게 번지지는 않지만 피해의 ${pct(BATTLE.fireMiss)}는 들어가요.` },
+          { t: '치료', d: `지력 ${TACTICS.heal.minInt} 이상, ${HEAL.range}칸 안. 늘 성공하고, 장수마다 한 전투에 ${HEAL.uses}번까지예요. 이번 전투에서 잃은 병사의 ${pct(HEAL.low)}(지력 ${TACTICS.heal.minInt})에서 ${pct(HEAL.high)}(지력 100)를 되찾아요. 많이 다친 부대에 쓰세요.` },
           { t: '성공 확률', d: '우리 지력이 상대보다 높을수록 잘 통해요. 부대를 누르면 확률이 나와요.' },
           { t: '일기토', d: '옆 칸의 적 장수와 겨뤄요. 지면 부대가 무너지니 무력이 앞설 때만 거세요. 상대가 피하면 상대의 사기가 떨어져요.' },
         ],

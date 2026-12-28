@@ -5,9 +5,9 @@ import { unitSprite, type SpriteInput } from './unitSprite';
 import { loadUnitArt, officerMedal, troopArt } from './unitArt';
 import type { PortraitInput } from './portrait';
 import type { ArcherTower, BattleState, BattleUnit, Terrain, UnitType } from '../battle/types';
-import { TYPE_COLOR, unitIconSvg } from './unitIcon';
-import { rangeOf, towersUp } from '../battle/battle';
-import { TOWER, UNIT_INFO } from '../battle/rules';
+import { fanIconSvg, TYPE_COLOR, unitIconSvg } from './unitIcon';
+import { commandRate, isAdvisor, rangeOf, towersUp } from '../battle/battle';
+import { COMMAND, TOWER, UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { SKY_TINT, type SkyId } from './fieldTheme';
 import { SITE_INFO } from '../battle/pitched';
@@ -26,6 +26,8 @@ export interface Highlight {
   strike?: Set<string>; // 고른 부대가 이동해서 칠 수 있는 칸
   rangeFrom?: (x: number, y: number) => string[]; // 고른 부대가 그 자리에서 칠 수 있는 칸
   tips?: Map<string, string>; // 칸 위에 적을 글 (예상 피해, 성공 확률)
+  /** 테두리로 보여 줄 범위. 없으면 책사의 지휘 범위, 계략을 고르는 중이면 그 계략이 닿는 범위, null이면 안 보인다 */
+  aura?: { range: number; heal: boolean } | null;
   selected: string | null; // 선택한 부대 id
 }
 
@@ -391,6 +393,27 @@ const tex = (cv: HTMLCanvasElement) => { let t = texOf.get(cv); if (!t) { t = Te
 
 const smooth = (cv: HTMLCanvasElement) => { let t = texOf.get(cv); if (!t) { t = Texture.from(cv); t.source.scaleMode = 'linear'; t.source.autoGenerateMipmaps = true; t.source.updateMipmaps(); texOf.set(cv, t); } return t; };
 
+/** 책사의 흰 깃털 부채: 장수 메달 뒤로 활짝 펼쳐진다. 멀리서도 모양으로 책사를 알아본다 */
+function featherFan(body: Container, x: number, y: number, done: boolean) {
+  const g = new Graphics(), n = 7, len = 25;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.4, c = Math.cos(a), s = Math.sin(a);
+    const at = (d: number, w: number): [number, number] => [x + c * d - s * w, y + s * d + c * w];
+    g.poly([...at(4, 0), ...at(15, -4.6), ...at(len - 3, -4), ...at(len, 0), ...at(len - 3, 4), ...at(15, 4.6)]).fill(done ? 0x9a9a9a : i % 2 ? 0xe9e4f2 : 0xffffff).stroke({ width: 1.2, color: 0x4a2a63 });
+    g.moveTo(...at(8, 0)).lineTo(...at(len - 2, 0)).stroke({ width: 0.9, color: 0x6b3a8c, alpha: 0.7 });
+  }
+  g.moveTo(x, y).lineTo(x, y + 15).stroke({ width: 3.6, color: INK }).moveTo(x, y).lineTo(x, y + 14).stroke({ width: 2, color: 0xf2c94c });
+  g.circle(x, y, 5).fill(0x6b3a8c).stroke({ width: 1.2, color: 0xf2c94c });
+  body.addChild(g);
+}
+
+/** 막대 오른쪽의 책사 표지 */
+function fanBadge(body: Container, x: number, y: number) {
+  const g = new Graphics().svg(fanIconSvg);
+  g.position.set(x, y);
+  body.addChild(g);
+}
+
 /** 그림 병사: 병졸 셋(뒤 둘, 앞 하나)이나 공성 병기 + 장수 얼굴 메달. 별을 놓을 x를 돌려준다 */
 function drawTroopArt(t: Token, u: BattleUnit, art: HTMLCanvasElement, col: number, dir: number): number {
   const { body } = t;
@@ -409,6 +432,7 @@ function drawTroopArt(t: Token, u: BattleUnit, art: HTMLCanvasElement, col: numb
     t.troop.push({ sp: s, frames: [frame, frame, frame], x: x * dir, y });
   }
   const face = u.officerId ? officerMedal(u.officerId) : null;
+  if (isAdvisor(u)) featherFan(body, -dir * 21, face ? -14 : -8, u.done);
   if (face) {
     // 무기가 뻗는 반대쪽 위에 둔다
     const mx = -dir * 21, my = -14, r = 10;
@@ -426,6 +450,7 @@ function drawTroopArt(t: Token, u: BattleUnit, art: HTMLCanvasElement, col: numb
 /** 도트 병사: 장수 + 앞에 선 병졸, 또는 공성 병기. 별을 놓을 x를 돌려준다 */
 function drawDots(t: Token, u: BattleUnit, input: SpriteInput, dir: number): number {
   const { body } = t;
+  if (isAdvisor(u)) featherFan(body, -dir * 19, -10, u.done);
   const sp = new Sprite(t.frames[0]);
   const engine = u.type === 'ram' || u.type === 'catapult';
   const size = engine ? 0.95 : 0.8;
@@ -491,6 +516,7 @@ function drawSoldier(t: Token, u: BattleUnit, col: number, selected: boolean, fa
   const badge = new Graphics().svg(unitIconSvg(u.type));
   badge.position.set(-34, 13);
   body.addChild(badge);
+  if (isAdvisor(u)) fanBadge(body, 18, 13);
   tierStars(body, u, starX, -26);
 }
 
@@ -564,6 +590,7 @@ function drawToken(t: Token, u: BattleUnit, col: number, selected: boolean) {
   tp.anchor.set(0.5);
   tp.position.set(18, -17);
   body.addChild(tp);
+  if (isAdvisor(u)) fanBadge(body, 11, 6);
   tierStars(body, u, -14, -22);
   // 깃발 (뒤쪽 왼편, 바람에 흔들린다)
   t.flag.clear();
@@ -1030,9 +1057,32 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
     L.ring.clear();
     const { battle: b, highlight: h } = propsRef.current;
     const u = b.units.find((v) => v.id === h.selected);
-    if (!u || !h.rangeFrom) return;
+    if (!u) return;
     const at = hoverRef.current && h.move.has(hoverRef.current) ? hoverRef.current : `${u.x},${u.y}`;
     const [cx, cy] = at.split(',').map(Number);
+    const outline = (inside: Set<string>, strokes: [number, number][]) => {
+      for (const [width, color] of strokes) {
+        for (const key of inside) {
+          const [x, y] = key.split(',').map(Number);
+          const l = x * T, t = y * T;
+          if (!inside.has(`${x},${y - 1}`)) L.ring.moveTo(l, t).lineTo(l + T, t);
+          if (!inside.has(`${x},${y + 1}`)) L.ring.moveTo(l, t + T).lineTo(l + T, t + T);
+          if (!inside.has(`${x - 1},${y}`)) L.ring.moveTo(l, t).lineTo(l, t + T);
+          if (!inside.has(`${x + 1},${y}`)) L.ring.moveTo(l + T, t).lineTo(l + T, t + T);
+        }
+        L.ring.stroke({ width, color, alpha: 0.9, cap: 'round' });
+      }
+    };
+    // 책사의 지휘가 닿는 범위는 보라색 테두리 (적 책사를 골라도 보인다). 계략을 고르는 중이면 그 계략의 범위만 보이고, 치료는 초록이다
+    const aura = h.aura === undefined ? (commandRate(b, u) > 0 ? { range: COMMAND.range, heal: false } : null) : h.aura;
+    if (aura) {
+      const far = aura.range;
+      const near = new Set<string>();
+      for (let y = Math.max(0, cy - far); y <= Math.min(b.height - 1, cy + far); y++)
+        for (let x = Math.max(0, cx - far); x <= Math.min(b.width - 1, cx + far); x++) if (Math.abs(x - cx) + Math.abs(y - cy) <= far) near.add(`${x},${y}`);
+      outline(near, [[10, 0x7a35a8], [3, 0xe6ccff]].map(([w, c], i) => [w, aura.heal ? [0x1e7a3e, 0xd6ffd9][i] : c])); // 궁병이면 사거리 테두리와 겹치므로 그 밖으로 삐져나오게 굵게
+    }
+    if (!h.rangeFrom) return;
     const cells = new Set(h.rangeFrom(cx, cy));
     // 바로 옆부터 칠 수 있으면 가운데 칸에는 선을 긋지 않는다 (발석차는 못 치는 안쪽을 비워 보여 준다)
     const inside = new Set(cells);
@@ -1041,17 +1091,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const [x, y] = key.split(',').map(Number);
       L.ring.rect(x * T, y * T, T, T).fill({ color: 0xd8372c, alpha: 0.16 });
     }
-    for (const [width, color] of [[5, 0xfff1dc], [2.5, 0xc4261d]]) {
-      for (const key of inside) {
-        const [x, y] = key.split(',').map(Number);
-        const l = x * T, t = y * T;
-        if (!inside.has(`${x},${y - 1}`)) L.ring.moveTo(l, t).lineTo(l + T, t);
-        if (!inside.has(`${x},${y + 1}`)) L.ring.moveTo(l, t + T).lineTo(l + T, t + T);
-        if (!inside.has(`${x - 1},${y}`)) L.ring.moveTo(l, t).lineTo(l, t + T);
-        if (!inside.has(`${x + 1},${y}`)) L.ring.moveTo(l + T, t).lineTo(l + T, t + T);
-      }
-      L.ring.stroke({ width, color, alpha: 0.9, cap: 'round' });
-    }
+    outline(inside, [[5, 0xfff1dc], [2.5, 0xc4261d]]);
   }
 
   function draw() {
@@ -1131,9 +1171,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         const p = prev.snap.get(u.id);
         if (!p) continue;
         const loss = p.troops - u.troops;
-        if (loss <= 0) continue;
         const t = tokens.get(u.id);
-        if (!t) continue;
+        if (!t || !loss) continue;
+        if (loss < 0) { floatText(`+${(-loss).toLocaleString()}`, t.tx, t.ty - 26, 0x1e6b3a); continue; } // 치료로 되찾은 병사
         t.shake = 22;
         floatText(`-${loss.toLocaleString()}`, t.tx, t.ty - 26, 0xa8322d);
         burst(t.tx, t.ty, fireHit);

@@ -102,6 +102,7 @@
 .battle-actions button:disabled { opacity: .4; cursor: default; }
 .battle-actions .danger { color: #a8322d; }
 .unit-card .tac { color: #7d3c98; }
+.command-line { color: #6b3a8c; }
 .duel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #2b2520b0; z-index: 5; }
 .duel-box { width: min(560px, 92%); padding: 22px 26px; background: #f1e6cf; border: 3px double #2b2520; border-radius: 6px; font-family: "Noto Serif KR", serif; color: #2b2520; box-shadow: 0 10px 40px #000a; }
 .duel-box h2 { margin: 0 0 12px; text-align: center; font-size: 30px; letter-spacing: 8px; color: #a8322d; }

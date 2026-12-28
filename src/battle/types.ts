@@ -37,6 +37,7 @@ export interface BattleUnit {
   ult?: { name: string; kind: 'smash' | 'sweep' | 'volley' | 'charge' | 'fire' | 'roar' | 'rally' }; // 필살기
   bonds?: string[]; // 인연 있는 장수 id들 (같은 편으로 전장에 있으면 공격이 세진다)
   ultUsed?: boolean; // 이번 전투에서 필살기를 썼는가
+  heals?: number; // 이번 전투에서 치료를 쓴 횟수
   // 결전(적벽 등)과 지원군: 여러 세력·여러 도시의 부대가 한편으로 싸운다
   forceId?: string; // 부대가 속한 세력 (없으면 공격·수비 세력)
   homeCityId?: string; // 병사를 보낸 도시. 끝나면 피해를 여기서 뺀다
