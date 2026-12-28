@@ -13,12 +13,14 @@ import { governorOf, governorPerk } from '../game/governor';
 import { RULES } from '../game/rules';
 import { ARMS, ENGINES, ENGINE_INFO, TIER_COST, TIER_NAMES, TIER_PERK, WALL_LEVELS, enginesOf, fortDamage, structureMax, tierPerks, tiersOf, wallLevel } from '../game/siege';
 import { foodHarvest, foodUpkeep, forceOf, goldIncome, isRuler, playerForce, seasonOf, type GameState } from '../game/state';
+import { marchTargets } from '../game/war';
 import { travelText } from '../game/travel';
 import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
 import { Toast, type ToastMsg } from './Toast';
+import { ExpeditionPanel } from './ExpeditionPanel';
 import { MovePanel } from './MovePanel';
 import { BuyFoodPanel } from './BuyFoodPanel';
 import { TransportPanel, type TransportPlan } from './TransportPanel';
@@ -42,7 +44,7 @@ const PANEL_CMDS: CommandId[] = ['move', 'transport', 'buyfood'];
 // 게임의 계절(1~3월 봄, 4~6월 여름, 7~9월 가을, 10~12월 겨울)과 맞춘다
 const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' }) as const)[seasonOf(m)];
 
-export function CastleScreen({ state, city, building, onResult, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onExit: () => void }) {
+export function CastleScreen({ state, city, building, onResult, onBattle, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onBattle: (s: GameState) => void; onExit: () => void }) {
   const [bld, setBld] = useState<BuildingId | null>(building ?? null);
   const [cmd, setCmd] = useState<CommandId | null>(null);
   const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종, 조언이 정해 준 병량 살 금
@@ -50,6 +52,8 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   const [msg, setMsg] = useState<ToastMsg | null>(null);
   const [advised, setAdvised] = useState<string | null>(null); // 책사의 조언을 따라왔으면 추천받은 장수
   const [plan, setPlan] = useState<TransportPlan | null>(null); // 조언이 미리 채워 준 수송
+  const [march, setMarch] = useState(false); // 출진 준비 창을 열었는지
+  const marchRef = useRef<HTMLDivElement>(null);
   const pickRef = useRef<HTMLDivElement>(null); // 장수나 대상을 고르는 칸
   const panelRef = useRef<HTMLElement>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -87,7 +91,9 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   useEffect(() => { if (advised) pickRef.current?.scrollIntoView({ block: plan ? 'start' : 'center' }); }, [advised, plan]);
   // 관청은 창이 길어서 장수 고르는 칸이 아래에 숨는다. 명령을 누르면 그 칸을 보여 준다
   useEffect(() => { if (cmd && bld === 'office' && !advised) pickRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [cmd, bld, advised]);
-  const pickBuilding = (b: BuildingId) => { setBld(b); choose(null); setMsg(null); play('click'); };
+  useEffect(() => { if (march) marchRef.current?.scrollIntoView({ block: 'start' }); }, [march]);
+  const openMarch = () => { choose(null); setMsg(null); setMarch(true); play('click'); };
+  const pickBuilding = (b: BuildingId) => { setMarch(false); setBld(b); choose(null); setMsg(null); play('click'); };
   const finish = (r: CommandResult) => {
     onResult(r);
     setMsg({ text: r.message, ok: r.ok });
@@ -137,6 +143,13 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
   );
 
   // ── 오른쪽 창 ──
+  const whyMarch = !marchTargets(state, city).length ? '이웃 도시가 모두 우리 땅이라 칠 곳이 없어요' : !free.length ? '이번 달에 출진할 수 있는 장수가 없어요' : null;
+  const marchButton = (
+    <>
+      <button className="expedition-btn" disabled={!!whyMarch} onClick={openMarch}>⚔ 출진</button>
+      {whyMarch && <p className="march-why">{whyMarch}</p>}
+    </>
+  );
   const b = bld ? BUILDINGS[bld] : null;
   const keyStat = cmd ? KEY_STAT[cmd] : undefined;
   const able = cmd ? poolFor(cmd).filter((o) => canCommand(state, o.id, cmd, target ?? undefined) === null).sort((x, y) => (keyStat ? keyStat(y) - keyStat(x) : 0)) : [];
@@ -155,9 +168,10 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
           <h2>{city.name}</h2>
           <LevelBadge city={city} />
           <small>{force?.name} · {WALL_LEVELS[lv - 1].name} · 성문 {structureMax(city, 'gate')} · 성벽 {structureMax(city, 'wall')}</small>
-          {bld && <button className="mini-btn castle-back" onClick={() => { setBld(null); choose(null); }}>건물 목록</button>}
+          {(bld || march) && <button className="mini-btn castle-back" onClick={() => { setMarch(false); setBld(null); choose(null); }}>건물 목록</button>}
         </header>
-        {!b && <CastleAdvice state={state} city={city} onFollow={follow} />}
+        {!b && !march && <div className="march-top">{marchButton}</div>}
+        {!b && !march && <CastleAdvice state={state} city={city} onFollow={follow} />}
         <div className="res-grid">
           <StatTile icon="gold" label="금" value={city.gold} sub={<>매달 <span className="plus">+{goldIncome(city).toLocaleString()}</span></>} />
           <StatTile icon="food" label="병량" value={city.food} sub={<>매달 <span className="minus">−{foodUpkeep(city).toLocaleString()}</span> · 7월 <span className="plus">+{foodHarvest(city).toLocaleString()}</span></>} />
@@ -165,7 +179,8 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
           <StatTile icon="people" label="인구" value={city.population} sub={`농업 ${city.agriculture} · 상업 ${city.commerce}`} />
         </div>
         {coming.length > 0 && <p className="gov-line"><b>오는 짐</b>{coming.map((x, i) => <span key={i}>{cargoText(x)} <small>{travelText(x.months)}</small></span>)}</p>}
-        {!b && (
+        {march && <div ref={marchRef}><ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setMarch(false)} /></div>}
+        {!b && !march && (
           <>
             <h3>어디로 갈까요? <small>그림의 건물을 눌러도 돼요</small></h3>
             <div className="bld-list">
@@ -178,7 +193,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
             </div>
           </>
         )}
-        {b && (
+        {b && !march && (
           <div className="bld-box">
             {mode === 'code'
               ? <div className="bld-banner plain"><div className="bld-name"><h3>{b.name}</h3><p>{b.desc}</p></div></div>
@@ -221,6 +236,7 @@ export function CastleScreen({ state, city, building, onResult, onExit }: { stat
                 );
               })}
             </div>
+            {bld === 'barracks' && marchButton}
             {bld === 'barracks' && (
               <div className="unit-choices">
                 {ARMS.map((a) => {
