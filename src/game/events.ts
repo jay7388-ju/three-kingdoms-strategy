@@ -123,7 +123,8 @@ export const EVENTS: HistEvent[] = [
     id: 'taoqian-death', scenario: '189-anti-dongzhuo', year: 194, month: 12, until: 196,
     when: (s) => rulerOfForce(s, 'taoqian', 'taoqian'),
     run: (s) => {
-      if (forceAlive(s, 'liubei') && borders(s, 'taoqian', 'liubei')) {
+      // 내가 도겸이면 땅을 넘기지 않고 후계자가 잇는다 (넘기면 그대로 게임이 끝난다)
+      if (playerForce(s).id !== 'taoqian' && forceAlive(s, 'liubei') && borders(s, 'taoqian', 'liubei')) {
         for (const c of s.cities) if (c.forceId === 'taoqian') { c.forceId = 'liubei'; delete c.delegated; }
         for (const o of s.officers) if (o.forceId === 'taoqian' && o.id !== 'taoqian') { o.forceId = 'liubei'; o.loyalty = 70; }
         dropItems(s, 'taoqian', officer(s, 'taoqian')!.cityId);

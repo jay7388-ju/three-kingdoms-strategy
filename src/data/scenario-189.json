@@ -1249,6 +1249,60 @@
       "skills": []
     },
     {
+      "id": "zhangxun",
+      "name": "장훈",
+      "birthYear": 158,
+      "stats": {
+        "leadership": 70,
+        "war": 68,
+        "intelligence": 55,
+        "politics": 50,
+        "charisma": 55
+      },
+      "forceId": "yuanshu",
+      "cityId": "runan",
+      "loyalty": 80,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "qiaorui",
+      "name": "교유",
+      "birthYear": 160,
+      "stats": {
+        "leadership": 64,
+        "war": 70,
+        "intelligence": 45,
+        "politics": 38,
+        "charisma": 48
+      },
+      "forceId": "yuanshu",
+      "cityId": "runan",
+      "loyalty": 80,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
+      "id": "yanxiang",
+      "name": "염상",
+      "birthYear": 156,
+      "stats": {
+        "leadership": 48,
+        "war": 35,
+        "intelligence": 74,
+        "politics": 76,
+        "charisma": 66
+      },
+      "forceId": "yuanshu",
+      "cityId": "wan",
+      "loyalty": 80,
+      "level": 1,
+      "exp": 0,
+      "skills": []
+    },
+    {
       "id": "liubiao",
       "name": "유표",
       "courtesy": "경승",
