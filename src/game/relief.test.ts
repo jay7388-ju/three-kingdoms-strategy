@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { endBattleTurn } from '../battle/battle';
+import { withdraw } from '../battle/pitched';
 import { SCENARIOS } from '../data/scenarios';
 import { startNextPending } from './ai';
 import { autoBattleKeepPlayer } from './autoplay';
-import { canSendRelief, chooseRelief, RELIEF, reliefDay, reliefSources, sendRelief } from './relief';
+import { aidSources, canSendAid, canSendRelief, chooseRelief, RELIEF, reliefDay, reliefSources, sendRelief } from './relief';
 import { cityById, createGame, endTurn, officerById, type GameState } from './state';
 import { expeditionFood, resolveBattle, startExpedition, type ExpeditionPick } from './war';
 
@@ -128,6 +129,58 @@ describe('지원군', () => {
     expect(canSendRelief(g, [{ officerId: help[0], type: 'spear', troops: 3000 }])).toBeNull();
   });
 
+  /** 조조가 진양에서 업을 친다. 복양과 거록도 조조의 도시 */
+  function assault() {
+    const s = createGame(SCENARIOS[0], 3, 'normal', 'caocao');
+    const ye = cityById(s, 'ye');
+    const [from, ...rest] = ye.neighbors;
+    for (const c of s.cities) c.forceId = ye.neighbors.includes(c.id) ? 'caocao' : 'dongzhuo';
+    for (const id of ye.neighbors) Object.assign(cityById(s, id), { troops: 20000, food: 50000, training: 60 });
+    Object.assign(ye, { troops: 6000, training: 60 });
+    const team = s.officers.filter((o) => o.forceId === 'caocao').slice(0, 5);
+    team.forEach((o, i) => { o.cityId = i < 2 ? from : i < 4 ? rest[0] : rest[1]; });
+    for (const o of s.officers.filter((x) => x.forceId === 'dongzhuo')) o.cityId = 'luoyang';
+    const pick = (i: number, troops = 5000): ExpeditionPick => ({ officerId: team[i].id, type: 'spear', troops });
+    return { s, from, a: rest[0], b: rest[1], pick, team };
+  }
+
+  it('칠 때: 목표의 다른 이웃인 내 도시마다 한 부대가 며칠 뒤 왼쪽 끝으로 온다', () => {
+    const { s, from, a, b, pick, team } = assault();
+    expect(aidSources(s, cityById(s, from), cityById(s, 'ye')).map((x) => x.city.id).sort()).toEqual([a, b].sort());
+    expect(canSendAid(s, from, 'ye', [pick(2), pick(4)])).toBeNull();
+    expect(canSendAid(s, from, 'ye', [pick(2), pick(3)])).toContain('도시마다'); // 한 도시에서 둘은 안 된다
+    for (const bad of [[pick(1)], [pick(2, 5001)], [pick(2, 500)], [{ ...pick(2), type: 'ram' as const }]]) expect(canSendAid(s, from, 'ye', bad)).not.toBeNull();
+    expect(canSendAid({ ...s, acted: [team[2].id] }, from, 'ye', [pick(2)])).not.toBeNull();
+
+    const g = startExpedition(s, from, 'ye', [pick(0)], [pick(2), pick(4)]);
+    expect(cityById(g, a)).toMatchObject({ troops: 15000, food: 50000 - expeditionFood(5000) });
+    expect(g.acted).toEqual(expect.arrayContaining([team[0].id, team[2].id, team[4].id]));
+    let bt = g.battle!;
+    for (const u of bt.units) u.confused = 9;
+    while (bt.day < RELIEF.farDays) bt = endBattleTurn(bt, { seed: 1 }, 'attack');
+    const came = bt.units.filter((u) => u.homeCityId);
+    expect(came.map((u) => u.officerId).sort()).toEqual([team[2].id, team[4].id].sort());
+    for (const u of came) { expect(u.side).toBe('attack'); expect(u.x).toBeLessThanOrEqual(2); }
+    expect(new Set(bt.units.map((u) => u.id)).size).toBe(bt.units.length);
+  });
+
+  it('칠 때 온 지원군은 이기든 지든 돌아가고, 본대가 모두 무너진 채 이기면 성에 남는다', () => {
+    for (const result of ['attackerWin', 'defenderWin'] as const) for (const mode of ['road', 'arrived', 'alone'] as const) {
+      const { s, from, a, pick, team } = assault();
+      const g = startExpedition(s, from, 'ye', [pick(0)], [pick(2)]);
+      const bt = g.battle!;
+      if (mode !== 'road') { bt.units.push({ ...bt.aid![0].unit, troops: 4000 }); bt.aid = []; }
+      if (mode === 'alone') Object.assign(bt.units[0], { troops: 0, routed: true });
+      bt.result = result;
+      const after = resolveBattle(g);
+      const stays = mode === 'alone' && result === 'attackerWin';
+      expect(cityById(after, a).troops).toBe(15000 + (stays ? 0 : mode === 'road' ? 5000 : 4000));
+      expect(officerById(after, team[2].id).cityId).toBe(stays ? 'ye' : a);
+      if (result === 'attackerWin') expect(cityById(after, 'ye').troops).toBe(stays ? 4000 : 5000);
+      else expect(cityById(after, from).troops).toBe(mode === 'alone' ? 15000 : 20000);
+    }
+  });
+
   it('맡긴 도시의 전투를 AI에게 맡기면 이웃한 맡긴 도시가 지원군을 보낸다. 직접 다스리는 도시의 병사는 쓰지 않는다', () => {
     for (const delegated of [true, undefined] as const) {
       const { s, to, helper, attack } = setup();
@@ -138,5 +191,34 @@ describe('지원군', () => {
       expect(came).toBe(!!delegated);
       expect(cityById(g, helper).troops).toBe(delegated ? 12000 - Math.floor((12000 * RELIEF.delegatedShare * (cityById(s, helper).neighbors.every((n) => cityById(s, n).forceId === 'caocao') ? 2 : 1)) / 100) * 100 : 12000);
     }
+  });
+
+  it('들판에서 싸울 때도 지원군이 오고, 이어지는 공성전에 함께 간다', () => {
+    const { s, from, a, pick, team } = assault();
+    const foes = s.officers.filter((o) => o.forceId === 'dongzhuo').slice(0, 2);
+    for (const o of foes) o.cityId = 'ye';
+    cityById(s, 'ye').troops = 9000;
+    const meets = (aid: ExpeditionPick[]) => !!startExpedition(s, from, 'ye', [pick(0), pick(1)], aid).battle!.pitched;
+    expect(meets([])).toBe(true);
+    expect(meets([pick(2), pick(4)])).toBe(false); // 지원군까지 보면 병력 차가 커서 성에서 지킨다
+    let g = startExpedition(s, from, 'ye', [pick(0), pick(1)], [pick(2, 1000)]);
+    let bt = g.battle!;
+    expect(bt.pitched).toBeTruthy();
+    for (const u of bt.units) u.confused = 9;
+    while (bt.day < RELIEF.farDays) bt = endBattleTurn(bt, { seed: 1 }, 'attack');
+    const id = team[2].id, at = bt.units.find((u) => u.officerId === id)!;
+    expect(bt.pitched).toBeTruthy();
+    expect(at).toMatchObject({ side: 'attack', homeCityId: a });
+    expect(at.x).toBeLessThanOrEqual(2);
+    bt = withdraw(bt);
+    expect(bt.pitched).toBeUndefined();
+    expect(bt.units.find((u) => u.officerId === id)).toMatchObject({ homeCityId: a, x: 2 });
+    g = resolveBattle({ ...g, battle: { ...bt, result: 'attackerWin' } });
+    expect(cityById(g, a).troops).toBe(20000);
+    expect(officerById(g, id).cityId).toBe(a);
+
+    // 아직 오는 중에 성으로 물러나도 잃지 않는다
+    const early = withdraw(startExpedition(s, from, 'ye', [pick(0), pick(1)], [pick(2, 1000)]).battle!);
+    expect(early.aid).toHaveLength(1);
   });
 });

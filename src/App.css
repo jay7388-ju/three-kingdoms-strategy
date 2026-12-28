@@ -69,6 +69,12 @@
 .expedition input.num { width: 80px; }
 .same-troops { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 10px 0 4px; padding: 6px 8px; border: 1px solid #2b252033; border-radius: 4px; background: #f1e6cf88; font-size: 14px; }
 .same-troops > span { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.aid-pick { margin: 8px 0; padding: 6px 8px; border: 1px solid #2b252033; border-radius: 4px; background: #fff8e666; font-size: 14px; }
+.aid-city { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #2b252033; }
+.aid-city label select { display: block; margin-top: 4px; }
+.aid-pick select { max-width: 100%; }
+.aid-pick .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.aid-pick p { margin: 6px 0 0; }
 .exp-list { list-style: none; padding: 0; margin: 8px 0; }
 .exp-list li { padding: 4px 0; border-bottom: 1px dashed #2b252033; font-size: 14px; }
 .exp-list li .row { display: flex; gap: 6px; align-items: center; margin: 4px 0 2px 22px; }
