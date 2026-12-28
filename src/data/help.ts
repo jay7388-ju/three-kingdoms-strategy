@@ -250,7 +250,7 @@ export const HELP: HelpTopic[] = [
         h: '계략과 일기토', items: [
           ...Object.values(TACTICS).filter((t) => t !== TACTICS.heal).map((t) => ({ t: t.name, d: `${t.desc}. 지력 ${t.minInt} 이상, ${BATTLE.tacticRange}칸 안` })),
           { t: '화계가 실패하면', d: `크게 번지지는 않지만 피해의 ${pct(BATTLE.fireMiss)}는 들어가요.` },
-          { t: '치료', d: `늘 성공하고, 책사마다 한 전투에 ${HEAL.uses}번까지예요. 이번 전투에서 잃은 병사의 ${pct(HEAL.low)}(지력 ${TACTICS.heal.minInt})에서 ${pct(HEAL.high)}(지력 100)를 되찾아요. 많이 다친 부대에 쓰세요.` },
+          { t: '치료', d: `지력 ${TACTICS.heal.minInt} 이상, ${HEAL.range}칸 안. 늘 성공하고, 장수마다 한 전투에 ${HEAL.uses}번까지예요. 이번 전투에서 잃은 병사의 ${pct(HEAL.low)}(지력 ${TACTICS.heal.minInt})에서 ${pct(HEAL.high)}(지력 100)를 되찾아요. 많이 다친 부대에 쓰세요.` },
           { t: '성공 확률', d: '우리 지력이 상대보다 높을수록 잘 통해요. 부대를 누르면 확률이 나와요.' },
           { t: '일기토', d: '옆 칸의 적 장수와 겨뤄요. 지면 부대가 무너지니 무력이 앞설 때만 거세요. 상대가 피하면 상대의 사기가 떨어져요.' },
         ],

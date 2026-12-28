@@ -8,7 +8,7 @@ import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers } from '../battle/field';
 import { burntShips, commanderOf, fireChance, fireRange, fireSpots, fireTargets, fireTiming, routedFleet, setFire } from '../battle/river';
 import { BATTLE, CASTLE, COMMAND, HEAL, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
-import { availableTactics, estimateFire, healAmount, healsLeft, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
+import { availableTactics, estimateFire, healAmount, healsLeft, duel, duelTargets, acceptsDuel, tacticChance, tacticRangeOf, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
 import { DuelDialog } from './DuelDialog';
@@ -184,6 +184,7 @@ export function BattleScreen({ state, setState }: Props) {
         return h; // 확률은 어느 배나 같아서 버튼에만 적는다
       }
       if (mode) {
+        h.aura = mode.kind === 'tactic' ? { range: tacticRangeOf(mode.id), heal: mode.id === 'heal' } : null;
         const list = mode.kind === 'duel' ? duelTargets(b, sel) : mode.kind === 'ult' ? ultTargets(b, sel) : tacticTargets(b, sel, mode.id);
         for (const t of list) {
           h.special.add(`${t.x},${t.y}`);
@@ -351,7 +352,7 @@ export function BattleScreen({ state, setState }: Props) {
     : mode?.kind === 'duel' ? '보라색 칸의 적 장수에게 일기토를 신청해요'
     : mode?.kind === 'ult' ? `보라색 칸의 적에게 필살기 ${sel.ult?.name}`
     : mode?.id === 'fire' ? `보라색 칸의 적에게 화계를 써요. 실패해도 피해의 ${pctOf(BATTLE.fireMiss)}는 들어가요`
-    : mode?.id === 'heal' ? '보라색 칸의 아군이 잃은 병사를 되찾아요. 숫자는 되찾을 병사예요'
+    : mode?.id === 'heal' ? `초록 테두리(${HEAL.range}칸) 안의 다친 아군을 치료해요. 숫자는 되찾을 병사예요`
     : mode ? `보라색 칸의 부대에게 ${j(TACTICS[mode.id].name, '을를')} 써요`
     : sel.spent ? `공격을 마쳤어요. 파란 칸으로 ${TIER.againMove}칸까지 더 움직일 수 있어요. 그대로 있으려면 「대기」를 눌러요`
     : highlight.attack.size > 0 ? '빨간 칸을 누르면 공격해요. 숫자는 예상 피해예요'
@@ -648,7 +649,7 @@ function UnitCard({ b, u, mine }: { b: BattleState; u: BattleUnit; mine: boolean
       <p>{isAdvisor(u) && <FanBadge />} 지력 {u.intelligence}{u.confused > 0 ? ' · 혼란 중' : ''}</p>
       {leads > 0 && <p className="command-line">책사의 지휘: {COMMAND.range}칸 안의 다른 아군 공격 +{pctOf(leads)}, 적의 계략에 걸릴 확률 −{pctOf(leads)}</p>}
       {led && <p className="command-line">{led.by.name}의 지휘를 받아 공격 +{pctOf(led.rate)}, 적의 계략에 걸릴 확률 −{pctOf(led.rate)}</p>}
-      {availableTactics(b, u).includes('heal') && <p className="command-line">치료 {healsLeft(u)}/{HEAL.uses}번 남음{mine && healsLeft(u) > 0 && !tacticTargets(b, u, 'heal').length ? ` · ${BATTLE.tacticRange}칸 안에 다친 아군이 있어야 써요` : ''}</p>}
+      {availableTactics(b, u).includes('heal') && <p className="command-line">치료 {healsLeft(u)}/{HEAL.uses}번 남음{mine && healsLeft(u) > 0 && !tacticTargets(b, u, 'heal').length ? ` · ${HEAL.range}칸 안에 다친 아군이 있어야 써요` : ''}</p>}
       {isNaval(b) && <p>{u.naval ? '물에 익숙한 부대예요' : `물에 서툴러요 (물 위에서 공격 −${Math.round((1 - RIVER.waterAtk) * 100)}%)`}{u.type === 'cavalry' ? `, 기병은 물 위에서 공격 −${Math.round((1 - RIVER.cavalryAfloat) * 100)}%` : ''}</p>}
       {(u.apt || u.ult) && <p className="skills-line">{u.apt && <>적성 <b className={`apt apt-${u.apt}`}>{u.apt}</b></>}{u.ult && <> · 필살기 <b>{u.ult.name}</b> <small>{u.ultUsed ? '(사용함)' : `— ${ULT_KIND[u.ult.kind].desc}`}</small></>}</p>}
       {mates.length > 0 && <p className="bond-line">인연: {mates.map((m) => m.name).join(', ')} — 함께 싸워 공격 +{Math.round((BOND_RULES.attack - 1) * 100)}%</p>}

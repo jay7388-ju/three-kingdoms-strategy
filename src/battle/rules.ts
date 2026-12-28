@@ -105,6 +105,7 @@ export const COMMAND = {
 
 /** 치료: 이번 전투에서 잃은 병사의 일부를 되찾는다. 지력 minInt에서 low, 100에서 high */
 export const HEAL = {
+  range: 2, // 다른 계략(3칸)보다 짧다
   uses: 2, // 책사마다 한 전투에 쓰는 횟수
   low: 0.2,
   high: 0.3,

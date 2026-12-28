@@ -90,6 +90,10 @@ describe('책사', () => {
     let b = team();
     expect(tacticTargets(b, b.units[0], 'heal')).toEqual([]); // 다친 부대가 없다
     b.units[1].troops = 1000;
+    b.units[1].x = 6; // 세 칸은 멀다
+    expect(tacticTargets(b, b.units[0], 'heal')).toEqual([]);
+    b.units[1].x = 5;
+    expect(tacticTargets(b, b.units[0], 'heal')).toHaveLength(1);
     expect(healAmount(b.units[0], b.units[1])).toBe(4000 * HEAL.high);
     for (let i = 0; i < HEAL.uses; i++) {
       const had = b.units[1].troops;

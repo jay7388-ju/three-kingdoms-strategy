@@ -33,10 +33,13 @@ export function healAmount(u: BattleUnit, t: BattleUnit): number {
   return Math.floor(Math.max(0, t.maxTroops - t.troops) * (HEAL.low + (HEAL.high - HEAL.low) * k));
 }
 
+/** 계략이 닿는 거리 */
+export const tacticRangeOf = (id: TacticId) => (id === 'heal' ? HEAL.range : BATTLE.tacticRange);
+
 /** 계략 대상이 될 수 있는 부대 */
 export function tacticTargets(b: BattleState, u: BattleUnit, id: TacticId): BattleUnit[] {
   const enemy = TACTICS[id].enemy;
-  return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= BATTLE.tacticRange
+  return b.units.filter((o) => !o.routed && (enemy ? o.side !== u.side : o.side === u.side) && dist(o, u) <= tacticRangeOf(id)
     && (id !== 'heal' || (healsLeft(u) > 0 && healAmount(u, o) > 0)));
 }
 

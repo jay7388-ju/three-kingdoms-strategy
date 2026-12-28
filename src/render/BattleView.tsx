@@ -26,6 +26,8 @@ export interface Highlight {
   strike?: Set<string>; // 고른 부대가 이동해서 칠 수 있는 칸
   rangeFrom?: (x: number, y: number) => string[]; // 고른 부대가 그 자리에서 칠 수 있는 칸
   tips?: Map<string, string>; // 칸 위에 적을 글 (예상 피해, 성공 확률)
+  /** 테두리로 보여 줄 범위. 없으면 책사의 지휘 범위, 계략을 고르는 중이면 그 계략이 닿는 범위, null이면 안 보인다 */
+  aura?: { range: number; heal: boolean } | null;
   selected: string | null; // 선택한 부대 id
 }
 
@@ -1071,12 +1073,14 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         L.ring.stroke({ width, color, alpha: 0.9, cap: 'round' });
       }
     };
-    // 책사의 지휘가 닿는 범위: 보라색 테두리 (적 책사를 골라도 보인다)
-    if (commandRate(b, u) > 0) {
+    // 책사의 지휘가 닿는 범위는 보라색 테두리 (적 책사를 골라도 보인다). 계략을 고르는 중이면 그 계략의 범위만 보이고, 치료는 초록이다
+    const aura = h.aura === undefined ? (commandRate(b, u) > 0 ? { range: COMMAND.range, heal: false } : null) : h.aura;
+    if (aura) {
+      const far = aura.range;
       const near = new Set<string>();
-      for (let y = Math.max(0, cy - COMMAND.range); y <= Math.min(b.height - 1, cy + COMMAND.range); y++)
-        for (let x = Math.max(0, cx - COMMAND.range); x <= Math.min(b.width - 1, cx + COMMAND.range); x++) if (Math.abs(x - cx) + Math.abs(y - cy) <= COMMAND.range) near.add(`${x},${y}`);
-      outline(near, [[10, 0x7a35a8], [3, 0xe6ccff]]); // 궁병이면 사거리 테두리와 겹치므로 그 밖으로 삐져나오게 굵게
+      for (let y = Math.max(0, cy - far); y <= Math.min(b.height - 1, cy + far); y++)
+        for (let x = Math.max(0, cx - far); x <= Math.min(b.width - 1, cx + far); x++) if (Math.abs(x - cx) + Math.abs(y - cy) <= far) near.add(`${x},${y}`);
+      outline(near, [[10, 0x7a35a8], [3, 0xe6ccff]].map(([w, c], i) => [w, aura.heal ? [0x1e7a3e, 0xd6ffd9][i] : c])); // 궁병이면 사거리 테두리와 겹치므로 그 밖으로 삐져나오게 굵게
     }
     if (!h.rangeFrom) return;
     const cells = new Set(h.rangeFrom(cx, cy));
