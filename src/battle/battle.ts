@@ -75,14 +75,14 @@ export function createBattle(opts: {
   attackers: UnitPlan[];
   defenders: UnitPlan[];
   /** 성벽·성문 (없으면 예전처럼 성곽을 걸어 들어갈 수 있다) */
-  fort?: { level: number; gate: number; wall: number; damage: number; towers?: number };
+  fort?: { level: number; gate: number; wall: number; damage: number; towers?: number; militia?: boolean };
 }): BattleState {
   const { tiles, keep, layout, fleet } = makeField(opts.cityId, opts.profile);
   let fort: BattleState['fort'];
   if (opts.fort) {
     // 6×6 성곽의 바깥 둘레가 성벽, 왼쪽(공격군 쪽) 가운데가 성문. 지난 전투에서 부서진 만큼 깎인 채로 시작한다
     const W = BATTLE.width, R = CASTLE.half;
-    fort = { level: opts.fort.level, hp: {}, max: {}, towers: [] };
+    fort = { level: opts.fort.level, hp: {}, max: {}, towers: [], ...(opts.fort.militia ? { militia: true } : {}) };
     // 궁병탑은 성벽 모서리 바로 바깥에 선다. 공격군 쪽 두 모서리부터, 그다음이 뒤쪽이다
     const corners = [[-R - 1, -R - 1], [-R - 1, R], [R, -R - 1], [R, R]];
     for (const [dx, dy] of corners.slice(0, opts.fort.towers ?? 0)) {
@@ -379,6 +379,7 @@ function defenseMul(b: BattleState, u: BattleUnit): number {
   const hold = inside && b.fort?.open && !b.setpiece ? CASTLE.breached : 1; // 성이 뚫리면 기댈 곳이 줄어든다
   let m = (isNaval(b) && on === 'water' ? RIVER.boatDef : isNaval(b) && on === 'ship' ? RIVER.deckDef : 1 - (1 - TERRAIN_DEFENSE[on]) * hold) / UNIT_INFO[u.type].def / TIER.def[tierOf(u) - 1] / (1 + (aptMul(u) - 1) * 0.5);
   if (u.skills?.includes('ironwall')) m *= 0.9;
+  if (u.side === 'defend' && b.fort?.militia) m *= CASTLE.militia; // 고을 의병
   if (inside) {
     m *= 1 - Math.min(CASTLE.defenseMax, b.cityDefense / CASTLE.defensePer) * hold;
     if (u.skills?.includes('defender')) m *= 0.85; // 수성 특기

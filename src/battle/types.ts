@@ -165,5 +165,5 @@ export interface BattleState {
   /** 수비 AI가 정한 방침. 수비를 사람이 맡았거나 결전이면 없다 */
   defense?: DefenseState;
   /** 성문·성벽 칸의 내구도 (칸 번호 → 남은/최대). 부서지면 그 칸은 'castle'(무너진 터)이 된다 */
-  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; towers?: ArcherTower[]; open?: boolean }; // open: 본성까지 길이 뚫렸다
+  fort?: { level: number; hp: Record<number, number>; max: Record<number, number>; towers?: ArcherTower[]; open?: boolean; militia?: boolean }; // open: 본성까지 길이 뚫렸다, militia: 고을 의병이 거든다 (1레벨 도시)
 }

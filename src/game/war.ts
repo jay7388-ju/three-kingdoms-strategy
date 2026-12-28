@@ -16,7 +16,7 @@ import { GROWTH, gainExp } from './growth';
 import { hasHorse, ITEM_RULES } from './items';
 import { terrainProfile } from '../data/terrain';
 import type { City } from '../data/types';
-import { dropLevel, towerCount } from './cityLevel';
+import { cityLevel, dropLevel, towerCount } from './cityLevel';
 import { chooseRelief, returnRelief, sendRelief } from './relief';
 import { ENGINE_INFO, TIER_FOOD, enginesOf, fortDamage, structureMax, tiersOf, wallLevel, type Engine } from './siege';
 
@@ -127,7 +127,7 @@ export function startExpedition(state: GameState, fromId: string, toId: string, 
     profile: terrainProfile(to.x, to.y),
     attackers: picks.map((p) => plan(s, officerById(s, p.officerId), p.type, p.troops, from.training, from)),
     defenders,
-    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to) },
+    fort: { level: wallLevel(to), gate: structureMax(to, 'gate'), wall: structureMax(to, 'wall'), damage: fortDamage(to), towers: towerCount(to), militia: !!to.forceId && cityLevel(to) === 1 },
   });
   // 병력 차에 따라 들판에서 맞서거나 성에서 지킨다. 내가 직접 다스리는 도시는 전투 화면에서 고른다
   if (forceOf(s, to.forceId)?.isPlayer && !to.delegated) { if (canMeet(s.battle)) s.battle.askField = true; }

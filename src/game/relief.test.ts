@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { endBattleTurn } from '../battle/battle';
 import { SCENARIOS } from '../data/scenarios';
 import { startNextPending } from './ai';
+import { autoBattleKeepPlayer } from './autoplay';
 import { canSendRelief, chooseRelief, RELIEF, reliefDay, reliefSources, sendRelief } from './relief';
 import { cityById, createGame, endTurn, officerById, type GameState } from './state';
 import { expeditionFood, resolveBattle, startExpedition, type ExpeditionPick } from './war';
@@ -125,5 +126,17 @@ describe('지원군', () => {
     const { s, to, help, attack } = setup();
     const g = startNextPending({ ...s, pendingAttacks: [{ fromCityId: 'luoyang', toCityId: to, picks: attack }] });
     expect(canSendRelief(g, [{ officerId: help[0], type: 'spear', troops: 3000 }])).toBeNull();
+  });
+
+  it('맡긴 도시의 전투를 AI에게 맡기면 이웃한 맡긴 도시가 지원군을 보낸다. 직접 다스리는 도시의 병사는 쓰지 않는다', () => {
+    for (const delegated of [true, undefined] as const) {
+      const { s, to, helper, attack } = setup();
+      cityById(s, to).delegated = true;
+      cityById(s, helper).delegated = delegated;
+      const g = autoBattleKeepPlayer(startExpedition(s, 'luoyang', to, attack));
+      const came = [...g.battle!.units, ...(g.battle!.relief ?? []).map((r) => r.unit)].some((u) => u.homeCityId === helper);
+      expect(came).toBe(!!delegated);
+      expect(cityById(g, helper).troops).toBe(delegated ? 12000 - Math.floor((12000 * RELIEF.delegatedShare * (cityById(s, helper).neighbors.every((n) => cityById(s, n).forceId === 'caocao') ? 2 : 1)) / 100) * 100 : 12000);
+    }
   });
 });
