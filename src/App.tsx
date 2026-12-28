@@ -21,6 +21,7 @@ import { createSolo } from './game/solo';
 import { EventDialog } from './ui/EventDialog';
 import { breakPact, pactBetween, pactName } from './game/diplomacy';
 import { RelationsDialog, WarNews } from './ui/WarNews';
+import { RenownPanel } from './ui/RenownPanel';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
 import { SettingsButton } from './ui/SettingsDialog';
@@ -179,6 +180,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                   ))}
                 </tbody>
               </table>
+              <RenownPanel state={state} onSelect={setSelected} />
               <WarNews state={state} />
               <p className="hint">지도에서 아군 도시를 누르고, 장수를 골라 명령을 내려 보세요. 장수 한 명은 한 달에 명령 하나를 할 수 있어요.</p>
             </>
