@@ -26,6 +26,10 @@ export interface ExpeditionPick {
   troops: number;
 }
 
+/** 출진해서 칠 수 있는 자리에 있는 이웃 도시 (우리 땅이 아닌 이웃. 동맹·휴전 중인 곳도 들어간다) */
+export const marchTargets = (s: GameState, from: City): City[] =>
+  from.neighbors.map((id) => cityById(s, id)).filter((c) => c.forceId !== from.forceId);
+
 /** 장수 능력에 맞는 병종 추천 */
 export function suggestType(o: Officer): 'spear' | 'cavalry' | 'archer' {
   const { war, intelligence, leadership } = o.stats;

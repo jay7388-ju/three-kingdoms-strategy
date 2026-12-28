@@ -140,7 +140,10 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
       )}
       {state.solo?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(state.solo!.id, player.id, state.difficulty, { elite: state.solo!.elite }))} />}
       {state.battle ? <BattleScreen key={`${state.monthsPlayed} ${state.battle.fromCityId} ${state.battle.cityId}`} state={state} setState={setState} /> : castleCity ? (
-        <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult} onExit={() => { setCastle(null); setToast(null); }} />
+        <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult}
+          // 전투가 끝나면 포로·사건 창이 뜨는 지도로 나간다
+          onBattle={(s) => { setState(s); setSelected(castleCity.id); setCastle(null); setToast(null); }}
+          onExit={() => { setCastle(null); setToast(null); }} />
       ) : (
       <main className="body">
         <div className="map-wrap">
