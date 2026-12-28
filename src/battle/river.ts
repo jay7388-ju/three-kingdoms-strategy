@@ -1,7 +1,7 @@
 // 강 위의 결전 (적벽): 북군이 배를 늘어놓은 강을 건너고, 남군은 바람이 바뀌면 배에 불을 놓는다
 import { nextRandom } from '../game/random';
-import { alive, createBattle, damage, distanceField, earn, moveUnit, type UnitPlan } from './battle';
-import { RIVER, SETPIECE } from './rules';
+import { alive, createBattle, damage, distanceField, earn, moveUnit, reachable, stepCost, type UnitPlan } from './battle';
+import { RIVER, SETPIECE, UNIT_INFO } from './rules';
 import type { BattleState, BattleUnit, RiverState, Setpiece, Terrain } from './types';
 
 type Rng = { seed: number };
@@ -95,6 +95,45 @@ export function fireTargets(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { 
   if (!b.river || b.river.wind !== 'se' || u.side !== 'defend' || !u.officerId || u.spent) return [];
   const range = fireRange(b, u);
   return b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined && dist(xy(b, i), { x, y }) <= range ? [xy(b, i)] : []));
+}
+
+/** 오늘 불을 놓을 수 있는 자리 (이동하고 나서 놓는 자리까지, 가까운 순) */
+export function fireSpots(b: BattleState, u: BattleUnit): { x: number; y: number }[] {
+  if (u.done || u.routed || u.confused > 0) return [];
+  return [...reachable(b, u)].sort((a, c) => a[1] - c[1])
+    .map(([k]) => { const [x, y] = k.split(',').map(Number); return { x, y }; })
+    .filter(({ x, y }) => fireTargets(b, u, x, y).length > 0);
+}
+
+/** 막는 적이 없을 때, 불을 놓을 수 있는 자리까지 며칠 걸리는가 (1이면 오늘 닿는다) */
+export function fireTurns(b: BattleState, u: BattleUnit): number {
+  const cost: number[] = Array(b.tiles.length).fill(Infinity);
+  const range = fireRange(b, u), ships = b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined ? [xy(b, i)] : []));
+  const start = u.y * b.width + u.x, queue = [start];
+  cost[start] = 0;
+  let best = Infinity;
+  while (queue.length) {
+    const i = queue.shift()!, p = xy(b, i);
+    if (cost[i] >= best) continue;
+    if (ships.some((s) => dist(s, p) <= range)) { best = cost[i]; continue; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = p.x + dx, y = p.y + dy, n = y * b.width + x;
+      if (x < 0 || y < 0 || x >= b.width || y >= b.height) continue;
+      const c = cost[i] + stepCost(b, u, x, y);
+      if (c < cost[n]) { cost[n] = c; queue.push(n); }
+    }
+  }
+  return Math.max(1, Math.ceil(best / (UNIT_INFO[u.type].move + (u.moveBonus ?? 0))));
+}
+
+/** 남군에게 알려 줄 화공 때: 바람까지 남은 날, 오늘 떠나야 할 부대, 오늘 불을 놓을 수 있는 부대 */
+export function fireTiming(b: BattleState): { left: number; go: BattleUnit[]; ready: BattleUnit[] } {
+  const v = b.river!, crew = alive(b, 'defend').filter((u) => u.officerId);
+  if (v.wind === 'se') return { left: 0, go: [], ready: crew.filter((u) => fireSpots(b, u).length > 0).sort((a, c) => fireChance(b, c) - fireChance(b, a)) };
+  const left = Math.max(1, v.windDay - b.day);
+  // 사흘 넘게 물 위에 떠 있어야 하는 부대에게는 권하지 않는다
+  const go = crew.filter((u) => !u.moved && !u.done).map((u) => ({ u, n: fireTurns(b, u) })).filter(({ n }) => n > 1 && n <= 3 && n - 1 >= left).sort((a, c) => a.n - c.n);
+  return { left, go: go.map(({ u }) => u), ready: [] };
 }
 
 export function fireChance(b: BattleState, u: BattleUnit): number {

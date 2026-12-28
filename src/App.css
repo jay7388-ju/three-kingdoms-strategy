@@ -921,3 +921,13 @@ html, body { overflow-x: clip; }
   .battle-bar .unit-actions { padding-bottom: 5px; margin-bottom: 5px; }
   .bar-text { margin-bottom: 5px; font-size: 12.5px; }
 }
+
+/* 적벽: 화공 때 알림 */
+.fire-notice { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 4px 16px; background: #24394a; color: #f1e6cf; font-size: 14px; }
+.fire-notice p { margin: 0; line-height: 1.35; }
+.fire-notice b { margin-right: 6px; font-size: 15.5px; }
+.fire-notice button { flex: none; padding: 5px 12px; font-family: inherit; font-size: 13.5px; border-radius: 4px; border: 1px solid #f1e6cf; background: #f6eedb; color: #2b2520; cursor: pointer; }
+.fire-notice.soon { background: #7a4a12; }
+.fire-notice.now { background: #a8322d; color: #fff; }
+.battle-actions button.fire-ready:not(:disabled) { background: #a8322d; border-color: #7a1f1b; color: #fff; font-weight: 700; }
+@media (max-width: 900px) { .fire-notice { padding: 4px 12px; font-size: 13px; } .fire-notice b { font-size: 14px; } }
