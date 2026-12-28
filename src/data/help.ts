@@ -1,5 +1,5 @@
 // 도움말 내용. 수치는 되도록 규칙 파일의 값을 그대로 가져와, 밸런스를 고쳐도 설명이 어긋나지 않게 한다
-import { BATTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER } from '../battle/rules';
+import { BATTLE, CASTLE, RIVER, SETPIECE, TACTICS, TERRAIN_DEFENSE, TERRAIN_NAME, TIER, UNIT_INFO, TOWER } from '../battle/rules';
 import { PLAN_INFO } from '../battle/stance';
 import type { DefensePlan, Terrain, UnitType } from '../battle/types';
 import { BOND_RULES } from '../game/bonds';
@@ -192,13 +192,15 @@ export const HELP: HelpTopic[] = [
           '보낸 장수는 그달 명령을 쓰고, 병사 10명에 병량 1이 들어요. 이미 명령을 쓴 장수는 못 가요.',
           '싸움이 끝나면 이기든 지든 남은 병사와 함께 원래 도시로 돌아가요. 부대가 무너지면 사로잡힐 수 있어요.',
           `우리가 칠 때도 지원군을 부를 수 있어요. 목표 도시와 이웃한 다른 우리 도시마다 ${RELIEF.aidPerCity}부대(${RELIEF.aidMaxTroops.toLocaleString()}명까지)씩, 모두 ${RELIEF.aidMaxUnits}부대까지 출진 화면에서 골라요. ${RELIEF.nearDays}~${RELIEF.farDays}일째에 전장 왼쪽 끝으로 들어와요.`,
+          '맡긴 도시가 공격받았을 때 전투를 첫날부터 AI에게 맡기면, 장수가 둘 이상인 이웃한 맡긴 도시들이 알아서 지원군을 보내요.',
           '다른 세력도 수비가 모자라면 지원군을 불러요. 출진 화면에서 지원군이 올 만한 도시를 볼 수 있어요.',
         ),
       },
       {
         h: '성 뚫기', items: [
           { t: '충차', d: '성문에 붙어서 크게 부숴요.' }, { t: '성문 앞 세 칸', d: '성문은 바로 앞뿐 아니라 그 위아래 칸에서 비스듬히도 쳐요. 부대를 고르면 「성문 앞」이라고 표시돼요. 결전의 관문은 바로 앞에서만 칠 수 있어요.' }, { t: '발석차', d: `${reach('catapult')}칸 밖에서 성벽과 성문, 적 부대를 쳐요. 옆에 붙은 적은 못 쳐요.` },
-          { t: '궁병탑', d: `도시가 2레벨이면 한 개, 3레벨이면 두 개, 그 뒤로 레벨마다 하나씩 늘어 ${TOWER.max}개까지 성벽 모서리 바깥에 서요. 1레벨 도시에는 없어요. ${TOWER.range}칸 안의 적을 날마다 한 번씩 저절로 쏴요. 길을 막고 서 있지만 치면 무너뜨릴 수 있어요. 발석차가 가장 잘 부수고, 다음 전투에는 다시 서요. 우리 도시를 지킬 때는 우리 편이에요.` },
+          { t: '궁병탑', d: `도시가 2레벨이면 한 개, 3레벨이면 두 개, 그 뒤로 레벨마다 하나씩 늘어 ${TOWER.max}개까지 성벽 모서리 바깥에 서요. 1레벨 도시에는 없고 고을 의병이 거들어요. ${TOWER.range}칸 안의 적을 날마다 한 번씩 저절로 쏴요. 길을 막고 서 있지만 치면 무너뜨릴 수 있어요. 발석차가 가장 잘 부수고, 다음 전투에는 다시 서요. 우리 도시를 지킬 때는 우리 편이에요.` },
+          { t: '고을 의병', d: `주인이 있는 1레벨 도시는 고을 사람들이 거들어 수비군이 피해를 ${Math.round((1 - CASTLE.militia) * 100)}% 덜 받아요. 주인 없는 도시는 그렇지 않아요.` },
           { t: '성이 뚫리면', d: '성 안의 수비군은 피해를 덜 받지만, 성문이나 성벽이 뚫리면 그 이점이 절반으로 줄어요. 문을 먼저 부수고 들이치세요.' },
           { t: '병기 없이', d: '토성은 보병으로도 며칠이면 뚫려요. 석성부터는 병기를 데려가세요.' },
           { t: '병기는 한 번', d: '출진에 데려간 병기는 전투가 끝나면 없어져요.' },

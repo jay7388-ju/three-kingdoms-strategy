@@ -7,7 +7,7 @@ import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateS
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers } from '../battle/field';
 import { burntShips, commanderOf, fireChance, fireRange, fireSpots, fireTargets, fireTiming, routedFleet, setFire } from '../battle/river';
-import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
+import { BATTLE, CASTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
@@ -566,6 +566,7 @@ function FortLine({ b }: { b: BattleState }) {
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
       {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
       {b.fort!.open && !b.setpiece && <><br />성이 뚫려 성 안의 이점이 절반으로 줄었어요</>}
+      {b.fort!.militia && <><br />고을 의병이 거들어 수비군이 피해를 {Math.round((1 - CASTLE.militia) * 100)}% 덜 받아요</>}
       {!!b.fort!.towers?.length && <><br />궁병탑 {towersUp(b).length}/{b.fort!.towers.length}{towersUp(b).length ? ` (내구도 ${towersUp(b).map((t) => t.hp).join('·')}) · ${TOWER.range}칸 안의 공격군을 날마다 쏴요. 탑을 치면 무너뜨릴 수 있어요` : <b className="warn-text"> 모두 무너짐</b>}</>}
     </p>
   );

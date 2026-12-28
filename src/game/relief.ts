@@ -1,6 +1,6 @@
 // 32단계: 지원군. 성이 공격받으면 이웃한 같은 세력 도시에서 장수와 병사가 달려온다.
 // 며칠 뒤 전장 오른쪽 끝(성 뒤쪽)에 나타나고, 싸움이 끝나면 남은 병사와 함께 원래 도시로 돌아간다.
-// 55단계: 플레이어가 칠 때도 목표 도시의 다른 이웃인 내 도시에서 도시마다 한 부대가 온다 (전장 왼쪽 끝).
+// 57단계: 플레이어가 칠 때도 목표 도시의 다른 이웃인 내 도시에서 도시마다 한 부대가 온다 (전장 왼쪽 끝).
 import { makeUnit } from '../battle/battle';
 import type { ReliefUnit, Side } from '../battle/types';
 import type { City, Officer } from '../data/types';
@@ -20,6 +20,8 @@ export const RELIEF = {
   // 다른 세력이 보내는 지원군
   aiMaxUnits: 2,
   aiShare: 0.25, // 도시 병력 중 보내는 비율 (뒤쪽의 안전한 도시는 두 배)
+  delegatedShare: 0.4, // 내가 맡긴 도시는 더 넉넉히,
+  delegatedNeed: 1.2, // 더 일찍 보낸다
   aiNeed: 0.7, // 수비 병력이 공격 병력의 이만큼도 안 되면 지원군을 청한다
 };
 
@@ -131,26 +133,28 @@ function depart(s: GameState, picks: ExpeditionPick[], side: Side): ReliefUnit[]
 /** '강릉에서 조운(5,000)의 지원군이 떠났다' */
 const reliefText = (list: ReliefUnit[]) => `지원군이 떠났다: ${list.map((r) => `${r.from} ${r.unit.name}(${r.unit.troops.toLocaleString()}명, ${r.day}일째)`).join(', ')}`;
 
-/** 다른 세력이 보낼 지원군. 수비가 넉넉하거나 보낼 여유가 없으면 빈 목록 */
+/** AI가 고르는 지원군. 수비가 넉넉하거나 보낼 여유가 없으면 빈 목록. 내 도시라면 맡긴 도시에서만 온다 */
 export function chooseRelief(s: GameState): ExpeditionPick[] {
   const b = s.battle;
   if (!b || !canCallRelief(s)) return [];
   const to = cityById(s, b.cityId);
+  const mine = !!forceOf(s, to.forceId)?.isPlayer;
   const sum = (side: Side) => b.units.filter((u) => u.side === side).reduce((a, u) => a + u.troops, 0);
   // 공격군이 지원군까지 부르면 그 병력도 보고 청한다
   const foes = sum('attack') + (b.aid ?? []).reduce((a, r) => a + r.unit.troops, 0);
-  if (sum('defend') >= foes * RELIEF.aiNeed) return [];
+  if (sum('defend') >= foes * (mine ? RELIEF.delegatedNeed : RELIEF.aiNeed)) return [];
   const out: (ExpeditionPick & { lead: number })[] = [];
   for (const { city, officers } of reliefSources(s, to)) {
+    if (mine && !city.delegated) continue;
     // 도시마다 한 부대. 장수 한 명과 병력 대부분은 남겨 둔다
     const stay = s.officers.filter((o) => o.cityId === city.id && o.forceId === city.forceId && !o.captiveOf && !o.travel).length;
     if (stay < 2) continue;
     const border = city.neighbors.some((n) => cityById(s, n).forceId !== city.forceId);
-    const troops = Math.floor((city.troops * RELIEF.aiShare * (border ? 1 : 2)) / 100) * 100;
+    const troops = Math.floor((city.troops * (mine ? RELIEF.delegatedShare : RELIEF.aiShare) * (border ? 1 : 2)) / 100) * 100;
     const pick = { officerId: officers[0].id, type: suggestType(officers[0]), troops };
     if (troops >= MIN_UNIT_TROOPS && expeditionFoodFor(city, [pick]) <= city.food) out.push({ ...pick, lead: officers[0].stats.leadership });
   }
-  return out.sort((a, b2) => b2.troops * b2.lead - a.troops * a.lead).slice(0, RELIEF.aiMaxUnits).map(({ officerId, type, troops }) => ({ officerId, type, troops }));
+  return out.sort((a, b2) => b2.troops * b2.lead - a.troops * a.lead).slice(0, mine ? RELIEF.maxUnits : RELIEF.aiMaxUnits).map(({ officerId, type, troops }) => ({ officerId, type, troops }));
 }
 
 /** 싸움이 끝났다: 남은 지원 병사는 떠나온 도시로 돌아간다 (아직 도착하지 못한 부대도). 그편의 소식을 돌려준다 */
