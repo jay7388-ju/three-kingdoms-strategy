@@ -1,5 +1,6 @@
 // 호로관 전투: 반동탁연합(190년 1월) 다음 달, 관문을 막아선 여포와 싸운다
 import { createFieldBattle, hulaoField, type FieldPlan } from '../battle/field';
+import { SETPIECE } from '../battle/rules';
 import type { BattleState } from '../battle/types';
 import { forceAlive } from './diplomacy';
 import type { HistEvent } from './events';
@@ -9,12 +10,14 @@ import { toughen } from './soloScore';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from './state';
 
 export const HULAO = {
-  maxDays: 19,
-  gate: 300,
+  maxDays: 24,
+  gate: 180,
   wall: 1500,
   /** 연합군은 동탁군의 몇 배까지 */
-  ratio: { coalition: { easy: 1.1, normal: 0.99, hard: 0.96 }, dongzhuo: { easy: 1.08, normal: 1.17, hard: 1.3 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
-  soloDefend: { easy: 0.84, normal: 0.88, hard: 0.99 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
+  ratio: { coalition: { easy: 1.05, normal: 0.93, hard: 0.88 }, dongzhuo: { easy: 0.76, normal: 0.86, hard: 0.92 } } as Record<'coalition' | 'dongzhuo', Record<Difficulty, number>>,
+  /** 이끄는 제후마다 장수들의 힘이 달라 비율을 조금 고친다 */
+  lead: { liubei: 0.95, sunjian: 1.17 } as Record<string, number>,
+  soloDefend: { easy: 0.74, normal: 0.82, hard: 0.87 } as Record<Difficulty, number>, // 단판에서 동탁으로 지킬 때: 제후가 모두 멀쩡해 연합군이 더 강하다
 };
 const LEAGUE = ['liubei', 'caocao', 'sunjian', 'yuanshao', 'gongsunzan', 'yuanshu', 'taoqian'];
 const officer = (s: GameState, id: string) => s.officers.find((o) => o.id === id);
@@ -27,13 +30,15 @@ export function makeHulao(s: GameState): BattleState | null {
   const order = [...new Set([...(league.includes('liubei') ? ['liubei'] : []), ...(league.includes(me) ? [me] : []), ...league])];
   const attackers: FieldPlan[] = [];
   for (const f of order) {
-    const slots = Math.min(6 - attackers.length, f === 'liubei' ? 3 : f === me ? 2 : 1);
+    const slots = Math.min(SETPIECE.attackers - attackers.length, f === 'liubei' ? 3 : f === me ? 2 : 1);
     if (slots > 0) attackers.push(...muster(s, { forceId: f, cities: s.cities.filter((c) => c.forceId === f).map((c) => c.id), slots, land: true, first: ['liubei', 'guanyu', 'zhangfei'] }, 0.7));
   }
-  const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang'], slots: 5, land: true, first: ['lubu'] }, 0.8);
+  const guards = muster(s, { forceId: 'dongzhuo', cities: ['luoyang', 'changan'], slots: SETPIECE.defenders, land: true, first: ['lubu'] }, 0.8);
   if (attackers.length < 3 || guards.length < 2 || guards[0].officerId !== 'lubu') return null;
+  // 장안에서 온 부대가 앞장선 여포의 부대보다 크지 않게
+  for (const g of guards) g.troops = Math.min(g.troops, guards[0].troops);
   const total = (l: FieldPlan[]) => l.reduce((a, p) => a + p.troops, 0);
-  const ratio = (s.solo && me === 'dongzhuo' ? HULAO.soloDefend : HULAO.ratio[me === 'dongzhuo' ? 'dongzhuo' : 'coalition'])[s.difficulty ?? 'normal'];
+  const ratio = (s.solo && me === 'dongzhuo' ? HULAO.soloDefend : HULAO.ratio[me === 'dongzhuo' ? 'dongzhuo' : 'coalition'])[s.difficulty ?? 'normal'] * (HULAO.lead[me] ?? 1);
   // 먼 길을 온 제후들은 군사가 적다: 수비군도 관문의 좁은 자리에 맞춰 줄인다
   const defenders: FieldPlan[] = capTroops(guards, total(attackers) / (ratio - 0.1));
   const lead = league.includes(me) ? me : attackers[0].forceId!;

@@ -6,7 +6,7 @@ import { play } from '../audio/sound';
 import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunHp, gunMax, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
 import { duelHelpers, gateCell } from '../battle/field';
-import { burntShips, fireChance, fireRange, fireTargets, setFire } from '../battle/river';
+import { burntShips, fireChance, fireRange, fireSpots, fireTargets, fireTiming, setFire } from '../battle/river';
 import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
@@ -78,6 +78,11 @@ export function BattleScreen({ state, setState }: Props) {
   useEffect(() => {
     const fresh = b.log.slice(0, Math.max(0, b.log.length - seenLines.current));
     seenLines.current = b.log.length;
+    if (fresh.some((l) => l.startsWith('바람이 바뀌었다!'))) {
+      const u = mySide === 'defend' ? fireTiming(b).ready[0] ?? alive(b, 'defend').find((x) => x.officerId) : undefined;
+      setCut({ officerId: u?.officerId ?? null, title: '동남풍', sub: mySide === 'defend' ? '바람이 바뀌었다! 지금부터 화공을 쓸 수 있다' : '바람이 바뀌었다! 배 위의 부대는 화공을 조심하라', side: mySide === 'defend' ? 'left' : 'right' });
+      return;
+    }
     for (const line of [...fresh].reverse()) {
       const rm = line.match(/^(.+)에서 (.+)의 지원군이 도착했다! \((.+)\)$/);
       if (rm) {
@@ -105,7 +110,7 @@ export function BattleScreen({ state, setState }: Props) {
       setCut({ officerId: u?.officerId ?? null, title: tac.name, sub: `${m[1]} → ${m[3]} · ${m[4]}`, side: u?.side === mySide ? 'left' : 'right' });
       break;
     }
-  }, [b.log, b.units, mySide]);
+  }, [b, mySide]);
   const closeCut = useCallback(() => setCut(null), [setCut]);
 
   // 한 장면씩 넘긴다. 컷인이나 일기토가 떠 있으면 끝날 때까지 기다린다
@@ -166,6 +171,8 @@ export function BattleScreen({ state, setState }: Props) {
         return h;
       }
       if (!sel.moved) for (const k of reachable(b, sel).keys()) h.move.add(k);
+      // 화공 때: 걸어가서 불을 놓을 수 있는 가까운 자리를 알려 준다
+      if (!sel.moved && b.river && !fireTargets(b, sel).length) for (const c of fireSpots(b, sel).slice(0, 3)) h.tips!.set(`${c.x},${c.y}`, '화공 자리');
       // 공격 범위: 지금 자리의 사거리는 테두리로, 이동해서 칠 수 있는 칸은 옅은 붉은색으로
       if (!sel.spent) h.rangeFrom = (x, y) => [...rangeCells(b, sel, x, y), ...structuresFrom(b, sel, x, y).map((t) => `${t.x},${t.y}`)];
       if (!sel.moved && !sel.spent && !showThreat) h.strike = strikeCells(b, sel);
@@ -320,6 +327,7 @@ export function BattleScreen({ state, setState }: Props) {
     <main className="body in-battle">
       <div className="map-wrap battle">
         <TroopTotals b={b} attack={{ name: attackName, color: atk?.color }} defend={{ name: defendName, color: def?.color }} />
+        {b.river && !b.result && <FireNotice b={b} mine={mySide} sel={selId} onPick={busy ? undefined : pick} />}
         <BattleView key={b.cityId + b.fromCityId} battle={b} highlight={highlight} look={look} onTile={onTile}
           colors={colors} faces={faces} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
@@ -385,7 +393,7 @@ export function BattleScreen({ state, setState }: Props) {
                         onClick={() => setMode(mode?.kind === 'tactic' && mode.id === id ? null : { kind: 'tactic', id })}>{TACTICS[id].name}</button>
                     ))}
                     {b.river && mySide === 'defend' && sel.officerId && (
-                      <button className={mode?.kind === 'fire' ? 'on' : ''} disabled={fireTargets(b, sel).length === 0}
+                      <button className={mode?.kind === 'fire' ? 'on' : 'fire-ready'} disabled={fireTargets(b, sel).length === 0}
                         title={b.river.wind === 'nw' ? '북서풍이 불어 불길이 우리에게 돌아온다. 바람이 바뀌어야 쓸 수 있다' : `${fireRange(b, sel)}칸 안의 배에 불을 놓는다 (성공 ${Math.round(fireChance(b, sel) * 100)}%)`}
                         onClick={() => setMode(mode?.kind === 'fire' ? null : { kind: 'fire' })}>화공{b.river.wind === 'se' ? ` ${Math.round(fireChance(b, sel) * 100)}%` : ''}</button>
                     )}
@@ -417,6 +425,23 @@ export function BattleScreen({ state, setState }: Props) {
         )}
       </aside>
     </main>
+  );
+}
+
+/** 적벽: 전장 위에 늘 보이는 화공 때 알림. 북군에게는 바람이 바뀐 뒤에만 알린다 */
+function FireNotice({ b, mine, sel, onPick }: { b: BattleState; mine: Side; sel: string | null; onPick?: (id: string) => void }) {
+  const t = useMemo(() => fireTiming(b), [b]);
+  const se = b.river!.wind === 'se';
+  if (mine === 'attack') return se ? <div className="fire-notice now"><p><b>동남풍</b> 배 위의 부대가 화공에 타기 쉬워요</p></div> : null;
+  const names = (l: BattleUnit[]) => l.slice(0, 3).map((u) => u.name).join('·') + (l.length > 3 ? ` 외 ${l.length - 3}부대` : '');
+  const list = se ? t.ready : t.go;
+  return (
+    <div className={`fire-notice ${se ? 'now' : t.left <= 2 ? 'soon' : ''}`} role="status">
+      <p>{se
+        ? <><b>지금 화공!</b> {t.ready.length ? `오늘 불을 놓을 수 있는 부대: ${names(t.ready)}` : `오늘 더 불을 놓을 부대가 없어요. 장수 부대를 배 ${RIVER.fireRange}칸 안으로 보내세요`}</>
+        : <><b>화공까지 {t.left}일</b> {t.go.length ? `지금 배 쪽으로 떠날 부대: ${names(t.go)}` : '아직은 나루와 본영을 지키세요'}</>}</p>
+      {onPick && list.length > 0 && <button onClick={() => onPick(list[(list.findIndex((u) => u.id === sel) + 1) % list.length].id)}>부대 고르기</button>}
+    </div>
   );
 }
 

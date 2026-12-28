@@ -1,7 +1,7 @@
 // 강 위의 결전 (적벽): 북군이 배를 늘어놓은 강을 건너고, 남군은 바람이 바뀌면 배에 불을 놓는다
 import { nextRandom } from '../game/random';
-import { alive, createBattle, damage, distanceField, earn, moveUnit, type UnitPlan } from './battle';
-import { BATTLE, RIVER } from './rules';
+import { alive, createBattle, damage, distanceField, earn, moveUnit, reachable, stepCost, type UnitPlan } from './battle';
+import { RIVER, SETPIECE, UNIT_INFO } from './rules';
 import type { BattleState, BattleUnit, RiverState, Setpiece, Terrain } from './types';
 
 type Rng = { seed: number };
@@ -12,31 +12,29 @@ const xy = (b: BattleState, i: number) => ({ x: i % b.width, y: Math.floor(i / b
 export type RiverPlan = UnitPlan & Pick<BattleUnit, 'forceId' | 'homeCityId' | 'naval' | 'atkMul'> & { moraleBonus?: number };
 
 /** 자리: 북군은 배 위, 남군은 나루와 본영 */
-const NORTH_SPOTS = [[6, 7], [6, 5], [6, 9], [5, 6], [5, 8], [5, 4]];
-const SOUTH_SPOTS = [[15, 7], [15, 3], [15, 11], [18, 7], [16, 4], [16, 8]];
+const NORTH_SPOTS = [[13, 11], [13, 7], [13, 15], [12, 10], [12, 12], [12, 5], [11, 8], [11, 11], [11, 14], [12, 17]];
+const SOUTH_SPOTS = [[23, 9], [23, 4], [23, 13], [26, 11], [23, 18], [24, 11], [24, 6], [24, 15]];
 
-/** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 셋)과 본영 */
+/** 왼쪽 북안과 배, 가운데 강, 오른쪽 남안(나루 넷)과 본영 */
 export function riverField(linked: boolean): { tiles: Terrain[]; keep: { x: number; y: number } } {
-  const { width: W, height: H } = BATTLE;
+  const { width: W, height: H } = SETPIECE;
   const tiles: Terrain[] = Array(W * H).fill('water');
   const set = (x: number, y: number, t: Terrain) => { tiles[y * W + x] = t; };
-  const landings = [3, 7, 11];
+  const landings = [4, 9, 13, 18];
   for (let y = 0; y < H; y++) {
-    set(0, y, 'plain');
-    set(1, y, 'plain');
-    set(2, y, y < 3 || y > 11 ? 'forest' : 'plain');
-    for (let x = 3; x <= 6; x++) {
-      const corner = (x === 6 || x === 3) && (y === 2 || y === 12);
-      if (y >= 2 && y <= 12 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
+    for (let x = 0; x <= 4; x++) set(x, y, x >= 3 && (y < 4 || y > 17) ? 'forest' : 'plain');
+    for (let x = 8; x <= 13; x++) {
+      const corner = (x === 8 || x === 13) && (y === 2 || y === 19);
+      if (y >= 2 && y <= 19 && !corner && (linked || (x + y) % 3 !== 0)) set(x, y, 'ship');
     }
     // 남안: 물가는 절벽이고 나루로만 오른다
-    set(14, y, landings.includes(y) ? 'plain' : 'mountain');
-    for (let x = 15; x < W; x++) set(x, y, 'plain');
+    set(22, y, landings.includes(y) ? 'plain' : 'mountain');
+    for (let x = 23; x < W; x++) set(x, y, 'plain');
   }
-  for (const [x, y] of [[15, 0], [16, 0], [18, 1], [15, 5], [16, 12], [15, 14], [19, 14], [18, 13], [19, 10]]) set(x, y, 'forest');
-  for (const [x, y] of [[16, 5], [16, 9], [19, 4], [15, 9], [17, 11]]) set(x, y, 'hill');
+  for (const [x, y] of [[23, 0], [24, 0], [25, 1], [29, 1], [23, 7], [25, 19], [23, 21], [24, 21], [31, 21], [30, 20], [30, 14], [28, 5], [27, 17]]) set(x, y, 'forest');
+  for (const [x, y] of [[24, 8], [24, 14], [30, 6], [23, 11], [26, 16], [26, 4], [29, 11]]) set(x, y, 'hill');
   for (const [x, y] of NORTH_SPOTS) set(x, y, 'ship'); // 북군은 모두 배 위에서 시작한다
-  const keep = { x: 18, y: 7 };
+  const keep = { x: 26, y: 11 };
   set(keep.x, keep.y, 'keep');
   return { tiles, keep };
 }
@@ -54,6 +52,8 @@ export function createRiverBattle(opts: {
   const b = createBattle({ ...opts, cityDefense: 0, attackers: opts.north, defenders: opts.south });
   const { tiles, keep } = riverField(opts.river.linked);
   delete b.layout;
+  b.width = SETPIECE.width;
+  b.height = SETPIECE.height;
   b.tiles = tiles;
   b.keep = keep;
   b.maxDays = RIVER.maxDays;
@@ -95,6 +95,45 @@ export function fireTargets(b: BattleState, u: BattleUnit, x = u.x, y = u.y): { 
   if (!b.river || b.river.wind !== 'se' || u.side !== 'defend' || !u.officerId || u.spent) return [];
   const range = fireRange(b, u);
   return b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined && dist(xy(b, i), { x, y }) <= range ? [xy(b, i)] : []));
+}
+
+/** 오늘 불을 놓을 수 있는 자리 (이동하고 나서 놓는 자리까지, 가까운 순) */
+export function fireSpots(b: BattleState, u: BattleUnit): { x: number; y: number }[] {
+  if (u.done || u.routed || u.confused > 0) return [];
+  return [...reachable(b, u)].sort((a, c) => a[1] - c[1])
+    .map(([k]) => { const [x, y] = k.split(',').map(Number); return { x, y }; })
+    .filter(({ x, y }) => fireTargets(b, u, x, y).length > 0);
+}
+
+/** 막는 적이 없을 때, 불을 놓을 수 있는 자리까지 며칠 걸리는가 (1이면 오늘 닿는다) */
+export function fireTurns(b: BattleState, u: BattleUnit): number {
+  const cost: number[] = Array(b.tiles.length).fill(Infinity);
+  const range = fireRange(b, u), ships = b.tiles.flatMap((t, i) => (t === 'ship' && b.river!.fire[i] === undefined ? [xy(b, i)] : []));
+  const start = u.y * b.width + u.x, queue = [start];
+  cost[start] = 0;
+  let best = Infinity;
+  while (queue.length) {
+    const i = queue.shift()!, p = xy(b, i);
+    if (cost[i] >= best) continue;
+    if (ships.some((s) => dist(s, p) <= range)) { best = cost[i]; continue; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = p.x + dx, y = p.y + dy, n = y * b.width + x;
+      if (x < 0 || y < 0 || x >= b.width || y >= b.height) continue;
+      const c = cost[i] + stepCost(b, u, x, y);
+      if (c < cost[n]) { cost[n] = c; queue.push(n); }
+    }
+  }
+  return Math.max(1, Math.ceil(best / (UNIT_INFO[u.type].move + (u.moveBonus ?? 0))));
+}
+
+/** 남군에게 알려 줄 화공 때: 바람까지 남은 날, 오늘 떠나야 할 부대, 오늘 불을 놓을 수 있는 부대 */
+export function fireTiming(b: BattleState): { left: number; go: BattleUnit[]; ready: BattleUnit[] } {
+  const v = b.river!, crew = alive(b, 'defend').filter((u) => u.officerId);
+  if (v.wind === 'se') return { left: 0, go: [], ready: crew.filter((u) => fireSpots(b, u).length > 0).sort((a, c) => fireChance(b, c) - fireChance(b, a)) };
+  const left = Math.max(1, v.windDay - b.day);
+  // 사흘 넘게 물 위에 떠 있어야 하는 부대에게는 권하지 않는다
+  const go = crew.filter((u) => !u.moved && !u.done).map((u) => ({ u, n: fireTurns(b, u) })).filter(({ n }) => n > 1 && n <= 3 && n - 1 >= left).sort((a, c) => a.n - c.n);
+  return { left, go: go.map(({ u }) => u), ready: [] };
 }
 
 export function fireChance(b: BattleState, u: BattleUnit): number {

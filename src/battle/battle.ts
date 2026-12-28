@@ -151,7 +151,7 @@ const tierOf = (u: BattleUnit) => Math.max(1, Math.min(3, u.tier ?? 1));
 export const rangeOf = (u: BattleUnit) => UNIT_INFO[u.type].range + (u.type === 'archer' && tierOf(u) >= 2 ? TIER.bowRange : 0);
 
 /** 이 부대가 그 칸에 들어가는 비용. 물에 익숙하면 강을 빨리 건너고, 불타는 배에는 못 오른다 */
-function stepCost(b: BattleState, u: BattleUnit, x: number, y: number): number {
+export function stepCost(b: BattleState, u: BattleUnit, x: number, y: number): number {
   const t = tileAt(b, x, y);
   if (onFire(b, x, y)) return Infinity;
   // 수상전에서는 배가 움직이므로 병종과 상관없이 같은 빠르기로 간다

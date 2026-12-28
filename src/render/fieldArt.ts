@@ -566,7 +566,7 @@ export function paintField(b: BattleState, look0: FieldLook, T0: number, pack: P
   // 물가의 갈대
   if (has('reeds')) for (let y = 0; y < H; y++) for (let x = 2; x < W; x++) if (free(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => at(x + a, y + c) === 'river' || (!b.river && at(x + a, y + c) === 'water')) && r() < (theme.reeds ?? 0.3)) putPic('reeds', x + 0.5, y + 0.85, 0.8);
   // 공격군 뒤쪽의 진영 장막
-  if (at(0, 0) === 'plain' && !b.river) for (const v of [2.35, 9.3]) if (has('camp')) putPic('camp', 0.55, v + 0.6, 1.25); else { put('tent', 0.3, v, 1); put('tent', 0.62, v + 0.38, 0.85); }
+  if (at(0, 0) === 'plain' && !b.river) for (const v of [H * 0.157, H * 0.62]) if (has('camp')) putPic('camp', 0.55, v + 0.6, 1.25); else { put('tent', 0.3, v, 1); put('tent', 0.62, v + 0.38, 0.85); }
   things.sort((a, c) => a.y - c.y).forEach((t) => t.draw());
 
   // 가장자리를 살짝 어둡게, 전체에 따뜻한 빛
