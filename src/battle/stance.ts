@@ -3,7 +3,7 @@
 // 결전(적벽·관도·호로관)과 지원군은 저마다 정해진 움직임이 있어 여기서 다루지 않는다.
 import { nextRandom } from '../game/random';
 import { alive, distanceField, sideTotal, tileAt, unitAt } from './battle';
-import { moveCost, STANCE, TERRAIN_DEFENSE } from './rules';
+import { CASTLE, moveCost, STANCE, TERRAIN_DEFENSE } from './rules';
 import type { BattleState, BattleUnit, DefensePlan } from './types';
 
 type Rng = { seed: number };
@@ -43,7 +43,7 @@ const shut = (b: BattleState, x: number, y: number) => x < 0 || y < 0 || x >= b.
 
 /** 길에서 양옆이 막힌 좁은 곳 (여울·다리·고갯길). 성에 너무 붙은 곳은 뺀다 */
 function chokeOn(b: BattleState, path: Spot[]): Spot | null {
-  const tight = path.filter((p) => dist(p, b.keep) > 5 && p.x > 5 && ((shut(b, p.x, p.y - 1) && shut(b, p.x, p.y + 1)) || (shut(b, p.x - 1, p.y) && shut(b, p.x + 1, p.y))));
+  const tight = path.filter((p) => dist(p, b.keep) > CASTLE.guard + 1 && p.x > 5 && ((shut(b, p.x, p.y - 1) && shut(b, p.x, p.y + 1)) || (shut(b, p.x - 1, p.y) && shut(b, p.x + 1, p.y))));
   return tight.at(-1) ?? null;
 }
 
@@ -89,7 +89,7 @@ function postsFor(b: BattleState, plan: DefensePlan): Record<string, Spot> | nul
   }
   const path = route(b);
   if (plan === 'ambush') {
-    const hide = cells.filter((c) => ['forest', 'hill'].includes(tileAt(b, c.x, c.y)) && c.route >= 2 && c.route <= 4 && c.x >= 7 && dist(c, b.keep) > 4);
+    const hide = cells.filter((c) => ['forest', 'hill'].includes(tileAt(b, c.x, c.y)) && c.route >= 2 && c.route <= 4 && c.x >= 7 && dist(c, b.keep) > CASTLE.guard);
     if (out.length < 2 || hide.length < out.length) return null;
     return assign(b, out, hide, (u, c) => c.d * 0.5 + c.route * (u.type === 'archer' ? 0 : 1.5));
   }
@@ -134,7 +134,7 @@ export function updatePlan(b: BattleState): void {
   if (!units.length || !foes.length) return;
   const q = sideTotal(b, 'defend').troops / Math.max(1, sideTotal(b, 'attack').troops);
   const lead = units.reduce((a, u) => (u.leadership > a.leadership ? u : a));
-  if (p.plan === 'ambush' && !p.sprung && foes.some((f) => dist(f, b.keep) <= 5 || Object.entries(p.posts).some(([id, s]) => units.some((u) => u.id === id) && dist(f, s) <= STANCE.springAt))) {
+  if (p.plan === 'ambush' && !p.sprung && foes.some((f) => dist(f, b.keep) <= CASTLE.guard + 1 || Object.entries(p.posts).some(([id, s]) => units.some((u) => u.id === id) && dist(f, s) <= STANCE.springAt))) {
     p.sprung = true;
     announce(b, 'ambush', lead);
   }

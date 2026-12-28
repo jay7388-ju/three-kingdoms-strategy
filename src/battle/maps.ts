@@ -2,7 +2,7 @@
 // 도시마다 틀(LAYOUTS) 하나를 쓰고, 틀 안의 자잘한 자리는 도시 이름으로 정한다. 그래서 같은 도시는 늘 같은 전장이다.
 import type { FieldProfile } from '../data/terrain';
 import { nextRandom, randInt } from '../game/random';
-import { BATTLE, moveCost } from './rules';
+import { BATTLE, CASTLE, moveCost } from './rules';
 import type { Terrain } from './types';
 
 type Rng = { seed: number };
@@ -107,7 +107,7 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       stream(wander(randInt(r, 8, 10), 7, 11), wide ? 2 : 1, wide ? [[1, 5], [9, 13]] : THREE);
       break;
     case 'bend': // 성의 앞과 아래를 강이 감싼다. 위쪽 모서리의 성으로 여울 셋
-      keepY = 4;
+      keepY = 5;
       scatter(4);
       if (profile.mountains) massif(false, 4, 9, (x) => (x > 5 && x < 9 ? 2 : 1));
       stream(() => 11, wide ? 2 : 1, [[1, 3], [5, 7]], 0, 9);
@@ -182,7 +182,7 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       for (const [x, y] of [[6, 3], [11, 6], [7, 9], [12, 12]]) pool(x + randInt(r, -1, 0), y + randInt(r, 0, 1), 1.9, 1.4);
       break;
     case 'terrace': // 비스듬한 언덕 줄 셋, 저마다 트인 곳이 다르다
-      keepY = 4;
+      keepY = 5;
       scatter(2);
       for (const [x0, gap] of [[4, 11], [8, 3], [12, 9]]) for (let y = 0; y < H; y++) if (y !== gap && y !== gap + 1) rect(x0 + Math.floor(y / 6), y, x0 + 1 + Math.floor(y / 6), y, 'hill');
       break;
@@ -205,7 +205,7 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       break;
     }
     case 'fork': // 위에서 온 강이 가운데서 두 갈래로 갈라진다
-      keepY = 4;
+      keepY = 5;
       scatter(3);
       stream(() => 10, 2, [[1, 3], [5, 6]], 0, 7);
       stream((y) => 10 - Math.floor((y - 7) * 0.8), 2, [[9, 12]], 8);
@@ -296,10 +296,10 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
     keepY = H - 1 - keepY;
     fleet = fleet.map((f) => ({ x: f.x, y: H - 1 - f.y }));
   }
-  // 성: 오른쪽 4x4, 가운데가 본성. 둘레 한 칸은 물이나 산이 막지 않게 비운다
-  const keep = { x: W - 3, y: keepY };
-  for (let y = keep.y - 3; y <= keep.y + 2; y++) for (let x = keep.x - 3; x <= keep.x + 2; x++) if (blocked(get(x, y))) set(x, y, 'plain');
-  rect(keep.x - 2, keep.y - 2, keep.x + 1, keep.y + 1, 'castle');
+  // 성: 오른쪽 6×6, 가운데가 본성. 둘레 한 칸은 물이나 산이 막지 않게 비운다
+  const R = CASTLE.half, keep = { x: W - R - 1, y: keepY };
+  for (let y = keep.y - R - 1; y <= keep.y + R; y++) for (let x = keep.x - R - 1; x <= keep.x + R; x++) if (blocked(get(x, y))) set(x, y, 'plain');
+  rect(keep.x - R, keep.y - R, keep.x + R - 1, keep.y + R - 1, 'castle');
   set(keep.x, keep.y, 'keep');
   // 출발 지점은 평지로. 수상전에서는 물가에 배를 띄우고 시작한다
   rect(0, 0, naval ? START_X - 1 : START_X, H - 1, 'plain');
@@ -318,6 +318,6 @@ export function makeField(cityId: string, profile: FieldProfile = DEFAULT_PROFIL
       q.push(ni);
     }
   }
-  if (!reach.has(keep.y * W + keep.x)) for (let x = 0; x < keep.x - 2; x++) if (blocked(get(x, keep.y))) set(x, keep.y, 'plain');
+  if (!reach.has(keep.y * W + keep.x)) for (let x = 0; x < keep.x - R; x++) if (blocked(get(x, keep.y))) set(x, keep.y, 'plain');
   return { tiles, keep, layout, fleet };
 }

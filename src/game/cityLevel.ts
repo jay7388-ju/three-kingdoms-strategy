@@ -1,6 +1,7 @@
 // 22단계: 도시 레벨 (jay "각 도시별 레벨 시스템"). 레벨은 개발 상한·수입과 병종·성 단계를 여는 열쇠다.
 // 땅이 정하는 상한(data/terrain.ts의 devCaps)은 그대로 두고, 그 안에서 레벨만큼만 개발할 수 있다.
 import { devCaps } from '../data/terrain';
+import { TOWER } from '../battle/rules';
 import type { City } from '../data/types';
 
 export const MAX_CITY_LEVEL = 5;
@@ -25,10 +26,10 @@ export interface CityLevelInfo {
 /** 1~5레벨 (index = 레벨 − 1) */
 export const CITY_LEVELS: CityLevelInfo[] = [
   { name: '고을', cap: 450, population: 0, cost: 0, perk: '' },
-  { name: '군성', cap: 600, population: 150000, cost: 1200, perk: '석성 개축, 병종 2단계' },
-  { name: '주성', cap: 750, population: 210000, cost: 3000, perk: '견고한 성 개축, 병종 3단계' },
-  { name: '대도시', cap: 880, population: 330000, cost: 6000, perk: `징병 +${Math.round((LEVEL_RULES.draft - 1) * 100)}%` },
-  { name: '도성', cap: 999, population: 420000, cost: 10000, perk: `이 도시 장수의 충성이 달마다 +${LEVEL_RULES.loyalty}` },
+  { name: '군성', cap: 600, population: 150000, cost: 1200, perk: '궁병탑 1개, 석성 개축, 병종 2단계' },
+  { name: '주성', cap: 750, population: 210000, cost: 3000, perk: '궁병탑 2개, 견고한 성 개축, 병종 3단계' },
+  { name: '대도시', cap: 880, population: 330000, cost: 6000, perk: `궁병탑 3개, 징병 +${Math.round((LEVEL_RULES.draft - 1) * 100)}%` },
+  { name: '도성', cap: 999, population: 420000, cost: 10000, perk: `궁병탑 4개, 이 도시 장수의 충성이 달마다 +${LEVEL_RULES.loyalty}` },
 ];
 
 /** 병종 단계·성 단계(1~3)를 올리는 데 필요한 도시 레벨 (index = 올라갈 단계 − 1) */
@@ -47,6 +48,9 @@ const placeOf = (id: string) => PLACES[id] ?? [1, 2, 3];
 
 export const maxCityLevel = (c: City) => placeOf(c.id)[2];
 export const cityLevel = (c: City) => c.level ?? 1;
+/** 성벽 모서리에 서는 궁병탑: 2레벨부터 레벨마다 하나씩 */
+export const towerCountAt = (level: number) => Math.min(TOWER.max, Math.max(0, level - 1));
+export const towerCount = (c: City) => towerCountAt(cityLevel(c));
 export const levelInfo = (c: City) => CITY_LEVELS[cityLevel(c) - 1];
 
 /** 그 레벨에서의 농업·상업 상한: 레벨의 상한과 땅의 상한 중 낮은 쪽 */

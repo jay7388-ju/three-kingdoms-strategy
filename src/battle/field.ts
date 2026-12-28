@@ -33,9 +33,6 @@ export function guanduField(): Field {
 
 const GATE = [18, 11];
 export const HULAO_GATE = GATE[1] * W + GATE[0];
-/** 관문 칸: 성벽보다 약하게 지었다. 전장 크기가 다른 예전 저장에서도 찾는다 */
-export const gateCell = (fort: NonNullable<BattleState['fort']>): number =>
-  Object.keys(fort.max).map(Number).reduce((a, i) => (fort.max[i] < fort.max[a] ? i : a));
 /** 호로관: 산 사이를 막은 관문. 왼쪽 연합군, 오른쪽 동탁군 */
 export function hulaoField(): Field {
   const { tiles, put } = blank();

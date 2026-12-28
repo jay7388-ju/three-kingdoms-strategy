@@ -1,5 +1,5 @@
 // 단판(결전만 하기)의 점수와 맹장전. 전투만 보고 정한다
-import { gateCell } from '../battle/field';
+import { gateCell } from '../battle/battle';
 import { burntShips } from '../battle/river';
 import type { BattleState, Side } from '../battle/types';
 import { playerForce, type GameState } from './state';

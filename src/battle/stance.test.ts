@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../data/scenarios';
 import { terrainProfile } from '../data/terrain';
 import { resolveNotice } from '../game/events';
+import { maxCityLevel, towerCount, towerCountAt } from '../game/cityLevel';
 import { createSolo } from '../game/solo';
-import { gunHp, gunMax, structuresFrom, alive, attackStructure, createBattle, endBattleTurn, fireGun, runAI } from './battle';
+import { alive, attackStructure, createBattle, distanceField, endBattleTurn, fireTowers, inTowerRange, runAI, structureHp, structuresFrom, tileAt } from './battle';
 import { choosePlan, orderFor, PLAN_INFO } from './stance';
 import type { BattleState, DefensePlan, UnitType } from './types';
 
 const unit = (type: UnitType, troops = 5000, war = 70, intelligence = 60) => ({ officerId: null, name: type, type, troops, leadership: 70, war, intelligence, training: 60 });
-const battle = (cityId: string, troops: number, guards = [unit('spear'), unit('cavalry'), unit('archer'), unit('spear')]) => {
+const battle = (cityId: string, troops: number, guards = [unit('spear'), unit('cavalry'), unit('archer'), unit('spear')], towers = 0) => {
   const c = SCENARIOS[0].cities.find((x) => x.id === cityId)!;
   return createBattle({ attackerForceId: 'a', defenderForceId: 'd', fromCityId: 'x', cityId, cityDefense: 300, profile: terrainProfile(c.x, c.y),
-    attackers: [unit('spear', troops), unit('archer', troops), unit('cavalry', troops), unit('spear', troops)], defenders: guards, fort: { level: 1, gate: 320, wall: 500, damage: 0 } });
+    attackers: [unit('spear', troops), unit('archer', troops), unit('cavalry', troops), unit('spear', troops)], defenders: guards, fort: { level: 1, gate: 320, wall: 500, damage: 0, towers } });
 };
 const far = (b: BattleState, u: { x: number; y: number }) => Math.abs(u.x - b.keep.x) + Math.abs(u.y - b.keep.y);
 const planned = (b0: BattleState, seed: number) => { const b = structuredClone(b0); choosePlan(b, { seed }); return b; };
@@ -94,59 +95,80 @@ describe('수비군의 방침', () => {
     expect(planned({ ...battle('ye', 3000), day: 4 }, 1).defense!.plan).toBe('castle');
   });
 
-  it('결전에는 방침도 성벽 발석차도 없다', () => {
+  it('결전에는 방침도 궁병탑도 없다', () => {
     let s = createSolo('hulao', 'dongzhuo', 'normal', { seed: 3 });
     for (let i = 0; i < 9 && s.eventQueue?.length; i++) s = resolveNotice(s, s.eventQueue[0].options ? 0 : undefined);
     expect(s.battle!.setpiece).toBeDefined();
-    expect(s.battle!.fort?.gun).toBeUndefined();
+    expect(s.battle!.fort?.towers).toBeUndefined();
     expect(runAI(s.battle!, { seed: 1 }, 'defend').defense).toBeUndefined();
   });
 });
 
-describe('성벽 발석차', () => {
-  /** 공격군 첫 부대만 발석차에서 n칸 왼쪽에, 나머지는 멀리 */
-  const facing = (n: number) => {
-    const b = battle('ye', 5000), at = b.fort!.gun!.at;
+describe('궁병탑', () => {
+  const guards = () => [unit('spear'), unit('cavalry'), unit('archer'), unit('spear')];
+  /** 공격군 첫 부대만 첫 탑에서 n칸 왼쪽에, 나머지는 멀리 */
+  const facing = (n: number, towers = 1) => {
+    const b = battle('ye', 5000, guards(), towers), at = b.fort!.towers![0].at;
     b.units.filter((u) => u.side === 'attack').forEach((u, i) => Object.assign(u, i ? { x: 0, y: i } : { x: (at % b.width) - n, y: Math.floor(at / b.width) }));
     return b;
   };
 
-  it('2~5칸 안의 적을 하루 한 번 쏘고, 옆에 붙은 적과 먼 적은 못 쏜다', () => {
-    for (const [n, hit] of [[1, false], [2, true], [5, true], [6, false]] as const) {
-      const b = fireGun(facing(n), { seed: 1 });
-      expect(b.units[0].troops < 5000, `${n}칸`).toBe(hit);
-      expect(fireGun(b, { seed: 1 }).units[0].troops).toBe(b.units[0].troops);
+  it('수만큼 성벽 모서리 바로 바깥에 선다. 어느 도시든 성문과 본성으로 가는 길은 막지 않는다', () => {
+    for (const c of SCENARIOS[0].cities) for (let n = 0; n <= towerCountAt(maxCityLevel(c)); n++) {
+      const b = battle(c.id, 5000, guards(), n), open = battle(c.id, 5000);
+      expect(b.fort!.towers!.length).toBe(n);
+      for (const { at } of b.fort!.towers!) {
+        const x = at % b.width, y = Math.floor(at / b.width);
+        expect(tileAt(b, x, y)).toBe('tower');
+        expect([[1, 1], [1, -1], [-1, 1], [-1, -1]].filter(([dx, dy]) => tileAt(b, x + dx, y + dy) === 'wall').length, `${c.name} ${n}`).toBe(1);
+      }
+      for (const type of ['spear', 'cavalry', 'catapult'] as const) for (const side of ['attack', 'defend'] as const) {
+        const now = distanceField(b, b.keep, type, side), was = distanceField(open, open.keep, type, side);
+        b.tiles.forEach((t, i) => { if (t !== 'tower') expect(Number.isFinite(now[i]), `${c.name} ${n} ${type} ${side} ${i % b.width},${Math.floor(i / b.width)}`).toBe(Number.isFinite(was[i])); });
+      }
     }
   });
 
-  it('공성 병기를 먼저 노린다', () => {
-    const b = facing(3);
-    Object.assign(b.units[1], { type: 'ram', troops: 1000, maxTroops: 1000, x: b.units[0].x - 1, y: b.units[0].y });
-    expect(fireGun(b, { seed: 1 }).fort!.gun!.target).toBe(b.units[1].id);
+  it('4칸 안의 적을 하루 한 번 쏜다. 바로 옆에 붙어도 맞는다', () => {
+    for (const [n, hit] of [[1, true], [4, true], [5, false]] as const) {
+      const b0 = facing(n), b = fireTowers(b0, { seed: 1 });
+      expect(inTowerRange(b0, b0.units[0].x, b0.units[0].y)).toBe(hit);
+      expect(b.units[0].troops < 5000, `${n}칸`).toBe(hit);
+      expect(fireTowers(b, { seed: 1 })).toBe(b);
+    }
   });
 
-  it('선 칸을 치면 발석차부터 깎이고, 부서지면 더 쏘지 못한다. 성벽은 그대로 남는다', () => {
+  it('탑마다 따로 쏜다', () => {
+    const b = facing(1, 2);
+    Object.assign(b.units[0], { x: b.units[0].x + 1, y: b.units[0].y + 3 }); // 문 앞: 두 탑이 모두 닿는 자리
+    expect(fireTowers(b, { seed: 1 }).log.filter((l) => l.startsWith('궁병탑')).length).toBe(2);
+  });
+
+  it('치면 무너지고, 그 칸은 지나갈 수 있는 땅이 되며 더 쏘지 않는다', () => {
     let b = facing(1);
-    const at = b.fort!.gun!.at, x = at % b.width, y = Math.floor(at / b.width), wall = b.fort!.hp[at], r = { seed: 1 };
-    expect(gunHp(b)).toBe(gunMax(b));
+    const { at } = b.fort!.towers![0], x = at % b.width, y = Math.floor(at / b.width), r = { seed: 1 };
     let hits = 0;
-    for (; gunHp(b) > 0 && hits < 30; hits++) {
-      expect(structuresFrom(b, b.units[0]).find((t) => t.i === at)?.kind).toBe('gun');
+    for (; b.fort!.towers![0].hp > 0 && hits < 30; hits++) {
+      const t = structuresFrom(b, b.units[0]).find((v) => v.i === at)!;
+      expect(t.kind).toBe('tower');
+      expect(structureHp(b, t)).toBe(b.fort!.towers![0].hp);
       b = attackStructure({ ...b, units: b.units.map((u) => ({ ...u, done: false, moved: false })) }, r, b.units[0].id, x, y);
     }
     expect(hits).toBeGreaterThan(2);
-    expect(b.fort!.gun!.broken).toBe(true);
-    expect(b.fort!.hp[at]).toBe(wall);
-    b.units[0].done = false;
-    expect(structuresFrom(b, b.units[0]).find((t) => t.i === at)?.kind).toBe('wall'); // 그다음에는 성벽을 친다
-    b.units[0].x -= 2;
-    expect(fireGun(b, { seed: 1 })).toBe(b);
+    expect(hits).toBeLessThan(30);
+    expect(tileAt(b, x, y)).toBe('plain');
+    expect(fireTowers(b, { seed: 1 })).toBe(b);
   });
 
   it('사람이 지킬 때도 하루를 마치면 한 번만 쏜다', () => {
-    const shots = (b: BattleState) => b.log.filter((l) => l.startsWith('성벽 발석차')).length;
+    const shots = (b: BattleState) => b.log.filter((l) => l.startsWith('궁병탑')).length;
     expect(shots(endBattleTurn(facing(3), { seed: 1 }, 'defend'))).toBe(1);
     const auto = runAI(facing(3), { seed: 1 }, 'defend');
     expect(shots(endBattleTurn(auto, { seed: 1 }, 'defend'))).toBe(1);
+  });
+
+  it('탑의 수는 도시 레벨을 따른다: 1레벨 0개, 2레벨 1개, 3레벨 2개', () => {
+    const c = SCENARIOS[0].cities[0];
+    expect([1, 2, 3, 4, 5].map((level) => towerCount({ ...c, level }))).toEqual([0, 1, 2, 3, 4]);
   });
 });

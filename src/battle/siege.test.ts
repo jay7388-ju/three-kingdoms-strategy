@@ -54,15 +54,15 @@ describe('성벽·성문', () => {
   it('성문은 앞 세 칸에서 함께 치고, 성벽은 곧게 붙어야 친다. 결전의 관문은 바로 앞에서만 친다', () => {
     const b = fortBattle([unit('창', 'spear'), unit('기', 'cavalry'), unit('발', 'catapult')]);
     const [sp, cav, cat] = b.units, front = gateFront(b), k = b.keep;
-    expect(front).toEqual([-1, 0, 1].map((d) => ({ x: k.x - 3, y: k.y + d })));
+    expect(front).toEqual([-1, 0, 1].map((d) => ({ x: k.x - 4, y: k.y + d })));
     for (const c of front) for (const u of [sp, cav]) expect(structuresFrom(b, u, c.x, c.y).filter((t) => t.kind === 'gate')).toHaveLength(1);
     // 비스듬한 성벽은 못 친다: 문 바로 앞에서는 문만, 성 밖 모서리에서는 아무것도
-    expect(structuresFrom(b, sp, k.x - 3, k.y)).toHaveLength(1);
-    expect(structuresFrom(b, sp, k.x - 3, k.y - 3)).toEqual([]);
-    expect(structuresFrom(b, cat, k.x - 3, k.y).some((t) => t.kind === 'gate')).toBe(false); // 발석차는 여전히 2칸부터
+    expect(structuresFrom(b, sp, k.x - 4, k.y)).toHaveLength(1);
+    expect(structuresFrom(b, sp, k.x - 4, k.y - 4)).toEqual([]);
+    expect(structuresFrom(b, cat, k.x - 4, k.y).some((t) => t.kind === 'gate')).toBe(false); // 발석차는 여전히 2칸부터
     const set = { ...b, setpiece: { id: 'hulao' } as BattleState['setpiece'] };
-    expect(gateFront(set)).toEqual([{ x: k.x - 3, y: k.y }]);
-    expect(structuresFrom(set, sp, k.x - 3, k.y - 1).some((t) => t.kind === 'gate')).toBe(false);
+    expect(gateFront(set)).toEqual([{ x: k.x - 4, y: k.y }]);
+    expect(structuresFrom(set, sp, k.x - 4, k.y - 1).some((t) => t.kind === 'gate')).toBe(false);
   });
 
   it('토성은 병기 없이도 며칠이면 뚫리고, 충차가 있으면 견고한 성도 빨리 뚫린다', () => {
@@ -77,9 +77,9 @@ describe('성벽·성문', () => {
   it('성벽이 서 있으면 창은 너머를 못 찌르고 화살은 약해진다', () => {
     const b = fortBattle([unit('창', 'spear'), unit('궁', 'archer')]);
     const [sp, ar, foe] = b.units, k = b.keep;
-    Object.assign(foe, k);
-    Object.assign(ar, { x: k.x - 3, y: k.y });
-    Object.assign(sp, { x: k.x, y: k.y + 2 }); // 성벽 바로 밖: 본성까지 2칸
+    Object.assign(foe, { x: k.x - 2, y: k.y + 1 }); // 성벽 바로 안쪽
+    Object.assign(ar, { x: k.x - 4, y: k.y });
+    Object.assign(sp, { x: k.x - 2, y: k.y + 3 }); // 성벽 바로 밖: 적까지 2칸
     expect(targetsFrom(b, sp)).toEqual([]);
     expect(targetsFrom(b, ar)).toHaveLength(1);
     const through = estimateDamage(b, ar, foe);
@@ -92,11 +92,11 @@ describe('성벽·성문', () => {
     const b = fortBattle([unit('창', 'spear', 9000)]);
     const [u, foe] = b.units, k = b.keep;
     Object.assign(foe, { x: k.x, y: k.y });
-    Object.assign(u, { x: k.x - 3, y: k.y });
+    Object.assign(u, { x: k.x - 4, y: k.y });
     const shut = estimateDamage(b, u, foe);
-    const gate = k.y * b.width + k.x - 2;
+    const gate = k.y * b.width + k.x - 3;
     b.fort!.hp[gate] = 1;
-    const nb = attackStructure(b, { seed: 1 }, u.id, k.x - 2, k.y);
+    const nb = attackStructure(b, { seed: 1 }, u.id, k.x - 3, k.y);
     expect(nb.fort!.open).toBe(true);
     expect(estimateDamage(nb, u, foe) / shut).toBeCloseTo((0.85 * (1 - 0.075 / 2)) / (0.7 * (1 - 0.075)), 2);
     expect(estimateDamage({ ...nb, setpiece: { id: 'hulao' } as BattleState['setpiece'] }, u, foe)).toBe(shut);

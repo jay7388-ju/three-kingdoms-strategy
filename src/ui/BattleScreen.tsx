@@ -3,11 +3,11 @@ import { UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
 import { getSettings, setSettings } from '../audio/sound';
 import { play } from '../audio/sound';
-import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateFront, gunHp, gunMax, gunReaches, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, unitAt, waitUnit } from '../battle/battle';
+import { alive, attackStructure, attackUnit, bondMates, endBattleTurn, estimateStructure, forecast, gateCell, gateFront, inTowerRange, isNaval, moveUnit, rangeCells, rangeOf, reachable, sideTotal, strikeCells, structureHp, structuresFrom, STRUCT_NAME, targetsFrom, tileAt, towersUp, unitAt, waitUnit } from '../battle/battle';
 import { WALL_LEVELS, tierName, tierPerks } from '../game/siege';
-import { duelHelpers, gateCell } from '../battle/field';
+import { duelHelpers } from '../battle/field';
 import { burntShips, commanderOf, fireChance, fireRange, fireSpots, fireTargets, fireTiming, routedFleet, setFire } from '../battle/river';
-import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, UNIT_INFO, WALL_GUN, type TacticId } from '../battle/rules';
+import { BATTLE, RIVER, TACTICS, TERRAIN_NAME, TIER, TOWER, UNIT_INFO, type TacticId } from '../battle/rules';
 import { availableTactics, duel, duelTargets, acceptsDuel, tacticChance, tacticTargets, castTactic } from '../battle/tactics';
 import { BOND_RULES } from '../game/bonds';
 import { PLAN_INFO } from '../battle/stance';
@@ -150,7 +150,7 @@ export function BattleScreen({ state, setState }: Props) {
     const list = sel && sel.side !== mySide ? [sel] : showThreat ? enemies : [];
     if (!list.length || b.result) return undefined;
     const set = new Set<string>();
-    if (showThreat && mySide === 'attack') for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (gunReaches(b, x, y)) set.add(`${x},${y}`);
+    if (showThreat && mySide === 'attack') for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (inTowerRange(b, x, y)) set.add(`${x},${y}`);
     for (const u of list) {
       // 다음 차례를 미리 보는 것이라 움직이기 전으로 본다. 혼란에 빠진 부대는 제자리에서만 친다
       const fresh = { ...u, moved: u.confused > 0, done: false, spent: false };
@@ -369,7 +369,7 @@ export function BattleScreen({ state, setState }: Props) {
           <h3>전투 기록</h3>
           <ul className="log">{b.log.slice(0, 12).map((l, i) => <li key={i} className={l.startsWith('──') ? 'month' : ''}>{l}</li>)}</ul>
           {b.setpiece ? <p className="hint">{b.setpiece.help}</p>
-            : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
+            : <p className="hint">아군 부대를 누르면 파란 칸으로 이동하고, 빨간 칸의 적이나 성문·성벽·궁병탑을 칠 수 있어요. 공격군은 본성을 차지하거나 수비군을 모두 무너뜨리면 이겨요. 성문·성벽은 부수기 전에는 들어갈 수 없어요 (충차는 성문, 발석차는 멀리서 성벽에 강해요). 창병은 기병에, 기병은 궁병에, 궁병은 창병에 강해요.</p>}
         </div>
         {!b.result && (
           <div className="battle-bar">
@@ -554,7 +554,7 @@ function ReliefLine({ b, mine }: { b: BattleState; mine: Side }) {
 function FortLine({ b }: { b: BattleState }) {
   const ids = Object.keys(b.fort!.max).map(Number);
   // 부서진 문은 칸이 바뀌므로, 결전에서는 전장이 정한 자리를 쓴다
-  const gateId = b.setpiece && b.fort ? gateCell(b.fort) : b.keep.y * b.width + b.keep.x - 2;
+  const gateId = gateCell(b.fort!);
   const gate = b.fort!.hp[gateId];
   const walls = ids.filter((i) => i !== gateId);
   const broken = walls.filter((i) => b.fort!.hp[i] === undefined).length;
@@ -564,7 +564,7 @@ function FortLine({ b }: { b: BattleState }) {
       {' '}· 성벽 {walls.length - broken}/{walls.length}칸{broken ? <b className="warn-text"> ({broken}칸 무너짐)</b> : ''}
       {!b.setpiece && gate !== undefined && <><br />성문 앞 {gateFront(b).length}칸에서 함께 칠 수 있어요 (지금 {gateFront(b).filter((c) => unitAt(b, c.x, c.y)?.side === 'attack').length}부대)</>}
       {b.fort!.open && !b.setpiece && <><br />성이 뚫려 성 안의 이점이 절반으로 줄었어요</>}
-      {b.fort!.gun && <><br />성벽 발석차 {b.fort!.gun.broken ? <b className="warn-text">부서짐</b> : `${gunHp(b)} / ${gunMax(b)} · ${WALL_GUN.minRange}~${WALL_GUN.range}칸 안의 공격군을 날마다 쏴요. 발석차가 선 칸을 치면 부서져요`}</>}
+      {!!b.fort!.towers?.length && <><br />궁병탑 {towersUp(b).length}/{b.fort!.towers.length}{towersUp(b).length ? ` (내구도 ${towersUp(b).map((t) => t.hp).join('·')}) · ${TOWER.range}칸 안의 공격군을 날마다 쏴요. 탑을 치면 무너뜨릴 수 있어요` : <b className="warn-text"> 모두 무너짐</b>}</>}
     </p>
   );
 }
