@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { makeField } from '../battle/battle';
-import { BATTLE } from '../battle/rules';
+import { BATTLE, SETPIECE } from '../battle/rules';
 import { guanduField } from '../battle/field';
 import { SCENARIOS } from '../data/scenarios';
 import { terrainProfile } from '../data/terrain';
 import { fordCells } from './fieldArt';
 
 const { width: W, height: H } = BATTLE;
-const rows = (cells: number[]) => [...new Set(cells.map((i) => Math.floor(i / W)))];
+const rows = (cells: number[], w: number) => [...new Set(cells.map((i) => Math.floor(i / w)))];
 
 describe('전장 그림: 여울 자리', () => {
-  it('관도의 여울 다섯 줄을 모두 찾는다', () => {
-    expect(rows(fordCells(guanduField().tiles, W, H))).toEqual([2, 6, 9, 13, 14]);
+  it('관도의 여울 여섯 줄을 모두 찾는다', () => {
+    expect(rows(fordCells(guanduField().tiles, SETPIECE.width, SETPIECE.height), SETPIECE.width)).toEqual([2, 6, 9, 12, 16, 17]);
   });
 
   it('여울은 언제나 지나갈 수 있는 평지이고, 강이 없는 도시에는 없다', () => {

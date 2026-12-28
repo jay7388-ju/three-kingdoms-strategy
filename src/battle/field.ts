@@ -1,37 +1,37 @@
 // 땅 위의 결전: 관도(군량 창고 기습)와 호로관(관문과 여포)
 import { alive, checkEnd, createBattle, distanceField, moveUnit, rout, type UnitPlan } from './battle';
-import { BATTLE, SETPIECE } from './rules';
+import { SETPIECE } from './rules';
 import type { BattleState, BattleUnit, Setpiece, Terrain } from './types';
 
 type Rng = { seed: number };
 export type FieldPlan = UnitPlan & Pick<BattleUnit, 'forceId' | 'homeCityId' | 'hold' | 'roam' | 'atkMul'> & { at?: number[] };
 interface Field { tiles: Terrain[]; keep: { x: number; y: number }; attack: number[][]; defend: number[][] }
 
-const W = BATTLE.width, H = BATTLE.height;
+const W = SETPIECE.width, H = SETPIECE.height;
 const blank = () => {
   const tiles: Terrain[] = Array(W * H).fill('plain');
   return { tiles, put: (t: Terrain, ...at: number[][]) => { for (const [x, y] of at) tiles[y * W + x] = t; } };
 };
 
-export const DEPOT = { x: 1, y: 13 };
+export const DEPOT = { x: 1, y: 16 };
 /** 관도: 왼쪽 원소, 가운데 관도수와 여울 셋, 오른쪽 조조 진영. 아래쪽 산길이 오소로 이어진다 */
 export function guanduField(): Field {
   const { tiles, put } = blank();
-  for (let y = 0; y < H; y++) if (![2, 6, 9, 13, 14].includes(y)) put('river', [10, y]);
-  for (let x = 4; x <= 14; x++) if (x !== 10) put('mountain', [x, 12]);
-  put('forest', [5, 1], [6, 1], [7, 5], [8, 9], [12, 1], [13, 0], [14, 1], [5, 14], [8, 14], [12, 14], [15, 14], [4, 8], [7, 11], [13, 10]);
-  put('hill', [14, 4], [14, 7], [14, 9], [8, 4], [18, 10], [12, 5]);
+  for (let y = 0; y < H; y++) if (![2, 6, 9, 12, 16, 17].includes(y)) put('river', [13, y]);
+  for (let x = 5; x <= 18; x++) if (x !== 13) put('mountain', [x, 15]);
+  put('forest', [5, 1], [6, 1], [7, 0], [10, 6], [11, 11], [10, 2], [16, 1], [17, 0], [18, 1], [6, 17], [10, 17], [16, 17], [20, 17], [4, 10], [5, 11], [9, 14], [16, 13], [17, 13], [23, 2], [24, 1], [3, 5], [22, 15]);
+  put('hill', [18, 5], [18, 6], [18, 9], [18, 12], [10, 4], [11, 13], [24, 13], [15, 6], [16, 11], [4, 2], [20, 3]);
   // 조조의 진영: 목책을 두른 높은 터
-  for (let y = 6; y <= 8; y++) for (let x = 16; x <= 18; x++) put('castle', [x, y]);
-  put('keep', [17, 7]);
+  for (let y = 8; y <= 10; y++) for (let x = 20; x <= 22; x++) put('castle', [x, y]);
+  put('keep', [21, 9]);
   return {
-    tiles, keep: { x: 17, y: 7 },
-    attack: [[6, 7], [6, 4], [6, 10], [4, 6], [4, 9], [5, 3]],
-    defend: [[17, 7], [16, 7], [16, 6], [16, 8], [18, 8], [17, 3]],
+    tiles, keep: { x: 21, y: 9 },
+    attack: [[9, 9], [9, 5], [9, 13], [7, 7], [7, 11], [8, 3]],
+    defend: [[21, 9], [20, 9], [20, 8], [20, 10], [22, 10], [21, 5]],
   };
 }
 
-const GATE = [11, 7];
+const GATE = [14, 9];
 export const HULAO_GATE = GATE[1] * W + GATE[0];
 /** 관문 칸: 성벽보다 약하게 지었다. 전장 크기가 다른 예전 저장에서도 찾는다 */
 export const gateCell = (fort: NonNullable<BattleState['fort']>): number =>
@@ -39,16 +39,16 @@ export const gateCell = (fort: NonNullable<BattleState['fort']>): number =>
 /** 호로관: 산 사이를 막은 관문. 왼쪽 연합군, 오른쪽 동탁군 */
 export function hulaoField(): Field {
   const { tiles, put } = blank();
-  for (let y = 0; y < H; y++) if (y < 5 || y > 9) put('cliff', [10, y], [11, y], [12, y]);
-  for (let y = 5; y <= 9; y++) put(y === GATE[1] ? 'gate' : 'wall', [GATE[0], y]);
-  put('mountain', [7, 0], [8, 0], [9, 0], [9, 1], [8, 1], [7, 14], [8, 14], [9, 14], [9, 13], [8, 13]);
-  put('forest', [3, 1], [4, 2], [6, 3], [3, 13], [6, 11], [5, 12], [15, 1], [17, 2], [16, 13], [14, 12]);
-  put('hill', [7, 5], [7, 9], [15, 4], [15, 10], [18, 9]);
-  put('keep', [16, 7]);
+  for (let y = 0; y < H; y++) if (y < 6 || y > 12) put('cliff', [13, y], [14, y], [15, y]);
+  for (let y = 6; y <= 12; y++) put(y === GATE[1] ? 'gate' : 'wall', [GATE[0], y]);
+  for (const [x, d] of [[9, 1], [10, 2], [11, 3], [12, 4]]) for (let k = 0; k < d; k++) put('mountain', [x, k], [x, H - 1 - k]);
+  put('forest', [3, 1], [4, 2], [5, 2], [7, 4], [8, 4], [3, 15], [4, 16], [7, 14], [6, 15], [18, 1], [19, 2], [21, 3], [19, 16], [17, 14], [23, 14], [24, 6]);
+  put('hill', [10, 7], [10, 11], [5, 6], [5, 12], [18, 5], [18, 13], [22, 12], [23, 5]);
+  put('keep', [20, 9]);
   return {
-    tiles, keep: { x: 16, y: 7 },
-    attack: [[5, 7], [5, 6], [5, 8], [4, 4], [4, 10], [3, 7]],
-    defend: [[9, 7], [12, 7], [11, 6], [11, 8], [16, 7], [13, 6]],
+    tiles, keep: { x: 20, y: 9 },
+    attack: [[8, 9], [8, 8], [8, 10], [7, 6], [7, 12], [5, 9]],
+    defend: [[12, 9], [15, 9], [14, 8], [14, 10], [20, 9], [16, 8]],
   };
 }
 
@@ -69,6 +69,8 @@ export function createFieldBattle(opts: {
   const { field, fort, ...rest } = opts;
   const b = createBattle({ ...rest, fort: undefined, cityDefense: 0 });
   delete b.layout;
+  b.width = W;
+  b.height = H;
   b.tiles = field.tiles;
   b.keep = field.keep;
   b.maxDays = opts.maxDays;

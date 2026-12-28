@@ -10,14 +10,14 @@ import { cityById, forceOf, playerForce, type GameState } from './state';
 import { front, wuchao } from './story';
 
 export const GUANDU = {
-  maxDays: 18,
-  tipDay: 5,
+  maxDays: 20,
+  tipDay: 7,
   elite: 1.1, // 조조의 정예: 공격 배수
   guard: 2500, // 오소를 지키는 군사
   /** 원소군은 조조군의 몇 배까지 */
   ratio: { caocao: { easy: 1.18, normal: 1.26, hard: 1.36 }, yuanshao: { easy: 1.26, normal: 1.16, hard: 1.11 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
   /** 단판: 양쪽 군사가 꽉 찬 채로 만나므로 따로 맞춘다 */
-  soloRatio: { caocao: { easy: 1, normal: 1.01, hard: 1.04 }, yuanshao: { easy: 1.13, normal: 1.06, hard: 1.03 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
+  soloRatio: { caocao: { easy: 1, normal: 1.01, hard: 1.04 }, yuanshao: { easy: 1.13, normal: 1.09, hard: 1.06 } } as Record<'caocao' | 'yuanshao', Record<Difficulty, number>>,
 };
 type Rival = 'caocao' | 'yuanshao';
 

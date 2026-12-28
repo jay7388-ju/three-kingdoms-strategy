@@ -78,7 +78,7 @@ describe('적벽대전: 전장', () => {
   it('바람이 바뀌기 전에는 화공을 쓸 수 없고, 바뀐 뒤에는 쓸 수 있다', () => {
     const b = battle({ linked: true });
     const u = b.units.find((x) => x.officerId === 'zhouyu')!;
-    Object.assign(u, { x: 8, y: 6 });
+    Object.assign(u, { x: 12, y: 6 });
     expect(fireTargets(b, u).length).toBe(0);
     b.river!.wind = 'se';
     expect(fireTargets(b, u).length).toBeGreaterThan(0);
@@ -94,8 +94,8 @@ describe('적벽대전: 전장', () => {
       for (let seed = 1; seed <= 8; seed++) {
         let b = battle({ linked });
         b.river!.wind = 'se';
-        b.units = b.units.filter((u) => u.officerId === 'zhouyu' || u.officerId === 'caocao').map((u) => ({ ...u, ...(u.side === 'attack' ? { x: 0, y: 0, troops: 90000, maxTroops: 90000 } : { x: 18, y: 7 }), confused: 99 }));
-        const i = b.tiles.findIndex((t, k) => t === 'ship' && k % b.width === 5 && k > b.width * 7);
+        b.units = b.units.filter((u) => u.officerId === 'zhouyu' || u.officerId === 'caocao').map((u) => ({ ...u, ...(u.side === 'attack' ? { x: 0, y: 0, troops: 90000, maxTroops: 90000 } : { ...b.keep }), confused: 99 }));
+        const i = b.tiles.findIndex((t, k) => t === 'ship' && k % b.width === 9 && k > b.width * 7);
         b.river!.fire[i] = 2;
         const r = { seed };
         for (let d = 0; d < 4 && !b.result; d++) b = endBattleTurn(b, r, 'defend');
@@ -113,7 +113,7 @@ describe('적벽대전: 전장', () => {
     const b = battle();
     b.units = b.units.filter((u) => !(u.x === b.keep.x && u.y === b.keep.y));
     const u = b.units.find((x) => x.side === 'attack')!;
-    Object.assign(u, { x: 19, y: 7 });
+    Object.assign(u, { x: b.keep.x + 1, y: b.keep.y });
     expect(moveUnit(b, u.id, b.keep.x, b.keep.y).result).toBe('attackerWin');
   });
   it('자동으로 싸워도 끝이 나고, 저장했다 불러와도 이어진다', () => {

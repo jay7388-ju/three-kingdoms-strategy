@@ -692,6 +692,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         place(world.x, world.y);
       };
       fit();
+      // 휴대폰에서 넓은 결전 전장은 칸이 너무 작아 누르기 어렵다. 두 군대가 보이는 데서 조금 키워 시작한다
+      const cell = T * world.scale.x, up = b0.units.filter((u) => !u.routed);
+      if (cell < 16 && up.length) {
+        zoomTo(20 / cell, 0, 0);
+        const mid = (k: 'x' | 'y') => (up.reduce((n, u) => n + u[k], 0) / up.length + 0.5) * T * world.scale.x;
+        place(app.screen.width / 2 - mid('x'), app.screen.height / 2 - mid('y'));
+      }
       app.renderer.on('resize', fit);
       const fingers = new Map<number, { x: number; y: number }>();
       const at = (ev: MouseEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
