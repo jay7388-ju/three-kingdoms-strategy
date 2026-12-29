@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FanBadge, UnitBadge } from './UnitBadge';
 import { CutIn } from './CutIn';
@@ -344,6 +345,8 @@ export function BattleScreen({ state, setState, onResume }: Props) {
     setState({ ...state, battle: withdraw(b) });
   };
 
+  useBack(!busy && !!(ask || mode || selId), () => { if (ask) setAsk(null); else if (mode) setMode(null); else setSelId(null); });
+
   const pick = (id: string) => { if (busy) return; setSelId(id); setMode(null); setAsk(null); };
   const retreatText = b.setpiece ? '퇴각하면 이 싸움에서 져요.'
     : mySide === 'attack' ? `퇴각하면 이번 공격은 실패해요. 남은 병사 ${sideTotal(b, mySide).troops.toLocaleString()}명은 돌아가요.` : `퇴각하면 ${j(city.name, '을를')} 빼앗겨요.`;
@@ -391,9 +394,9 @@ export function BattleScreen({ state, setState, onResume }: Props) {
           </div>
         )}
       </div>
-      <aside className="panel battle-panel">
+      <aside className={`panel battle-panel ${acting && !ask ? 'acting' : ''}`}>
         <div className="battle-scroll">
-          <h2>{b.setpiece?.title ?? b.pitched ? `${city.name} 야전` : `${city.name} 공방전`}</h2>
+          <h2>{b.setpiece?.title ?? (b.pitched ? `${city.name} 야전` : `${city.name} 공방전`)}</h2>
           <p className="owner">{Math.min(b.day, b.maxDays)}일째 / {b.pitched?.until ?? b.maxDays}일 · 행동 남은 부대 {idle}</p>
           {sel && !busy && <UnitCard b={b} u={sel} mine={sel.side === mySide} />}
           {b.depot && <DepotLine b={b} mine={mySide} />}
@@ -468,10 +471,10 @@ export function BattleScreen({ state, setState, onResume }: Props) {
                   <button className="end-turn" onClick={finishDay}>하루 끝내기</button>
                   {idle > 0 && <button onClick={nextIdle} title="아직 행동하지 않은 아군 부대를 차례로 골라요">다음 부대 ({idle})</button>}
                   <button className={showThreat ? 'on' : ''} onClick={() => setShowThreat(!showThreat)} title="적 부대가 이번 차례에 이동해 칠 수 있는 칸을 주황색으로 보여 줘요 (적 부대를 누르면 그 부대만)">적 범위</button>
-                  <button className={fast ? 'on' : ''} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
-                  <button onClick={() => setAsk('auto')} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
-                  {b.pitched && mySide === 'defend' && <button onClick={() => setAsk('withdraw')} title="들판을 버리고 성에서 지켜요">성으로</button>}
-                  <button className="ghost-dark" onClick={() => setAsk('retreat')}>퇴각</button>
+                  <button className={`later ${fast ? 'on' : ''}`} onClick={() => { setSettings({ speed: fast ? 1 : 2 }); setFast(!fast); }} title="부대 이동·공격 연출 속도">{fast ? '▶▶ 빠르게' : '▶ 보통'}</button>
+                  <button className="later" onClick={() => setAsk('auto')} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
+                  {b.pitched && mySide === 'defend' && <button className="later" onClick={() => setAsk('withdraw')} title="들판을 버리고 성에서 지켜요">성으로</button>}
+                  <button className="later ghost-dark" onClick={() => setAsk('retreat')}>퇴각</button>
                   {!acting && zoomButtons}
                 </div>
               </>
@@ -521,7 +524,7 @@ function TroopTotals({ b, attack, defend }: { b: BattleState; attack: { name: st
         <p key={s.key} className={s.key}>
           <span><i style={{ background: s.color ?? '#8a8178' }} />{s.name}</span>
           <b>{s.troops.toLocaleString()}<small>명</small></b>
-          <small>{s.units}부대</small>
+          <small className="cnt">{s.units}부대</small>
         </p>
       ))}
       <div className="troop-bar" aria-hidden="true">

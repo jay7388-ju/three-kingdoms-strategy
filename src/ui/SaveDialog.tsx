@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useRef, useState } from 'react';
 import { exportSave, importSave, loadGame, MANUAL_SLOTS, saveGame, saveInfo, type SaveSlot } from '../game/save';
 import type { GameState } from '../game/state';
@@ -18,6 +19,7 @@ export function SaveDialog({ mode, state, onLoad, onClose, onSaved }: {
   onClose: () => void;
   onSaved?: (msg: string, ok: boolean) => void;
 }) {
+  useBack(true, onClose);
   const [, bump] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);

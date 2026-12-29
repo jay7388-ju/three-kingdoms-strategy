@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { installUiSounds } from './audio/sound'
+import { guardBrowserBack } from './app/native'
 
 // 빈 화면 대신 보여 줄 안내는 index.html에 있다 (이 파일을 못 받아도 떠야 해서)
 const notice = (text: string) => (window as unknown as { __bootNotice?: (text: string) => void }).__bootNotice?.(text)
@@ -15,6 +16,7 @@ if (url.searchParams.has('retry')) {
 }
 
 installUiSounds()
+guardBrowserBack()
 
 createRoot(document.getElementById('root')!, {
   onUncaughtError: (error) => {

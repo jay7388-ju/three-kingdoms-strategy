@@ -14,6 +14,10 @@ const INK = 0x2b2520;
 const SEA = 0x9fb3ad;
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2.4;
+const PHONE_ZOOM = 0.74; // 좁은 화면은 도시 이름이 읽히는 크기로 시작한다 (오므리면 전체가 보인다)
+/** 성 안이나 전투에 다녀와도 보던 자리 그대로. 판이 바뀌면(game이 다르면) 처음부터 */
+let lastView: { game: string; scale: number; x: number; y: number } | null = null;
+const gameKey = (s: GameState) => `${s.scenarioId} ${playerForce(s).id}`;
 const FONT = '"Noto Serif KR", "Nanum Myeongjo", serif';
 
 interface Props {
@@ -285,6 +289,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
   const propsRef = useRef({ state, selectedCityId, onSelectCity, onEnterCity });
   const lastTap = useRef<{ id: string; t: number } | null>(null);
   const draggedRef = useRef(false);
+  const revealRef = useRef<((c: { x: number; y: number }) => void) | null>(null);
   // 지도 방식(실제 지형/수묵화)이 바뀌면 지도를 새로 만든다
   const [mapMode, setMapMode] = useState(getSettings().map);
   useEffect(() => onSettings((st) => setMapMode(st.map)), []);
@@ -293,7 +298,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
     const host = hostRef.current!;
     let destroyed = false;
     const app = new Application();
-    let offSettings = () => {};
+    let offSettings = () => {}, remember = () => {};
     (async () => {
       await app.init({ resizeTo: host, background: 0x7d8c86, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
       if (destroyed) { app.destroy(true); return; }
@@ -382,7 +387,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
 
       // 가장 작게 줄여도 종이가 화면을 가득 채운다 (가장자리 빈 곳이 보이지 않게)
       const minZoom = () => Math.max(MIN_ZOOM, app.screen.width / WORLD_W, app.screen.height / WORLD_H);
-      const fit = minZoom();
+      const fit = app.screen.width < 700 ? Math.max(minZoom(), PHONE_ZOOM) : minZoom();
       camera.scale.set(fit);
       camera.position.set((app.screen.width - WORLD_W * fit) / 2, (app.screen.height - WORLD_H * fit) / 2);
 
@@ -402,6 +407,27 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
         camera.position.set(app.screen.width / 2 - mid((c) => c.x) * fit, app.screen.height / 2 - mid((c) => c.y) * fit);
         clamp();
       }
+
+      // 보던 자리가 있으면 그리로 (x·y는 화면 가운데의 지도 좌표)
+      const showAt = (x: number, y: number) => {
+        camera.position.set(app.screen.width / 2 - x * camera.scale.x, app.screen.height / 2 - y * camera.scale.x);
+        clamp();
+      };
+      if (lastView?.game === gameKey(propsRef.current.state)) {
+        camera.scale.set(lastView.scale);
+        showAt(lastView.x, lastView.y);
+      }
+      // 조언을 눌러 고른 도시처럼 화면 밖에 있으면 보이는 곳으로 옮긴다
+      revealRef.current = (c) => {
+        const s = camera.scale.x, x = camera.x + c.x * s, y = camera.y + c.y * s, m = 24;
+        if (x < m || y < m || x > app.screen.width - m || y > app.screen.height - m) showAt(c.x, c.y);
+      };
+      const picked = propsRef.current.state.cities.find((c) => c.id === propsRef.current.selectedCityId);
+      if (picked) revealRef.current(picked);
+      remember = () => {
+        const s = camera.scale.x;
+        lastView = { game: gameKey(propsRef.current.state), scale: s, x: (app.screen.width / 2 - camera.x) / s, y: (app.screen.height / 2 - camera.y) / s };
+      };
 
       app.renderer.on('resize', () => { clamp(); fitFog(); }); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
 
@@ -476,6 +502,8 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
     })();
     return () => {
       destroyed = true;
+      remember();
+      revealRef.current = null;
       offSettings();
       layersRef.current = null;
       directRef.current = { nodes: [], ripples: [] };
@@ -486,6 +514,10 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
   useEffect(() => { propsRef.current = { state, selectedCityId, onSelectCity, onEnterCity }; draw(); });
+  useEffect(() => {
+    const c = propsRef.current.state.cities.find((x) => x.id === selectedCityId);
+    if (c) revealRef.current?.(c);
+  }, [selectedCityId]);
 
   function draw() {
     const layers = layersRef.current;

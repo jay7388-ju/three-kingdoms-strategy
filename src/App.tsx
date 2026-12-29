@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { native, touchDevice, useBack } from './app/native';
 import { SCENARIOS } from './data/scenarios';
 import type { CommandResult } from './game/commands';
 import { anySave, saveGame } from './game/save';
@@ -9,6 +10,7 @@ import { Toast, type ToastMsg } from './ui/Toast';
 import { SeasonBadge } from './ui/SeasonBadge';
 import { createGame, playerForce, type GameState } from './game/state';
 import { advanceMonth, resumeMonth } from './game/turn';
+import { j } from './game/josa';
 import { delegationEndedMessage } from './game/delegation';
 import { Ending } from './ui/Ending';
 import { MapView } from './render/MapView';
@@ -22,6 +24,7 @@ import { EventDialog } from './ui/EventDialog';
 import { breakPact, pactBetween, pactName } from './game/diplomacy';
 import { RelationsDialog, WarNews } from './ui/WarNews';
 import { RenownPanel } from './ui/RenownPanel';
+import { PanelGrip } from './ui/PanelGrip';
 import { InkWipe } from './ui/InkWipe';
 import { play, setMood } from './audio/sound';
 import { SettingsButton } from './ui/SettingsDialog';
@@ -44,6 +47,7 @@ export default function App() {
 function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const [state, setState] = useState<GameState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
+  const [breaking, setBreaking] = useState<string | null>(null); // 파기를 한 번 누른 세력 (한 번 더 눌러야 깨진다)
   const [relations, setRelations] = useState(false);
   const [saveMode, setSaveMode] = useState<null | 'save' | 'load'>(null);
   const [castle, setCastle] = useState<{ id: string; building?: BuildingId } | null>(null); // 성 안 화면에 들어간 도시 (와 먼저 열 건물)
@@ -61,6 +65,33 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   useEffect(() => { if (outcome) play(outcome === 'victory' ? 'victory' : 'defeat'); }, [outcome]);
   const city = state.cities.find((c) => c.id === selected) ?? null;
   const castleCity = state.cities.find((c) => c.id === castle?.id && c.forceId === player.id) ?? null; // 빼앗기면 저절로 지도로
+
+  const panelRef = useRef<HTMLElement>(null);
+  const [wide, setWide] = useState(false); // 좁은 화면: 아래 창을 지도 위로 넓게
+  // 전투나 성 안을 오가면 다시 좁게
+  const place = state.battle ? 'battle' : castleCity?.id ?? 'map';
+  const [lastPlace, setLastPlace] = useState(place);
+  if (lastPlace !== place) { setLastPlace(place); setWide(false); }
+  // 다른 도시를 고르면 창을 맨 위부터 보여 준다 (아래로 넘겨 둔 채면 도시 이름이 안 보인다)
+  useEffect(() => { panelRef.current?.scrollTo(0, 0); }, [selected]);
+
+  // 내리거나 나갈 때 지금 상태를 자동 저장에 남긴다. 휴대폰은 뒤에 둔 게임을 언제든 끌 수 있다
+  const latest = useRef(state);
+  useEffect(() => { latest.current = state; }, [state]);
+  const keep = useCallback(() => { const s = latest.current; if (!s.solo && !s.outcome) saveGame(s, 'auto'); }, []);
+  useEffect(() => {
+    if (!touchDevice()) return;
+    const onHide = () => { if (document.hidden) keep(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [keep]);
+
+  // 휴대폰의 뒤로 가기: 열린 것부터 닫고, 닫을 것이 없으면 한 번 더 눌렀을 때 처음 화면으로
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => { if (!leaving) return; const t = setTimeout(() => setLeaving(false), 2500); return () => clearTimeout(t); }, [leaving]);
+  const quit = () => { if (touchDevice()) keep(); onQuit(); };
+  useBack(!native(), () => { if (leaving) quit(); else setLeaving(true); });
+  useBack(!!city && !castleCity && !state.battle, () => { setSelected(null); setWide(false); });
 
   // F1이나 ?로 도움말 열기 (글을 쓰는 중이면 그대로 둔다)
   useEffect(() => {
@@ -125,19 +156,22 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
 
   return (
     <div className={`game ${state.battle ? 'battling' : ''}`}>
+      {leaving && <div className="toast leave" role="status">한 번 더 누르면 처음 화면으로 나가요{solo ? ' (이 결전은 저장되지 않아요)' : ''}</div>}
       <InkWipe key={state.battle ? 'battle' : 'map'} />
       {help && <HelpDialog topic={helpTopic} onClose={() => setHelp(false)} onTutorial={solo ? undefined : () => { resetTutorial(); setCoach(coach + 1); setHelp(false); }} />}
       {!state.outcome && !solo && <Tutorial key={coach} state={state} selected={selected} />}
       <header className="topbar">
         <SeasonBadge year={state.year} month={state.month} />
+        <span className="who">
         <span className="player" style={{ color: player.color }}>{player.name}</span>
         {!solo && <span className="idle"><span className="wide">명령 </span>대기<span className="wide"> 장수</span> {idle}명</span>}
+        </span>
         <span className="spacer" />
         <button className="ghost" onClick={() => setHelp(true)} title="F1이나 ? 키로도 열려요">도움말</button>
         <SettingsButton />
-        <button className="ghost" onClick={onQuit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
+        <button className="ghost" onClick={quit} title="제목 화면으로 (자동 저장은 남아 있어요)">처음 화면</button>
         {!solo && <button className="ghost" onClick={() => setSaveMode('save')}>저장</button>}
-        {!solo && <button className="ghost" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>}
+        {!solo && <button className="ghost load" disabled={!anySave()} onClick={() => setSaveMode('load')}>불러오기</button>}
         {!solo && <button className="end-turn" disabled={!!state.battle || !!state.outcome || (eventOpen && !castleCity)} title={eventOpen ? '사건 창을 먼저 닫아 주세요' : undefined} onClick={endTurn}>턴 종료</button>}
       </header>
       {state.outcome && (
@@ -148,9 +182,9 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult}
           // 전투가 끝나면 포로·사건 창이 뜨는 지도로 나간다
           onBattle={(s) => { setState(s); setSelected(castleCity.id); setCastle(null); setToast(null); }}
-          onExit={() => { setCastle(null); setToast(null); }} />
+          onExit={() => { setCastle(null); setToast(null); }} wide={wide} onWide={setWide} />
       ) : (
-      <main className="body">
+      <main className={`body ${wide ? 'wide' : ''}`}>
         <div className="map-wrap">
           <MapView state={state} selectedCityId={selected} onSelectCity={setSelected} onEnterCity={(id) => { if (state.cities.find((c) => c.id === id)?.forceId === player.id) setCastle({ id }); }} />
           <PrisonerDialog state={state} setState={setState} notify={(text, ok) => setToast({ text, ok })} />
@@ -158,9 +192,10 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
             : !state.officers.some((o) => o.captiveOf === player.id) && <OfferDialog state={state} setState={setState} />}
           <Toast msg={toast} onClose={() => setToast(null)} />
         </div>
-        <aside className="panel">
+        <aside className="panel" ref={panelRef}>
+          <PanelGrip wide={wide} onWide={setWide} />
           {city ? (
-            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} onEnter={() => setCastle({ id: city.id })} />
+            <CityPanel key={city.id} state={state} city={city} onResult={onResult} onBattle={(s) => { setState(s); setToast(null); }} onEnter={() => setCastle({ id: city.id })} onWide={setWide} />
           ) : (
             <>
               <AdvicePanel state={state} onFollow={follow} />
@@ -180,7 +215,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
                         return (
                           <span className={`rel ${p.kind}`} title={`${p.until - state.monthsPlayed}개월 남음`}>
                             {pactName(p)} {p.until - state.monthsPlayed}개월
-                            <button className="mini" title="약속을 깨면 아군 장수 충성이 떨어져요" onClick={() => { const s = breakPact(state, r.force.id); setState(s); setToast({ text: s.log[0], ok: false }); }}>파기</button>
+                            <button className={`mini ${breaking === r.force.id ? 'sure' : ''}`} title="약속을 깨면 아군 장수 충성이 떨어져요" onClick={() => { if (breaking !== r.force.id) { setBreaking(r.force.id); setToast({ text: `${j(pactName(p), '을를')} 깨면 아군 장수 충성이 떨어져요. 깨려면 「정말 파기」를 눌러 주세요`, ok: false }); return; } setBreaking(null); const s = breakPact(state, r.force.id); setState(s); setToast({ text: s.log[0], ok: false }); }}>{breaking === r.force.id ? '정말 파기' : '파기'}</button>
                           </span>
                         );
                       })()}</td>

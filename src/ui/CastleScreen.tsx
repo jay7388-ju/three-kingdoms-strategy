@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useEffect, useRef, useState } from 'react';
 import { CastleAdvice } from './CastleAdvice';
 import { useCastleImage } from './castleImage';
@@ -17,6 +18,7 @@ import { marchTargets } from '../game/war';
 import { travelText } from '../game/travel';
 import { officerGrade } from '../game/officers';
 import { play } from '../audio/sound';
+import { PanelGrip } from './PanelGrip';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
 import { Toast, type ToastMsg } from './Toast';
@@ -45,7 +47,7 @@ const PANEL_CMDS: CommandId[] = ['move', 'transport', 'buyfood'];
 // 게임의 계절(1~3월 봄, 4~6월 여름, 7~9월 가을, 10~12월 겨울)과 맞춘다
 const seasonKey = (m: number) => (({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' }) as const)[seasonOf(m)];
 
-export function CastleScreen({ state, city, building, onResult, onBattle, onExit }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onBattle: (s: GameState) => void; onExit: () => void }) {
+export function CastleScreen({ state, city, building, onResult, onBattle, onExit, wide, onWide }: { state: GameState; city: City; building?: BuildingId; onResult: (r: CommandResult) => void; onBattle: (s: GameState) => void; onExit: () => void; wide: boolean; onWide: (w: boolean) => void }) {
   const [bld, setBld] = useState<BuildingId | null>(building ?? null);
   const [cmd, setCmd] = useState<CommandId | null>(null);
   const [target, setTarget] = useState<string | null>(null); // 그림 카드로 먼저 고른 병기·병종, 조언이 정해 준 병량 살 금
@@ -76,6 +78,8 @@ export function CastleScreen({ state, city, building, onResult, onBattle, onExit
   const selected = ours.find((o) => o.id === officerId) ?? null;
 
   const choose = (c: CommandId | null, t: string | null = null) => { setCmd(c); setTarget(t); setOfficerId(null); setAdvised(null); setPlan(null); };
+  const closeMarch = () => { setMarch(false); onWide(false); };
+  useBack(true, () => { if (march) closeMarch(); else if (cmd) choose(null); else if (bld) setBld(null); else onExit(); });
   // 조언을 누르면 그 건물의 명령을 열고 고를 칸까지 내려 준다
   const follow = (a: CityTask) => {
     setBld((Object.keys(BUILDINGS) as BuildingId[]).find((id) => a.cmd !== 'reward' && BUILDINGS[id].cmds.includes(a.cmd)) ?? 'office');
@@ -93,7 +97,7 @@ export function CastleScreen({ state, city, building, onResult, onBattle, onExit
   // 관청은 창이 길어서 장수 고르는 칸이 아래에 숨는다. 명령을 누르면 그 칸을 보여 준다
   useEffect(() => { if (cmd && bld === 'office' && !advised) pickRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [cmd, bld, advised]);
   useEffect(() => { if (march) marchRef.current?.scrollIntoView({ block: 'start' }); }, [march]);
-  const openMarch = () => { choose(null); setMsg(null); setMarch(true); play('click'); };
+  const openMarch = () => { choose(null); setMsg(null); setMarch(true); onWide(true); play('click'); };
   const pickBuilding = (b: BuildingId) => { setMarch(false); setBld(b); choose(null); setMsg(null); play('click'); };
   const finish = (r: CommandResult) => {
     onResult(r);
@@ -157,13 +161,14 @@ export function CastleScreen({ state, city, building, onResult, onBattle, onExit
   const targets = cmd && selected ? commandTargets(state, city, selected, cmd) : [];
 
   return (
-    <main className="body castle">
+    <main className={`body castle ${wide ? 'wide' : ''}`}>
       <div className="map-wrap castle-wrap">
         {svg}
         <button className="castle-exit" onClick={onExit}>← 지도로</button>
         <Toast msg={msg} onClose={() => setMsg(null)} />
       </div>
       <aside className="panel" ref={panelRef}>
+        <PanelGrip wide={wide} onWide={onWide} />
         <header className="castle-title">
           <span className="castle-flag" style={{ background: color }} aria-hidden>{force?.name.slice(0, 1)}</span>
           <h2>{city.name}</h2>
@@ -180,7 +185,7 @@ export function CastleScreen({ state, city, building, onResult, onBattle, onExit
           <StatTile icon="people" label="인구" value={city.population} sub={`농업 ${city.agriculture} · 상업 ${city.commerce}`} />
         </div>
         {coming.length > 0 && <p className="gov-line"><b>오는 짐</b>{coming.map((x, i) => <span key={i}>{cargoText(x)} <small>{travelText(x.months)}</small></span>)}</p>}
-        {march && <div ref={marchRef}><ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setMarch(false)} /></div>}
+        {march && <div ref={marchRef}><ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={closeMarch} /></div>}
         {!b && !march && (
           <>
             <h3>어디로 갈까요? <small>그림의 건물을 눌러도 돼요</small></h3>

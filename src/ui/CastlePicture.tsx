@@ -17,7 +17,7 @@ const AREAS: Record<BuildingId, { poly: [number, number][]; plate: [number, numb
   workshop: { poly: [[800, 460], [1000, 450], [1180, 465], [1235, 560], [1180, 725], [1000, 730], [810, 650], [790, 560]], plate: [1000, 452] },
   inn: { poly: [[0, 520], [110, 495], [240, 495], [340, 620], [300, 785], [120, 800], [0, 770]], plate: [150, 482] },
   wall: { poly: [[455, 560], [540, 500], [760, 515], [810, 620], [785, 765], [620, 790], [455, 730]], plate: [640, 485] },
-  fields: { poly: [[0, 0], [520, 0], [400, 80], [230, 160], [120, 250], [0, 265]], plate: [250, 34] },
+  fields: { poly: [[0, 0], [520, 0], [400, 80], [230, 160], [120, 250], [0, 265]], plate: [440, 44] },
 };
 
 // 곱하기로만 섞는다. 밝은 막을 덮으면 그림이 뿌옇게 보인다 (jay "화면이 뿌옇게 변했어")
@@ -55,9 +55,11 @@ export function CastlePicture({ s, bld, onPick, plates }: { s: SceneData; bld: B
           const w = on ? 190 : 74;
           return (
             <g key={id} className={`plate ${on ? 'on' : ''}`} transform={`translate(${x} ${y})`} onClick={() => onPick(id)} role="button">
+              <g className="tag">
               <rect x={-w / 2} y={-18} width={w} height={on ? 46 : 30} rx={5} />
               <text y={4} textAnchor="middle" className="pn">{plates[id].name}</text>
               {on && <text y={21} textAnchor="middle" className="ps">{plates[id].sub}</text>}
+              </g>
             </g>
           );
         })}

@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { knownCoalition } from '../game/coalition';
 import { pactBetween, pactName } from '../game/diplomacy';
 import { cityById, forceOf, type GameState, type WarReport } from '../game/state';
@@ -49,6 +50,7 @@ export function WarNews({ state }: { state: GameState }) {
 
 /** 세력 관계표: 모든 세력 쌍의 동맹·휴전·교전 (교전 중인 쌍 중 최근에 싸운 쌍은 표시) */
 export function RelationsDialog({ state, onClose }: { state: GameState; onClose: () => void }) {
+  useBack(true, onClose);
   const alive = state.forces.filter((f) => state.cities.some((c) => c.forceId === f.id))
     .sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer) || state.cities.filter((c) => c.forceId === b.id).length - state.cities.filter((c) => c.forceId === a.id).length);
   const fought = new Set((state.wars ?? []).filter((w) => w.turn >= state.monthsPlayed - 3 && w.defenderForceId)
@@ -58,7 +60,7 @@ export function RelationsDialog({ state, onClose }: { state: GameState; onClose:
     <div className="duel" onClick={onClose}>
       <div className="duel-box help-box rel-box" onClick={(e) => e.stopPropagation()}>
         <h2>세력 관계</h2>
-        <table className="rel-table">
+        <div className="rel-scroll"><table className="rel-table">
           <thead>
             <tr><th />{alive.map((f) => <th key={f.id} title={f.name}><i style={{ background: f.color }} />{f.name.replace(/군$/, '')}</th>)}</tr>
           </thead>
@@ -77,7 +79,7 @@ export function RelationsDialog({ state, onClose }: { state: GameState; onClose:
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <p className="small">동맹·휴전 중인 세력끼리는 서로 공격하지 않아요. ⚔는 최근 석 달 안에 실제로 싸운 사이, '·'는 땅이 맞닿지 않은 사이예요.</p>
         <div className="battle-actions" style={{ justifyContent: 'center' }}>
           <button className="end-turn" onClick={onClose}>닫기</button>
