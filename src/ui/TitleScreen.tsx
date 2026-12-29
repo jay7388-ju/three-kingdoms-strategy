@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useEffect, useState } from 'react';
 import { HOME_BACKDROP, STORY_CARDS } from '../data/titleCards';
 import type { Scenario } from '../data/types';
@@ -35,6 +36,8 @@ export function TitleScreen({ scenarios, onStart }: Props) {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [dialog]);
+
+  useBack(page === 'new', () => setPage('home'));
 
   const last = latestSave();
   const records = readRecords();

@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { officerGrade } from '../game/officers';
 import { statLine } from './commandTargets';
 import { useState } from 'react';
@@ -26,12 +27,15 @@ interface Props {
   city: City;
   onResult: (r: CommandResult) => void;
   onBattle: (s: GameState) => void;
+  onWide?: (w: boolean) => void; // 좁은 화면에서 창을 넓힌다
   onEnter?: () => void; // 성 안 화면으로 (내정)
 }
 
 
-export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
+export function CityPanel({ state, city, onResult, onBattle, onEnter, onWide }: Props) {
   const [expedition, setExpedition] = useState(false);
+  const closeExpedition = () => { setExpedition(false); onWide?.(false); };
+  useBack(expedition, closeExpedition);
   const [info, setInfo] = useState<string | null>(null);
   const infoOfficer = info ? state.officers.find((x) => x.id === info) : undefined;
   const me = playerForce(state);
@@ -46,7 +50,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
 
 
   return (
-    <>
+    <div className="city-panel">
       <h2>{city.name} <LevelBadge city={city} /></h2>
       <p className="owner" style={{ color: owner?.color }}>{owner ? owner.name : '공백지'}
       </p>
@@ -74,13 +78,16 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
         </tbody>
       </table>
 
+      {/* 휴대폰에서는 이 칸이 도시 이름 바로 아래로 온다 (App.css .city-acts) */}
+      <div className="city-acts">
       {mine && !expedition && onEnter && (
         <button className="enter-castle" onClick={onEnter} title="성 안에서 건물을 눌러 내정·군사·외교 명령을 내려요 (지도에서 도시를 두 번 눌러도 돼요)">🏯 성 안으로 <small>내정·명령</small></button>
       )}
       {mine && !expedition && marchTargets(state, city).length > 0 && (
-        <button className="expedition-btn" onClick={() => setExpedition(true)}>⚔ 출진</button>
+        <button className="expedition-btn" onClick={() => { setExpedition(true); onWide?.(true); }}>⚔ 출진</button>
       )}
-      {mine && expedition && <ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setExpedition(false)} />}
+      {mine && expedition && <ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={closeExpedition} />}
+      </div>
       {mine && !expedition && <AttackOrderPanel state={state} city={city} onResult={onResult} />}
 
       <h3>장수 {mine && <small>명령은 성 안에서 · 이름을 누르면 정보</small>}</h3>
@@ -115,7 +122,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
       </ul>
 
       {infoOfficer && <OfficerDialog state={state} officer={infoOfficer} onClose={() => setInfo(null)} onGrant={(itemId, toId) => onResult(grantItem(state, itemId, toId))} />}
-    </>
+    </div>
   );
 }
 

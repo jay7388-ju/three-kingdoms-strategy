@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import type { Officer } from '../data/types';
 import { GROWTH, SKILLS, STAT_NAME, expProgress, type SkillId, type StatKey } from '../game/growth';
 import { cityById, forceOf, isRuler, playerForce, type GameState } from '../game/state';
@@ -12,6 +13,7 @@ import { APT_NAME, ULT_KIND, aptitudeOf, officerGrade, ultimateOf, type AptKey }
 
 /** 장수 정보 창: 능력치, 레벨, 특기, 전공 */
 export function OfficerDialog({ state, officer: o, onClose, onGrant }: { state: GameState; officer: Officer; onClose: () => void; onGrant?: (itemId: string, toId: string) => void }) {
+  useBack(true, onClose);
   const [granting, setGranting] = useState<string | null>(null);
   const items = itemsOf(state, o.id);
   const mine = o.forceId === playerForce(state).id && !o.captiveOf;

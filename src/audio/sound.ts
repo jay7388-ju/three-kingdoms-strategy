@@ -1,3 +1,4 @@
+import { touchDevice } from '../app/native';
 // 소리: 파일 없이 Web Audio로 합성한다 (라이선스 걱정 없음, 내려받을 것 없음).
 // 효과음은 나무 딱따기·징·북·바람 소리 같은 동양풍, 배경 음악은 5음계로 그때그때 연주한다.
 
@@ -79,8 +80,13 @@ function audio(): AudioContext | null {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state === 'suspended' && !(document.hidden && touchDevice())) void ctx.resume();
   return ctx;
+}
+
+// 휴대폰에서 다른 앱으로 가거나 화면을 끄면 소리를 멈추고, 돌아오면 잇는다 (컴퓨터에서는 다른 탭을 봐도 음악이 이어진다)
+if (typeof document !== 'undefined' && touchDevice()) {
+  document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });
 }
 
 /** 한 음: 모양·높이·길이·크기. 높이가 to로 미끄러질 수 있다 */

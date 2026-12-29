@@ -1,3 +1,4 @@
+import { useBack } from '../app/native';
 import { useState } from 'react';
 import type { UnitType } from '../battle/types';
 import { aptitudeOf, aptKeyOf } from '../game/officers';
@@ -11,6 +12,7 @@ import { troopsAfterToggle } from './evenTroops';
 
 /** 방어 전투 첫날: 이웃한 우리 도시에서 지원군으로 보낼 장수와 병사를 고른다 */
 export function ReliefDialog({ state, onSend, onClose }: { state: GameState; onSend: (s: GameState) => void; onClose: () => void }) {
+  useBack(true, onClose);
   const b = state.battle!;
   const to = cityById(state, b.cityId);
   const sources = reliefSources(state, to);

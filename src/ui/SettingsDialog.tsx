@@ -1,8 +1,10 @@
+import { useBack } from '../app/native';
 import { useEffect, useState } from 'react';
 import { getSettings, onSettings, play, setSettings, type SoundSettings } from '../audio/sound';
 
 /** 설정 창: 음악·효과음 크기, 화면 효과, 전투 부대 그림 */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  useBack(true, onClose);
   const [s, setS] = useState<SoundSettings>(getSettings());
   useEffect(() => onSettings(setS), []);
   const pct = (v: number) => `${Math.round(v * 100)}%`;

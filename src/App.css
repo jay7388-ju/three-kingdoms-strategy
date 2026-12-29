@@ -977,3 +977,85 @@ html, body { overflow-x: clip; }
 .site-list { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
 .site-list li { margin: 3px 0; }
 .site-list i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1px solid #2b2520; border-radius: 50%; }
+
+/* ===== 66단계: 휴대폰에서 불편하던 것 ===== */
+.who { display: contents; }
+.panel-grip { display: none; }
+.rel-scroll { overflow-x: auto; }
+.rel .mini.sure { background: #a8322d; color: #fff; border-color: #7a1f1b; }
+.toast.leave { position: fixed; z-index: 60; bottom: 28px; width: max-content; }
+/* 끌어내려 새로고침·길게 눌러 글자 고르기·누를 때 번쩍임을 막는다 */
+html, body { overscroll-behavior: none; }
+@media (pointer: coarse) {
+  .game, .title-screen { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .game input, .title-screen input { -webkit-user-select: text; user-select: text; }
+  .panel, .duel-box, .help-text, .battle-scroll { overscroll-behavior: contain; }
+}
+@media (max-width: 900px) {
+  /* 손가락으로 누를 만한 크기 */
+  .mini-btn, .castle .move-head .mini-btn, .castle .cargo-quick .mini-btn { min-height: 34px; padding: 5px 12px; }
+  .officers .mini, .skills .mini, .rel .mini { min-height: 34px; min-width: 44px; padding: 3px 10px; font-size: 13px; }
+  .coach-actions .end-turn { min-height: 38px; }
+  .coach-skip { padding: 10px 6px; font-size: 13px; }
+  .expedition input[type=checkbox], .relief-list input[type=checkbox] { width: 22px; height: 22px; margin: 0 6px 0 0; vertical-align: -5px; accent-color: var(--seal); }
+  .exp-list li, .relief-list li { padding: 7px 0; }
+  .exp-list li > label, .relief-list li > label { display: block; padding: 4px 0; }
+  .panel select, .expedition select, .expedition input.num, .relief-list select, .relief-list input.num, .aid-pick select { min-height: 38px; font-size: 15px; }
+  .expedition-btn { min-height: 44px; }
+  .castle-exit { min-height: 36px; }
+  .grade.gmini, .officers .tag, .officers .lv, .or-tag, .castle .or-head .grade.gmini, .castle .or-stats small, .castle .res-tile small { font-size: 12px; }
+
+  /* 도시 창: 성 안으로·출진이 이름 바로 아래 */
+  .city-panel { display: flex; flex-direction: column; }
+  .city-panel > * { flex: none; order: 1; }
+  .city-panel > h2, .city-panel > .owner, .city-panel > .city-acts { order: 0; }
+  .city-panel > .owner { margin-bottom: 6px; }
+  .city-acts { margin-bottom: 12px; }
+  .city-acts:empty { display: none; }
+  .city-acts .enter-castle { margin: 0 0 8px; padding: 10px; }
+  .city-acts .expedition-btn { margin: 0 0 8px; }
+  .city-acts .expedition { margin-top: 0; }
+
+  /* 성 안 그림의 건물 이름표: 그림이 줄어도 읽히게. 숫자는 아래 창에 있으니 이름만 */
+  .castle-pic .plate .tag { transform: scale(2); }
+  .castle-pic .plate.on rect { width: 74px; height: 30px; x: -37px; }
+  .castle-pic .plate .ps { display: none; }
+
+  /* 설정: 단추를 한 줄 아래로 내려 글자가 세로로 쪼개지지 않게 */
+  .set-row { grid-template-columns: 1fr auto; gap: 5px 10px; margin: 11px 0; }
+  .set-row > small { text-align: right; }
+  .set-row > input, .set-row > .set-pick { grid-column: 1 / -1; grid-row: 2; }
+  .set-pick button { min-height: 38px; white-space: nowrap; }
+  label.set-row > input[type=range] { height: 30px; margin: 0; }
+
+  /* 세력 관계표: 옆으로 밀어도 세력 이름은 남는다 */
+  .rel-table th:first-child { position: sticky; left: 0; z-index: 1; background: #efe3c8; }
+
+  .topbar .who { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+  .topbar .player { padding: 0 8px; font-size: 14px; white-space: nowrap; }
+  .topbar .idle { white-space: nowrap; }
+  .toast { z-index: 5; width: max-content; max-width: 92%; }
+  /* 전투: 부대 수는 아래 창에 있으니 세력 이름에 자리를 준다 */
+  .troop-totals .cnt { display: none; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  /* 손잡이: 창을 지도 위로 넓게 편다 */
+  /* z-index를 주면 안 된다: 창 안에서 띄우는 대화창이 위 막대 밑에 갇힌다 */
+  .panel { position: relative; }
+  .topbar { z-index: 6; } /* 설정·저장 창이 이 안에 있어 손잡이·알림보다 위여야 한다 */
+  .panel-grip { display: block; position: sticky; z-index: 2; top: -10px; width: calc(100% + 28px); height: 34px; margin: -10px -14px 8px; padding: 0; font: 13px "Noto Serif KR", serif; color: #5a4e40; background: #e3d4b2; border: 0; border-bottom: 1px solid #2b252033; cursor: pointer; }
+  .castle .panel-grip { top: -14px; margin-top: -14px; }
+  .body.wide .panel { margin-top: calc(70px - 52dvh); box-shadow: 0 -4px 14px #0006; }
+  .body.castle.wide .panel { margin-top: calc(50px - 68vw); }
+
+  /* 전투: 위 막대를 한 줄로, 부대를 고르면 덜 쓰는 단추는 접어 창이 밀려나지 않게 */
+  .battling .topbar { flex-wrap: nowrap; }
+  .battling .topbar .spacer { order: 0; flex: 1; margin: 0; }
+  .battling .topbar { gap: 6px; }
+  .battling .topbar .ghost { order: 0; padding: 7px; white-space: nowrap; }
+  .battling .topbar .load { display: none; } /* 자리가 모자라 뺀다. 처음 화면에서 불러올 수 있다 */
+  .battling .topbar .who, .battling .topbar .season { display: none; }
+  .battling .topbar .date { white-space: nowrap; }
+  .battle-panel.acting .later { display: none; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) { .panel { transition: margin-top .2s ease-out; } }
