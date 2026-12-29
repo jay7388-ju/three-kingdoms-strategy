@@ -24,7 +24,7 @@ import type { PortraitInput } from '../render/portrait';
 import { resolveBattle } from '../game/war';
 import { autoBattleKeepPlayer } from '../game/autoplay';
 import type { Season } from '../render/fieldArt';
-import { BattleView, type Highlight } from '../render/BattleView';
+import { BattleView, type BattleCamera, type Highlight } from '../render/BattleView';
 import { startNextPending } from '../game/ai';
 import { checkOutcome } from '../game/turn';
 
@@ -76,6 +76,8 @@ export function BattleScreen({ state, setState, onResume }: Props) {
   const canUndo = !busy && !!undo && !!undoUnit && undoUnit.moved && !undoUnit.done && !b.result && b.day === undo.battle.day;
   // 적 범위 보기: 적 부대를 고르면 그 부대, 버튼을 켜면 모든 적이 이번 차례에 닿을 수 있는 칸
   const [showThreat, setShowThreat] = useState(false);
+  const camera = useRef<BattleCamera>(null);
+  const [zoomed, setZoomed] = useState(false);
   const [fast, setFast] = useState(getSettings().speed === 2);
   const city = cityById(state, b.cityId);
   const atk = forceOf(state, b.attackerForceId);
@@ -359,13 +361,22 @@ export function BattleScreen({ state, setState, onResume }: Props) {
     : highlight.attack.size > 0 ? '빨간 칸을 누르면 공격해요. 숫자는 예상 피해예요'
     : sel.moved ? '지금 자리에서 칠 수 있는 적이 없어요' : '파란 칸을 눌러 이동해요. 붉은 테두리는 공격 범위, 옅은 붉은 칸은 이동하면 칠 수 있는 곳이에요';
 
+  const acting = sel && sel.side === mySide && !sel.done;
+  // 전장 위에 띄우면 구석의 부대를 가리므로 단추 줄에 둔다. 부대를 고르면 작은 휴대폰에서는 맨 아랫줄이 밀려나므로 윗줄에 둔다
+  const zoomButtons = (
+    <span className="battle-zoom">
+      <button aria-label="전장 작게 보기" title="전장 작게 보기" disabled={!zoomed} onClick={() => camera.current?.by(1 / 1.5)}>－</button>
+      <button aria-label="전장 크게 보기" title="전장 크게 보기 (휠이나 두 손가락으로도 돼요)" onClick={() => camera.current?.by(1.5)}>＋</button>
+    </span>
+  );
+
   return (
     <main className="body in-battle">
       <div className="map-wrap battle">
         <TroopTotals b={b} attack={{ name: attackName, color: atk?.color }} defend={{ name: defendName, color: def?.color }} />
         {b.river && !b.result && <FireNotice b={b} mine={mySide} sel={selId} onPick={busy ? undefined : pick} />}
         <BattleView key={b.cityId + b.fromCityId + (b.pitched ? ' field' : '')} battle={b} highlight={highlight} look={look} onTile={onTile}
-          colors={colors} faces={faces} />
+          colors={colors} faces={faces} camera={camera} onZoom={setZoomed} />
         {cut && <CutIn state={state} officer={state.officers.find((o) => o.id === cut.officerId) ?? null} title={cut.title} sub={cut.sub} side={cut.side} onDone={closeCut} />}
         {b.lastDuel && <DuelDialog state={state} duel={b.lastDuel} onClose={closeDuel} />}
         {b.askField && !busy && <FieldDialog state={state} onPick={setState} />}
@@ -410,6 +421,7 @@ export function BattleScreen({ state, setState, onResume }: Props) {
               <div className="battle-actions">
                 <p className="bar-text"><b>적의 차례</b> {replay.i + 1} / {replay.steps.length}</p>
                 <button onClick={() => { setReplay(null); setCut(null); }}>건너뛰기</button>
+                {zoomButtons}
               </div>
             ) : ask ? (
               <>
@@ -421,7 +433,7 @@ export function BattleScreen({ state, setState, onResume }: Props) {
               </>
             ) : (
               <>
-                {sel && sel.side === mySide && !sel.done && (
+                {acting && (
                   <div className="battle-actions unit-actions">
                     <button onClick={() => { apply((bb) => waitUnit(bb, sel.id)); setUndo(null); setSelId(null); setMode(null); }}>대기</button>
                     {canUndo && undo!.unitId === sel.id && (
@@ -448,6 +460,7 @@ export function BattleScreen({ state, setState, onResume }: Props) {
                     {duelTargets(b, sel).length > 0 && (
                       <button className={mode?.kind === 'duel' ? 'on' : ''} onClick={() => setMode(mode?.kind === 'duel' ? null : { kind: 'duel' })}>일기토</button>
                     )}
+                    {zoomButtons}
                   </div>
                 )}
                 {barHint && <p className="bar-text">{barHint}</p>}
@@ -459,6 +472,7 @@ export function BattleScreen({ state, setState, onResume }: Props) {
                   <button onClick={() => setAsk('auto')} title="남은 전투를 AI에게 맡겨 끝까지 진행해요">자동 전투</button>
                   {b.pitched && mySide === 'defend' && <button onClick={() => setAsk('withdraw')} title="들판을 버리고 성에서 지켜요">성으로</button>}
                   <button className="ghost-dark" onClick={() => setAsk('retreat')}>퇴각</button>
+                  {!acting && zoomButtons}
                 </div>
               </>
             )}
