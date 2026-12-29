@@ -65,6 +65,7 @@ export interface City {
   delegated?: number | true; // 플레이어가 AI에게 맡긴 도시. 숫자는 남은 개월 수, true는 풀 때까지 계속 (src/game/delegation.ts)
   delegateFocus?: 'farm' | 'trade' | 'troops' | 'wall' | 'talent'; // 맡길 때 중점. 없으면 골고루
   attackOrder?: CityId | 'any'; // 플레이어가 내린 공격 지시의 목표. 때는 태수가 정한다 (src/game/attackOrder.ts)
+  attackDirect?: true; // 공격 지시로 벌어진 전투를 플레이어가 직접 지휘한다. 없으면 AI가 치른다. 지시가 끝나도 남아 다음에 그대로 쓴다
   governorId?: OfficerId; // 플레이어가 세운 태수. 자리에 있는지는 governorOf로 확인한다 (src/game/governor.ts)
 }
 

@@ -1,12 +1,23 @@
 import { runAiForces, runDelegated, startNextPending } from './ai';
-import { runAttackOrders } from './attackOrder';
+import { resumeAttackOrders, runAttackOrders } from './attackOrder';
 import { endTurn, playerForce, type GameState } from './state';
 import { runEvents } from './events';
 import { newYear } from './life';
 
 /** 플레이어가 "턴 종료"를 누르면: 내 도시의 공격 지시 → 맡긴 도시 → AI 세력 행동 → 월말 처리 → 쳐들어온 적과 전투 → 승패 확인 */
 export function advanceMonth(state: GameState): GameState {
-  let s = runDelegated(runAttackOrders(state)); // 공격 지시가 먼저다. 남은 장수가 맡긴 도시의 내정을 본다
+  return passMonth(runAttackOrders(state));
+}
+
+/** 공격 지시의 전투를 직접 지휘하느라 멈춘 턴을, 전투 결과를 반영한 뒤 잇는다 */
+export function resumeMonth(state: GameState): GameState {
+  const s = checkOutcome(state);
+  return s.outcome ? { ...s, turnHold: undefined } : passMonth(resumeAttackOrders(s));
+}
+
+function passMonth(state: GameState): GameState {
+  if (state.turnHold) return state; // 전투가 먼저다
+  let s = runDelegated(state); // 공격 지시가 먼저다. 남은 장수가 맡긴 도시의 내정을 본다
   s = runAiForces(s);
   s = endTurn(s);
   s = runEvents(s);

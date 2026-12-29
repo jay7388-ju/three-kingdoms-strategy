@@ -8,7 +8,7 @@ import { TitleScreen } from './ui/TitleScreen';
 import { Toast, type ToastMsg } from './ui/Toast';
 import { SeasonBadge } from './ui/SeasonBadge';
 import { createGame, playerForce, type GameState } from './game/state';
-import { advanceMonth } from './game/turn';
+import { advanceMonth, resumeMonth } from './game/turn';
 import { delegationEndedMessage } from './game/delegation';
 import { Ending } from './ui/Ending';
 import { MapView } from './render/MapView';
@@ -91,9 +91,13 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
   const endTurn = () => {
     if (eventOpen) { setCastle(null); return; }
     play('turn');
-    const next = advanceMonth(state);
+    passTurn(state, advanceMonth(state));
+  };
+  /** 턴을 넘긴 결과를 보여 준다. 공격 지시의 전투를 직접 지휘하느라 멈췄으면 전투가 끝난 뒤 다시 온다 */
+  const passTurn = (state: GameState, next: GameState) => {
     setState(next);
     saveGame(next, 'auto');
+    if (next.turnHold) { setCastle(null); setToast(null); return; }
     const ended = delegationEndedMessage(state, next);
     const news = [...(next.orderReport ?? []), ...(ended ? [{ text: ended, ok: true }] : [])];
     setToast(news.length ? { text: news.map((x) => x.text).join('\n'), ok: news.every((x) => x.ok) } : null);
@@ -140,7 +144,7 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
         <Ending state={state} onQuit={onQuit} />
       )}
       {state.solo?.score && !state.battle && <SoloResult state={state} onQuit={onQuit} onRetry={() => setState(createSolo(state.solo!.id, player.id, state.difficulty, { elite: state.solo!.elite }))} />}
-      {state.battle ? <BattleScreen key={`${state.monthsPlayed} ${state.battle.fromCityId} ${state.battle.cityId}`} state={state} setState={setState} /> : castleCity ? (
+      {state.battle ? <BattleScreen key={`${state.monthsPlayed} ${state.battle.fromCityId} ${state.battle.cityId}`} state={state} setState={setState} onResume={(s) => passTurn(s, resumeMonth(s))} /> : castleCity ? (
         <CastleScreen key={castleCity.id} state={state} city={castleCity} building={castle?.building} onResult={onResult}
           // 전투가 끝나면 포로·사건 창이 뜨는 지도로 나간다
           onBattle={(s) => { setState(s); setSelected(castleCity.id); setCastle(null); setToast(null); }}
