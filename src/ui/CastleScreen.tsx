@@ -20,6 +20,7 @@ import { play } from '../audio/sound';
 import { Portrait } from './Portrait';
 import { BuildingCrop, LevelBadge, Meter, OfficerRow, PromotionBox, StatTile, UnitCard } from './castleParts';
 import { Toast, type ToastMsg } from './Toast';
+import { AttackOrderPanel } from './AttackOrderPanel';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import { MovePanel } from './MovePanel';
 import { BuyFoodPanel } from './BuyFoodPanel';
@@ -237,6 +238,7 @@ export function CastleScreen({ state, city, building, onResult, onBattle, onExit
               })}
             </div>
             {bld === 'barracks' && marchButton}
+            {bld === 'barracks' && <AttackOrderPanel state={state} city={city} onResult={(r) => { onResult(r); setMsg({ text: r.message, ok: r.ok }); }} />}
             {bld === 'barracks' && (
               <div className="unit-choices">
                 {ARMS.map((a) => {

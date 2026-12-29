@@ -12,7 +12,7 @@ import { nextRandom } from './random';
 import { vsPlayerNeed, warlike } from './renown';
 import { DIFFICULTY, RULES } from './rules';
 import { cityById, foodUpkeep, forceOf, isRuler, type GameState } from './state';
-import { canExpedition, firstStrike, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType } from './war';
+import { canExpedition, firstStrike, MIN_UNIT_TROOPS, resolveBattle, startExpedition, suggestType, type ExpeditionPick } from './war';
 import { ARMS, enginesOf, fortDamage, tiersOf, wallLevel, wallStrength, TIER_WORTH } from './siege';
 
 const DELEGATE_FOCUS = 0.75; // 맡긴 도시에서 중점에 맞는 명령을 내릴 확률
@@ -127,6 +127,21 @@ export function attackRatio(s: GameState, from: City, to: City, officers: Office
   return (attackPower(from, officers) * tierMul) / (defensePower(s, to) * wall);
 }
 
+/** 알아서 출진할 때의 부대: 병력 8할을 통솔 비율로 나누고, 있으면 병기를 가져간다. AI 세력과 공격 지시가 같이 쓴다 */
+export function marchPicks(from: City, to: City, officers: Officer[]): ExpeditionPick[] {
+  const total = Math.floor(from.troops * (1 - RULES.aiKeepTroops));
+  const sum = officers.reduce((a, o) => a + o.stats.leadership, 0);
+  const picks: ExpeditionPick[] = officers
+    .map((o) => ({ officerId: o.id, type: suggestType(o), troops: Math.floor((total * o.stats.leadership) / sum / 100) * 100 }))
+    .filter((p) => p.troops >= MIN_UNIT_TROOPS);
+  // 병기를 가져간다: 막내 장수가 충차를, 석성 이상이면 그다음이 발석차를 맡는다 (병사는 최소만)
+  const e = enginesOf(from);
+  const slots = [...picks].sort((a, b) => a.troops - b.troops);
+  if (picks.length >= 2 && e.ram > 0) Object.assign(slots[0], { type: 'ram', troops: MIN_UNIT_TROOPS });
+  if (picks.length >= 3 && e.catapult > 0 && wallLevel(to) >= 2) Object.assign(slots[1], { type: 'catapult', troops: MIN_UNIT_TROOPS });
+  return picks;
+}
+
 /** AI끼리의 전투는 양쪽 모두 AI로 끝까지 돌린다 */
 export function autoBattle(state: GameState): GameState {
   let b = state.battle!;
@@ -178,16 +193,7 @@ export function runAiForces(state: GameState): GameState {
         }
       }
       if (best) {
-        const total = Math.floor(best.from.troops * (1 - RULES.aiKeepTroops));
-        const sum = best.officers.reduce((a, o) => a + o.stats.leadership, 0);
-        const picks = best.officers
-          .map((o) => ({ officerId: o.id, type: suggestType(o), troops: Math.floor((total * o.stats.leadership) / sum / 100) * 100 }))
-          .filter((p) => p.troops >= MIN_UNIT_TROOPS);
-        // 병기를 가져간다: 막내 장수가 충차를, 석성 이상이면 그다음이 발석차를 맡는다 (병사는 최소만)
-        const e = enginesOf(best.from);
-        const slots = [...picks].sort((a, b) => a.troops - b.troops);
-        if (picks.length >= 2 && e.ram > 0) Object.assign(slots[0], { type: 'ram', troops: MIN_UNIT_TROOPS });
-        if (picks.length >= 3 && e.catapult > 0 && wallLevel(best.to) >= 2) Object.assign(slots[1], { type: 'catapult', troops: MIN_UNIT_TROOPS });
+        const picks = marchPicks(best.from, best.to, best.officers);
         if (picks.length && canExpedition(s, best.from.id, best.to.id, picks) === null) {
           s.aiNextAttack = { ...s.aiNextAttack, [f.id]: s.monthsPlayed + 1 + mood.rest };
           const target = forceOf(s, best.to.forceId);

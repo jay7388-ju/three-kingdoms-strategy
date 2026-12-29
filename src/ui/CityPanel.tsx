@@ -1,6 +1,7 @@
 import { officerGrade } from '../game/officers';
 import { statLine } from './commandTargets';
 import { useState } from 'react';
+import { AttackOrderPanel } from './AttackOrderPanel';
 import { ExpeditionPanel } from './ExpeditionPanel';
 import { OfficerDialog } from './OfficerDialog';
 import { Portrait } from './Portrait';
@@ -80,6 +81,7 @@ export function CityPanel({ state, city, onResult, onBattle, onEnter }: Props) {
         <button className="expedition-btn" onClick={() => setExpedition(true)}>⚔ 출진</button>
       )}
       {mine && expedition && <ExpeditionPanel state={state} city={city} onStart={onBattle} onCancel={() => setExpedition(false)} />}
+      {mine && !expedition && <AttackOrderPanel state={state} city={city} onResult={onResult} />}
 
       <h3>장수 {mine && <small>명령은 성 안에서 · 이름을 누르면 정보</small>}</h3>
       <ul className="officers">
@@ -178,7 +180,7 @@ function DelegateRow({ state, city, onResult }: Pick<Props, 'state' | 'city' | '
         {(!now || changed) && <button className="go" onClick={() => apply(term)}>{now ? '이대로 바꾸기' : `${who}에게 맡기기`} <small>{focus.name} · {termName(term)}</small></button>}
         {now && <button onClick={() => apply(null)}>직접 다스리기</button>}
       </div>
-      <p className="small">{focus.desc} {now ? '중점이나 기간을 새로 고르면 바꿀 수 있어요. 직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진·이동·수송·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
+      <p className="small">{focus.desc} {now ? '중점이나 기간을 새로 고르면 바꿀 수 있어요. 직접 명령한 장수는 그대로 두고, 남은 장수만 알아서 명령해요.' : `턴 종료 때 남은 장수에게 내정·징병·방어 명령을 알아서 내려요. 출진은 공격 지시를 내렸을 때만 하고, 이동·수송·외교는 하지 않아요.${governor ? '' : ' 태수가 없으면 어울리는 장수를 세워요.'}`}</p>
     </div>
   );
 }

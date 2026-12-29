@@ -140,7 +140,7 @@ export function adviceFor(s: GameState): Advice[] {
   }));
 
   // 칠 만한 이웃: 도시마다 가장 쉬운 곳 하나. 위협받는 도시에서는 권하지 않는다
-  add(6, mine.filter((c) => !threats.some((t) => t.c.id === c.id)).flatMap((c) => {
+  add(6, mine.filter((c) => !c.attackOrder && !threats.some((t) => t.c.id === c.id)).flatMap((c) => {
     const go = ready(c).sort(byLead).slice(0, BATTLE.maxUnits);
     if (!go.length || c.food < expeditionFood(c.troops)) return [];
     return c.neighbors.map((n) => cityById(s, n)).filter((to) => to.forceId !== me.id && atWar(s, me.id, to.forceId))
@@ -148,7 +148,7 @@ export function adviceFor(s: GameState): Advice[] {
   }).sort((a, b) => b.ratio - a.ratio).filter((x, i, all) => all.findIndex((y) => y.to.id === x.to.id || y.c.id === x.c.id) === i).map(({ c, to }) => ({
     id: `attack-${to.id}`, cityId: c.id,
     title: `${c.name}에서 ${j(to.name, '을를')} 쳐 볼 만해요`,
-    text: `${to.forceId ? `${forceOf(s, to.forceId)!.name}의 병력은 ${to.troops.toLocaleString()}` : `주인 없는 도시이고 수비병은 ${to.troops.toLocaleString()}`}, 우리는 ${c.troops.toLocaleString()}이에요. 도시 정보의 「출진」을 누르세요. ${c.name}에도 지킬 병력을 조금 남겨 두세요.${reliefSources(s, to).length ? ' 이웃에서 적의 지원군이 올 수 있어요.' : ''}${aidSources(s, c, to).length ? ` ${aidSources(s, c, to).map((x) => x.city.name).join('·')}에서 지원군도 한 부대씩 부를 수 있어요.` : ''}`,
+    text: `${to.forceId ? `${forceOf(s, to.forceId)!.name}의 병력은 ${to.troops.toLocaleString()}` : `주인 없는 도시이고 수비병은 ${to.troops.toLocaleString()}`}, 우리는 ${c.troops.toLocaleString()}이에요. 도시 정보의 「출진」을 누르거나, 「공격 지시」로 태수에게 맡기세요. ${c.name}에도 지킬 병력을 조금 남겨 두세요.${reliefSources(s, to).length ? ' 이웃에서 적의 지원군이 올 수 있어요.' : ''}${aidSources(s, c, to).length ? ` ${aidSources(s, c, to).map((x) => x.city.name).join('·')}에서 지원군도 한 부대씩 부를 수 있어요.` : ''}`,
   })));
 
   // 곧 끝나는 약속
