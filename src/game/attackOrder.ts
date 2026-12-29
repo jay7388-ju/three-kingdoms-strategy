@@ -1,5 +1,5 @@
 // 63단계: 공격 지시 (jay "내 도시 공격지시 통해서 자동공격", "시기 태수가 정해서 공격하는거로").
-// 도시에 칠 곳을 정해 두면, 태수가 때를 보아 스스로 출진하고 싸움도 AI가 끝까지 치른다. 때가 아니면 징병·훈련으로 준비한다.
+// 도시에 칠 곳을 정해 두면, 태수가 때를 보아 스스로 출진한다. 싸움은 AI가 치르거나 플레이어가 직접 지휘한다. 때가 아니면 징병·훈련으로 준비한다.
 import type { City, Officer } from '../data/types';
 import { BATTLE } from '../battle/rules';
 import { attackRatio, autoBattle, marchPicks } from './ai';
@@ -37,14 +37,15 @@ export function temperOf(o: Officer): Temper {
 /** 지시를 맡을 태수. 비어 있으면 턴을 넘길 때 세울 사람 */
 export const orderGovernor = (s: GameState, c: City): Officer | null => governorOf(s, c) ?? governorPool(s, c)[0] ?? null;
 
-/** 공격을 지시하거나(목표를 바꾸거나) null로 거둔다 */
-export function setAttackOrder(state: GameState, cityId: string, target: string | null): GameState {
+/** 공격을 지시하거나(목표를 바꾸거나) null로 거둔다. direct를 주면 전투를 직접 지휘할지도 정한다 */
+export function setAttackOrder(state: GameState, cityId: string, target: string | null, direct?: boolean): GameState {
   return {
     ...state,
     cities: state.cities.map((c) => {
       if (c.id !== cityId) return c;
       const next = { ...c };
       if (target === null) delete next.attackOrder; else next.attackOrder = target;
+      if (direct === true) next.attackDirect = true; else if (direct === false) delete next.attackDirect;
       return next;
     }),
   };
@@ -100,14 +101,46 @@ function prepare(state: GameState, cityId: string): GameState {
   return s;
 }
 
-/** 턴 종료: 공격을 지시받은 도시마다 태수가 때를 보아 출진하거나 준비한다. 결과는 orderReport에 남긴다 */
+export interface OrderReport { text: string; ok: boolean }
+/** 직접 지휘하는 전투 때문에 멈춘 턴: 싸우러 나간 도시와 아직 차례가 오지 않은 도시 */
+export interface TurnHold { fromId: string; targetId: string; governor: string; rest: string[]; report: OrderReport[] }
+
+const resultOf = (s: GameState, fromId: string, targetId: string, governor: string): OrderReport => {
+  const from = cityById(s, fromId), to = cityById(s, targetId), ok = to.forceId === playerForce(s).id;
+  return {
+    text: ok ? `${from.name} 태수 ${governor}의 명으로 출진한 군대가 ${j(to.name, '을를')} 점령했어요!`
+      : `${from.name} 태수 ${governor}의 명으로 ${j(to.name, '을를')} 쳤지만 물러났어요. 다시 때를 봐요`,
+    ok,
+  };
+};
+
+/** 이겼으면 지정한 목표의 지시는 끝난다 */
+const settle = (s: GameState, fromId: string, ok: boolean) => (ok && cityById(s, fromId).attackOrder !== ANY_TARGET ? setAttackOrder(s, fromId, null) : s);
+
+/**
+ * 턴 종료: 공격을 지시받은 도시마다 태수가 때를 보아 출진하거나 준비한다. 결과는 orderReport에 남긴다.
+ * 직접 지휘하기로 한 전투가 벌어지면 battle과 turnHold를 붙여 거기서 멈춘다 (resumeAttackOrders로 잇는다)
+ */
 export function runAttackOrders(state: GameState): GameState {
-  let s: GameState = state.orderReport ? { ...state, orderReport: undefined } : state;
+  const me = playerForce(state).id;
+  return carryOut(state.orderReport ? { ...state, orderReport: undefined } : state, state.cities.filter((c) => c.forceId === me && c.attackOrder).map((c) => c.id), []);
+}
+
+/** 직접 지휘한 전투가 끝난 뒤(resolveBattle까지 마친 상태) 남은 도시의 지시를 이어서 한다 */
+export function resumeAttackOrders(state: GameState): GameState {
+  if (!state.turnHold) return state;
+  const { turnHold: hold, ...s } = state;
+  const done = resultOf(s, hold.fromId, hold.targetId, hold.governor);
+  return carryOut(settle(s, hold.fromId, done.ok), hold.rest, [...hold.report, done]);
+}
+
+function carryOut(state: GameState, ids: string[], report: OrderReport[]): GameState {
+  let s = state;
   const me = playerForce(s);
-  const report: { text: string; ok: boolean }[] = [];
-  for (const { id } of s.cities.filter((c) => c.forceId === me.id && c.attackOrder)) {
+  for (const [i, id] of ids.entries()) {
     let c = cityById(s, id);
-    const order = c.attackOrder!;
+    const order = c.attackOrder;
+    if (!order || c.forceId !== me.id) continue;
     if (order !== ANY_TARGET && cityById(s, order).forceId === me.id) {
       s = setAttackOrder(s, id, null);
       report.push({ text: `${j(cityById(s, order).name, '은는')} 이미 우리 땅이라 ${c.name}의 공격 지시를 마쳤어요`, ok: true });
@@ -117,14 +150,12 @@ export function runAttackOrders(state: GameState): GameState {
     if (first && !governorOf(s, c)) { s = runCommand(s, first.id, 'appoint').state; c = cityById(s, id); }
     const v = viewOrder(s, c, order);
     if (v.why || !v.target) { if (v.prepare) s = prepare(s, id); continue; }
-    s = autoBattle(startExpedition(s, id, v.target.id, v.picks));
-    const won = cityById(s, v.target.id).forceId === me.id;
-    if (won && order !== ANY_TARGET) s = setAttackOrder(s, id, null);
-    report.push({
-      text: won ? `${c.name} 태수 ${first!.name}의 명으로 출진한 군대가 ${j(v.target.name, '을를')} 점령했어요!`
-        : `${c.name} 태수 ${first!.name}의 명으로 ${j(v.target.name, '을를')} 쳤지만 물러났어요. 다시 때를 봐요`,
-      ok: won,
-    });
+    s = startExpedition(s, id, v.target.id, v.picks);
+    if (c.attackDirect) return { ...s, turnHold: { fromId: id, targetId: v.target.id, governor: first!.name, rest: ids.slice(i + 1), report } };
+    s = autoBattle(s);
+    const done = resultOf(s, id, v.target.id, first!.name);
+    s = settle(s, id, done.ok);
+    report.push(done);
   }
   return report.length ? { ...s, orderReport: report } : s;
 }

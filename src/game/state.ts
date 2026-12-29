@@ -39,6 +39,7 @@ export interface GameState {
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   shipments?: import('./transport').Shipment[]; // 먼 도시로 가고 있는 금·병량·병력
   wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
+  turnHold?: import('./attackOrder').TurnHold; // 턴을 넘기다가 공격 지시의 전투를 직접 지휘하느라 멈춘 자리
   orderReport?: { text: string; ok: boolean }[]; // 지난 턴 종료 때 공격 지시로 벌어진 일 (알림용)
   log: string[];
   // 11단계: 이야기와 인연

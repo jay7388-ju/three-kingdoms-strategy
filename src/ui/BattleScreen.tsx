@@ -44,6 +44,7 @@ interface EnemyStep { battle: BattleState; actor: string | null }
 interface Props {
   state: GameState;
   setState: (s: GameState) => void;
+  onResume: (s: GameState) => void; // 턴을 넘기다 벌어진 전투를 마쳤다 (결과까지 반영한 상태)
 }
 
 /** 호표기는 공격한 뒤 한 번 더 움직이므로 고른 채로 둔다 */
@@ -57,7 +58,7 @@ const fireLoss = (b: BattleState, u: BattleUnit, t: BattleUnit, rate = 1) => Mat
 
 const hex = (c: string | undefined, fallback = 0x8a8178) => (c ? parseInt(c.slice(1), 16) : fallback);
 
-export function BattleScreen({ state, setState }: Props) {
+export function BattleScreen({ state, setState, onResume }: Props) {
   const live = state.battle!;
   // 적의 차례: 결과는 이미 정해져 저장돼 있고, 화면만 한 부대씩 따라간다
   const [replay, setReplay] = useState<null | { steps: EnemyStep[]; i: number }>(null);
@@ -375,7 +376,7 @@ export function BattleScreen({ state, setState }: Props) {
             <p>{b.log[0]}</p>
             {mySide === 'defend' && lootOf(b) > 0 && <p>적이 버리고 간 병량 {lootOf(b).toLocaleString()}을 거두었어요</p>}
             <ResultSummary state={state} b={b} mine={mySide} names={{ attack: attackName, defend: defendName }} />
-            <button className="end-turn" onClick={() => setState(afterBattle(resolveBattle(state)))}>{state.solo ? '결과 보기' : '전략 지도로 돌아가기'}</button>
+            <button className="end-turn" onClick={() => { const s = resolveBattle(state); if (s.turnHold) onResume(s); else setState(afterBattle(s)); }}>{state.solo ? '결과 보기' : state.turnHold ? '이어서 턴 넘기기' : '전략 지도로 돌아가기'}</button>
           </div>
         )}
       </div>

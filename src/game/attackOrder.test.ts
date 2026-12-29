@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../data/scenarios';
 import { ANY_TARGET, ORDER, orderGovernor, runAttackOrders, setAttackOrder, temperOf, viewOrder } from './attackOrder';
-import { marchTargets } from './war';
-import { advanceMonth } from './turn';
+import { marchTargets, resolveBattle } from './war';
+import { autoBattleKeepPlayer } from './autoplay';
+import { advanceMonth, resumeMonth } from './turn';
 import { cityById, createGame, playerForce, type GameState } from './state';
 
 /** 진류의 조조군. 장수 셋을 두고, 병력과 이웃의 병력을 정한다 */
@@ -70,6 +71,36 @@ describe('공격 지시', () => {
     const x = start(40000, 2000), s = structuredClone(order(x));
     cityById(s, x.to).forceId = 'caocao';
     expect(cityById(runAttackOrders(s), 'chenliu').attackOrder).toBeUndefined();
+  });
+
+  it('직접 지휘를 고르면 전투에서 멈췄다가, 끝나면 이어서 달이 넘어간다', () => {
+    const x = start(40000, 2000), s = setAttackOrder(x.s, 'chenliu', x.to, true);
+    const held = advanceMonth(s);
+    expect(held.battle?.cityId).toBe(x.to);
+    expect(held.monthsPlayed).toBe(s.monthsPlayed);
+    expect(held.turnHold?.fromId).toBe('chenliu');
+    const back = JSON.parse(JSON.stringify(held)) as GameState; // 저장했다 불러와도 이어진다
+    const n = resumeMonth(resolveBattle(autoBattleKeepPlayer(back)));
+    expect(n.turnHold).toBeUndefined();
+    expect(n.monthsPlayed).toBe(s.monthsPlayed + 1);
+    expect(n.orderReport!.filter((r) => r.ok)).toHaveLength(1);
+    expect(cityById(n, 'chenliu').attackOrder).toBeUndefined();
+    expect(cityById(n, 'chenliu').attackDirect).toBe(true);
+  });
+
+  it('직접 지휘하는 도시가 둘이면 하나씩 이어진다', () => {
+    const x = start(40000, 2000);
+    const s = structuredClone(setAttackOrder(x.s, 'chenliu', ANY_TARGET, true));
+    const c = cityById(s, 'chenliu'), two = s.cities.find((o) => o.id !== 'chenliu' && !c.neighbors.includes(o.id) && o.neighbors.length > 1)!;
+    Object.assign(two, { forceId: 'caocao', troops: 40000, food: 100000, training: 80, attackOrder: ANY_TARGET, attackDirect: true });
+    s.officers = s.officers.filter((o) => o.cityId !== two.id);
+    for (const [i, id] of ['p', 'q', 'r'].entries()) s.officers.push({ ...structuredClone(s.officers.find((o) => o.forceId === 'caocao')!), id, name: `장수${i}`, cityId: two.id });
+    for (const id of two.neighbors) cityById(s, id).troops = 1000;
+    let n = advanceMonth(s), fights = 0;
+    while (n.turnHold && fights < 5) { fights++; expect(n.monthsPlayed).toBe(s.monthsPlayed); n = resumeMonth(resolveBattle(autoBattleKeepPlayer(n))); }
+    expect(fights).toBe(2);
+    expect(n.monthsPlayed).toBe(s.monthsPlayed + 1);
+    expect(n.orderReport).toHaveLength(2);
   });
 
   it('태수의 성격이 때를 정한다', () => {
