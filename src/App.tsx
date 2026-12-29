@@ -95,7 +95,8 @@ function Game({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
     setState(next);
     saveGame(next, 'auto');
     const ended = delegationEndedMessage(state, next);
-    setToast(ended ? { text: ended, ok: true } : null);
+    const news = [...(next.orderReport ?? []), ...(ended ? [{ text: ended, ok: true }] : [])];
+    setToast(news.length ? { text: news.map((x) => x.text).join('\n'), ok: news.every((x) => x.ok) } : null);
     if ((next.wars ?? []).some((w) => w.turn === state.monthsPlayed)) setSelected(null);
     if (next.eventQueue?.length) setCastle(null); // 성 안에 있었으면 지도로 나와 사건을 본다
   };

@@ -35,6 +35,7 @@
 .topbar .hint-top { display: none; }
 .map-wrap { flex: 1; min-width: 0; position: relative; display: flex; }
 .toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 80%; padding: 10px 18px; background: #2b2520ee; color: #f1e6cf; border-left: 4px solid #6c9a5a; border-radius: 4px; font-family: "Noto Serif KR", serif; font-size: 15px; cursor: pointer; box-shadow: 0 4px 14px #0006; }
+.toast { white-space: pre-line; }
 .toast.bad { border-left-color: #a8322d; }
 .panel small { opacity: .7; font-size: 12px; font-weight: 400; }
 .bar { position: relative; display: inline-flex; align-items: center; width: 150px; height: 14px; background: #2b25201a; border: 1px solid #2b252055; vertical-align: middle; }
@@ -484,6 +485,12 @@ h2.with-btn { display: flex; align-items: center; justify-content: space-between
 .delegate .delegate-act .go { flex: 1; font-size: 15px; font-weight: 700; color: #fff4e6; background: #8f2a25; border-color: #2b2520; }
 .delegate .delegate-act .go:hover:not(:disabled) { background: #a8322d; }
 .delegate-act small { margin-left: 4px; font-weight: 400; color: inherit; opacity: .9; }
+.attack-order { margin-top: 10px; }
+.delegate.attack-order.on { border: 1px dashed #8f2a25; background: #f3e4dc; }
+.attack-order .delegate-now { background: #ead0c5; }
+.attack-order .delegate-now b { background: #8f2a25; }
+.delegate .order-view { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 6px 8px; background: #2b25200f; border-radius: 3px; word-break: keep-all; }
+.delegate .order-view.go { color: #fff4e6; background: #55703f; }
 .delegate .gov-perk { margin: 4px 0 8px; padding-bottom: 8px; border-bottom: 1px solid #2b252022; }
 
 /* 10단계: 저장 칸 */
@@ -770,6 +777,7 @@ html, body { overflow-x: clip; }
 .map-legend .own { width: 20px; height: 13px; border-radius: 3px; vertical-align: -1px; background: #ffd84f; border: 1px solid #fff6d0; outline: 1.5px solid #2b2520; }
 .map-legend .lv { width: 15px; height: 15px; font: 800 11px/15px system-ui, sans-serif; text-align: center; color: #fff; background: #2b2520; border-radius: 3px; }
 .map-legend .lent { width: 20px; height: 15px; font: 900 11px/15px system-ui, sans-serif; text-align: center; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #ffcf3f, 0 0 0 3px #2b2520; }
+.map-legend .aim { width: 20px; height: 0; border-top: 3px dashed #a8322d; border-radius: 0; vertical-align: 3px; }
 
 /* 새 게임 장수 뽑기: 산가지로 인원수, 카드로 장수 */
 .ng-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }

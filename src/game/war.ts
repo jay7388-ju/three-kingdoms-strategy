@@ -298,6 +298,7 @@ export function resolveBattle(state: GameState): GameState {
     const lost = city.forceId && !b.pitched ? dropLevel(city, s.monthsPlayed) : null; // 주인 없던 도시와, 들판에서 져 문을 연 도시는 그대로
     city.forceId = atkForce.id;
     delete city.delegated; // 빼앗긴 도시는 위임이 풀린다 (다시 찾아도 내가 다시 맡겨야 한다)
+    delete city.attackOrder;
     city.troops = atkTroops;
     city.training = Math.min(city.training, from.training);
     for (const u of b.units) if (u.side === 'attack' && u.officerId && !u.homeCityId) officerById(s, u.officerId).cityId = city.id;

@@ -39,6 +39,7 @@ export interface GameState {
   aiNextAttack?: Record<string, number>; // AI 세력별로 다음 출진이 가능한 monthsPlayed
   shipments?: import('./transport').Shipment[]; // 먼 도시로 가고 있는 금·병량·병력
   wars?: WarReport[]; // 최근 전투 결과 (전황 소식·지도 표시용, 최근 60건)
+  orderReport?: { text: string; ok: boolean }[]; // 지난 턴 종료 때 공격 지시로 벌어진 일 (알림용)
   log: string[];
   // 11단계: 이야기와 인연
   sango?: { step: 'visiting' | 'over'; visits: number; next: number }; // 삼고초려 (유비로 할 때)
@@ -165,6 +166,7 @@ export function endTurn(state: GameState): GameState {
     // 부서진 성문·성벽은 달마다 조금씩 저절로 고쳐진다
     if (c.fortDamage) c.fortDamage = Math.max(0, Math.round((c.fortDamage - 0.08) * 100) / 100) || undefined;
     if (c.delegated && c.forceId !== me.id) delete c.delegated; // 빼앗긴 도시는 위임이 풀린다
+    if (c.attackOrder && c.forceId !== me.id) delete c.attackOrder; // 공격 지시도 풀린다
     if (passDelegatedMonth(c)) news.push(`${c.name}: 맡긴 기간이 끝나 직접 통치로 돌아왔다`);
     const vacant = governMonth(s, c);
     if (vacant) news.push(vacant);

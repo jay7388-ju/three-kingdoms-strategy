@@ -3,6 +3,7 @@ import {
   Application, Assets, BlurFilter, Container, FederatedPointerEvent, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, TilingSprite,
 } from 'pixi.js';
 import { cityLevel } from '../game/cityLevel';
+import { viewOrder } from '../game/attackOrder';
 import { isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
 import { SEASON_TINT, castleSize, drawCastle, AI_TAG_W, directScale, drawOwnGround, drawOwnPlate, drawRipple, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
@@ -139,6 +140,22 @@ function drawWars(g: Graphics, state: GameState) {
     const mx = w.captured ? b.x + 22 : tip[0] + hx * 4, my = w.captured ? b.y - 30 : tip[1] + hy * 4;
     g.circle(mx, my, 10).fill({ color: 0xfff6dc, alpha: 0.92 }).stroke({ width: 1.5, color: INK, alpha: 0.8 });
     g.moveTo(mx - 6, my - 6).lineTo(mx + 6, my + 6).moveTo(mx + 6, my - 6).lineTo(mx - 6, my + 6).stroke({ width: 2.2, color: 0xa8322d, cap: 'round' });
+  }
+}
+
+/** 내 도시의 공격 지시: 노리는 도시로 뻗은 붉은 점선 화살표 */
+function drawOrders(g: Graphics, state: GameState) {
+  const me = playerForce(state).id;
+  for (const a of state.cities) {
+    const b = a.forceId === me && a.attackOrder ? viewOrder(state, a, a.attackOrder).target : null;
+    if (!b) continue;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+    const end = len - 30;
+    for (const [wid, color] of [[6, 0xfff6dc], [3, 0xa8322d]] as const) {
+      for (let d = 24; d < end - 6; d += 12) g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * Math.min(d + 6, end), a.y + uy * Math.min(d + 6, end)).stroke({ width: wid, color, cap: 'round' });
+    }
+    const ex = a.x + ux * end, ey = a.y + uy * end;
+    g.poly([ex + ux * 9, ey + uy * 9, ex - uy * 7, ey + ux * 7, ex + uy * 7, ey - ux * 7]).fill({ color: 0xa8322d }).stroke({ width: 1.5, color: 0xfff6dc });
   }
 }
 
@@ -517,6 +534,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
 
     // 전황: 최근 싸움마다 공격 화살표(공격 세력색), 성 앞에 교전 표시 (함락이면 붉은 불꽃 테, 격퇴면 꺾인 화살)
     drawWars(layers.wars, state);
+    drawOrders(layers.wars, state);
 
     // 도시
     layers.cities.removeChildren().forEach((c) => c.destroy({ children: true }));
@@ -626,6 +644,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       <div ref={hostRef} className="map-host" />
       <div className="map-legend">
         <span><i className="own" />직접 통치 {mine.length - lent}</span>
+        {mine.some((c) => c.attackOrder) && <span><i className="aim" />공격 지시</span>}
         {lent > 0 && <span><i className="lent">AI</i>맡긴 도시 {lent}</span>}
         <span><i className="lv">3</i>도시 레벨</span>
       </div>
