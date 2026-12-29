@@ -862,9 +862,6 @@ html, body { overflow-x: clip; }
 .map-wrap.battle .map-host { min-height: 0; }
 .battle-host { position: relative; }
 .battle-canvas { position: absolute; inset: 0; overflow: hidden; }
-.battle-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
-.battle-zoom button { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; border-radius: 50%; border: 1px solid #c9a24a; background: #2b2520cc; color: #f3e9d2; cursor: pointer; }
-.battle-zoom button:disabled { opacity: .4; cursor: default; }
 .troop-totals { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; padding: 8px 16px 9px; background: #1c1612; color: #f1e6cf; font-family: "Noto Serif KR", serif; }
 .troop-totals p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; font-size: 15px; }
 .troop-totals p.defend { justify-content: flex-end; }
@@ -886,6 +883,10 @@ html, body { overflow-x: clip; }
 .battle-scroll > * { flex: none; }
 .battle-bar { flex: none; padding: 10px 20px 12px; border-top: 1px solid #2b252055; background: #efe3c8; box-shadow: 0 -4px 12px #0002; }
 .battle-bar .battle-actions { margin: 0; }
+.battle-zoom { display: inline-flex; margin-left: auto; }
+.battle-bar .battle-zoom button { min-width: 36px; padding-left: 0; padding-right: 0; font-weight: 700; }
+.battle-zoom button:first-child { border-radius: 4px 0 0 4px; }
+.battle-zoom button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
 .battle-bar .unit-actions { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed #2b252033; }
 .bar-text { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; }
 .battle-actions > .bar-text { flex: 1; margin: 0; font-size: 15px; }

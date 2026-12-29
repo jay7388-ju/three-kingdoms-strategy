@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Application, Container, Graphics, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { Application, Container, Graphics, Rectangle, RenderTexture, Sprite, Text, TextStyle, Texture, type Ticker } from 'pixi.js';
 import { getSettings, play } from '../audio/sound';
 import { unitSprite, type SpriteInput } from './unitSprite';
 import { loadUnitArt, officerMedal, troopArt } from './unitArt';
@@ -11,6 +11,7 @@ import { COMMAND, TOWER, UNIT_INFO } from '../battle/rules';
 import { loadPack, paintField, type FieldLook } from './fieldArt';
 import { SKY_TINT, type SkyId } from './fieldTheme';
 import { SITE_INFO } from '../battle/pitched';
+import { TAP_SLACK, tapTile } from './tapTile';
 import { boatSprite, campSprite, layWorks, loadWorksArt, towerArt } from './worksArt';
 
 const T = 52; // 칸 크기
@@ -31,6 +32,9 @@ export interface Highlight {
   selected: string | null; // 선택한 부대 id
 }
 
+/** 전장 밖의 ＋/－ 단추가 쓰는 손잡이 */
+export interface BattleCamera { by: (k: number) => void }
+
 interface Props {
   battle: BattleState;
   colors: { attack: number; defend: number; forces?: Record<string, number> };
@@ -40,6 +44,9 @@ interface Props {
   /** 전장의 지역과 계절 (땅 빛깔) */
   look: FieldLook;
   onTile: (x: number, y: number) => void;
+  camera?: Ref<BattleCamera>;
+  /** 전장을 키웠는지가 바뀌면 알린다 */
+  onZoom?: (zoomed: boolean) => void;
 }
 
 const INK_COLORS: Record<Terrain, number> = {
@@ -670,17 +677,17 @@ function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step:
   };
 }
 
-export function BattleView({ battle, colors, faces, highlight, look, onTile }: Props) {
+export function BattleView({ battle, colors, faces, highlight, look, onTile, camera, onZoom }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const layersRef = useRef<{ world: Container; over: Graphics; ring: Graphics; works: Container; fort: Graphics; towers: Container; units: Container; tags: Container; tips: Container; fx: Container; app: Application } | null>(null);
   const tokensRef = useRef(new Map<string, Token>());
   const prevRef = useRef<{ snap: Map<string, Snap>; logLen: number; fort?: Record<number, number>; towers?: ArcherTower[] } | null>(null);
   const textScale = useRef(1);
   const camRef = useRef<{ zoom: number; by: (k: number) => void; show: (x: number, y: number) => void }>({ zoom: 1, by: () => {}, show: () => {} });
-  const [zoomed, setZoomed] = useState(false);
+  useImperativeHandle(camera, () => ({ by: (k) => camRef.current.by(k) }), []);
   const hoverRef = useRef<string | null>(null); // 마우스가 있는 칸
   const offRef = useRef(() => {});
-  const propsRef = useRef({ battle, colors, faces, highlight, look, onTile });
+  const propsRef = useRef({ battle, colors, faces, highlight, look, onTile, onZoom });
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -731,12 +738,13 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
       const fx = new Container();
       world.addChild(...(sky === 'fog' ? [weather.node, over, ring, units] : [over, ring, units, weather.node]), tags, tips, fx);
       world.eventMode = 'static';
+      world.hitArea = new Rectangle(-T * 2, -T * 2, (b0.width + 4) * T, (b0.height + 4) * T); // 가장자리 부대는 전장 밖을 살짝 눌러도 받는다
       world.on('pointertap', (e) => {
         if (dragged) return; // 전장을 끌던 손을 뗀 것은 칸을 고른 것이 아니다
         const p = world.toLocal(e.global);
-        const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
-        const b = propsRef.current.battle;
-        if (x >= 0 && y >= 0 && x < b.width && y < b.height) propsRef.current.onTile(x, y);
+        const { battle: b, highlight: h } = propsRef.current;
+        const c = tapTile(b, h, p.x / T, p.y / T, e.pointerType === 'mouse' ? 0 : TAP_SLACK / (T * world.scale.x));
+        if (c) propsRef.current.onTile(c.x, c.y);
       });
       // 카메라: 처음에는 전장 전체를 보이고, 두 손가락·휠·단추로 키우고 끌어서 옮긴다
       const cam = camRef.current;
@@ -754,7 +762,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         if (cam.zoom < 1.02) cam.zoom = 1;
         fit();
         place(px - x * world.scale.x, py - y * world.scale.y);
-        setZoomed(cam.zoom > 1);
+        propsRef.current.onZoom?.(cam.zoom > 1);
       };
       cam.by = (k) => {
         zoomTo(cam.zoom * k, app.screen.width / 2, app.screen.height / 2);
@@ -780,6 +788,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
         place(world.x, world.y);
       };
       fit();
+      propsRef.current.onZoom?.(false);
       // 휴대폰에서 넓은 결전 전장은 칸이 너무 작아 누르기 어렵다. 두 군대가 보이는 데서 조금 키워 시작한다
       const cell = T * world.scale.x, up = b0.units.filter((u) => !u.routed);
       if (cell < 16 && up.length) {
@@ -931,7 +940,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
   }, []);
 
   // 새 props를 넣고 다시 그린다 (렌더 중에는 ref를 건드리지 않는다)
-  useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile }; draw(); });
+  useEffect(() => { propsRef.current = { battle, colors, faces, highlight, look, onTile, onZoom }; draw(); });
 
   // 키워서 볼 때는 고른 부대나 지금 움직이는 적이 화면 밖에 있지 않게 한다
   const focus = battle.units.find((u) => u.id === highlight.selected && !u.routed);
@@ -1237,10 +1246,6 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile }: P
   return (
     <div className="map-host battle-host">
       <div ref={hostRef} className="battle-canvas" />
-      <div className="battle-zoom">
-        <button aria-label="전장 크게 보기" title="크게 (휠이나 두 손가락으로도 돼요)" onClick={() => camRef.current.by(1.5)}>＋</button>
-        <button aria-label="전장 작게 보기" title="작게" disabled={!zoomed} onClick={() => camRef.current.by(1 / 1.5)}>－</button>
-      </div>
     </div>
   );
 }
