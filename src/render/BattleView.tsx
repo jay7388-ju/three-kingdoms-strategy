@@ -13,6 +13,7 @@ import { SKY_TINT, type SkyId } from './fieldTheme';
 import { SITE_INFO } from '../battle/pitched';
 import { TAP_SLACK, tapTile } from './tapTile';
 import { boatSprite, campSprite, layWorks, loadWorksArt, towerArt } from './worksArt';
+import { OwnTextures } from './ownTextures';
 
 const T = 52; // 칸 크기
 const MAX_ZOOM = 3.2; // 전장 전체가 보이는 크기의 몇 배까지
@@ -644,7 +645,7 @@ function drawTowers(box: Container, b: BattleState, color: string) {
 }
 
 /** 비·눈·안개. 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
-function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step: (dt: number) => void } {
+function makeWeather(sky: SkyId, w: number, h: number, own: OwnTextures): { node: Container; step: (dt: number) => void } {
   const node = new Container();
   node.eventMode = 'none';
   const bits: { g: Graphics | Sprite; vx: number; vy: number }[] = [];
@@ -657,7 +658,7 @@ function makeWeather(sky: SkyId, w: number, h: number): { node: Container; step:
     const g = c.getContext('2d')!, grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     grad.addColorStop(0, 'rgba(240,244,246,.42)'); grad.addColorStop(1, 'rgba(240,244,246,0)');
     g.scale(2, 1); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-    const t = Texture.from(c);
+    const t = own.from(c);
     for (let i = 0; i < 12; i++) { const s = new Sprite(t); s.anchor.set(0.5); s.scale.set(1.5 + Math.random() * 1.2); add(s, 0.12 + Math.random() * 0.2, 0); }
   }
   const mask = new Graphics().rect(0, 0, w, h).fill(0xffffff);
@@ -693,6 +694,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile, cam
     const host = hostRef.current!;
     let destroyed = false;
     const app = new Application();
+    const own = new OwnTextures();
     const tokens = tokensRef.current;
     (async () => {
       await app.init({ resizeTo: host, background: 0x2b2520, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
@@ -702,19 +704,23 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile, cam
       app.stage.addChild(world);
       // 지형은 한 장으로 구워 둔다
       const b0 = propsRef.current.battle;
+      let bake = () => {};
       if (getSettings().units !== 'token') {
         const [pack] = await Promise.all([loadPack(b0), getSettings().units === 'art' ? loadUnitArt(Object.values(propsRef.current.faces ?? {})) : null]);
-        if (destroyed) { app.destroy(true); return; }
+        if (destroyed) return; // 앱은 화면을 닫을 때 이미 지웠다
         await loadWorksArt();
-        if (destroyed) { app.destroy(true); return; }
-        const ground = new Sprite(Texture.from(paintField(b0, propsRef.current.look, T, pack)));
+        if (destroyed) return; // 앱은 화면을 닫을 때 이미 지웠다
+        const ground = new Sprite(own.from(paintField(b0, propsRef.current.look, T, pack)));
         ground.setSize(b0.width * T, b0.height * T);
         world.addChild(ground, drawMarks(b0, true, b0.setpiece ? campSprite(T) : null));
       } else {
-        const terrain = drawTerrain(b0);
-        const baked = RenderTexture.create({ width: b0.width * T, height: b0.height * T, resolution: 2 });
-        app.renderer.render({ container: terrain, target: baked });
-        terrain.destroy({ children: true });
+        const baked = own.add(RenderTexture.create({ width: b0.width * T, height: b0.height * T, resolution: 2 }));
+        bake = () => {
+          const terrain = drawTerrain(b0);
+          app.renderer.render({ container: terrain, target: baked });
+          terrain.destroy({ children: true });
+        };
+        bake();
         world.addChild(new Sprite(baked));
       }
       const works = new Container();
@@ -728,7 +734,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile, cam
         tint.blendMode = 'multiply';
         world.addChild(tint);
       }
-      const weather = makeWeather(sky, b0.width * T, b0.height * T);
+      const weather = makeWeather(sky, b0.width * T, b0.height * T, own);
       const over = new Graphics();
       const ring = new Graphics();
       const units = new Container();
@@ -797,6 +803,9 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile, cam
         place(app.screen.width / 2 - mid('x'), app.screen.height / 2 - mid('y'));
       }
       app.renderer.on('resize', fit);
+      // 휴대폰이 뒤에 둔 게임의 그래픽 메모리를 비웠다가 되살리면, 구워 둔 지형은 저절로 돌아오지 않는다
+      // (resetState: Pixi가 예전 그래픽의 자리를 기억해 이름 하나가 검게 나오는 것을 막는다)
+      app.canvas.addEventListener('webglcontextrestored', () => { app.renderer.resetState(); bake(); draw(); });
       const fingers = new Map<number, { x: number; y: number }>();
       const at = (ev: MouseEvent) => { const r = app.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
       let grab: { x: number; y: number; wx: number; wy: number } | null = null, pinch: { d: number; zoom: number } | null = null;
@@ -936,6 +945,7 @@ export function BattleView({ battle, colors, faces, highlight, look, onTile, cam
       tokens.clear();
       prevRef.current = null;
       if (app.renderer) app.destroy(true, { children: true });
+      own.clear();
     };
   }, []);
 

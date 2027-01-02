@@ -1,6 +1,6 @@
 // 전략 지도 그림 부품: 성 아이콘, 세력 영역(수채 번짐 + 붓 점선 경계), 휘어진 도로, 안개.
 // 그림 파일 없이 코드로 그린다.
-import { Graphics, Texture } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../data/geography';
 import type { City } from '../data/types';
 
@@ -214,8 +214,34 @@ export function territoryCanvases(cities: City[], colorOf: (forceId: string | nu
   return { fill, line, scale: SCALE };
 }
 
+/** 땅만 불투명한 그림으로 바꾼다 (land.png는 땅이 희고 바다가 검은 그림) */
+export function landShape(land: CanvasImageSource): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = WORLD_W; c.height = WORLD_H;
+  const g = c.getContext('2d')!;
+  g.drawImage(land, 0, 0, WORLD_W, WORLD_H);
+  const img = g.getImageData(0, 0, WORLD_W, WORLD_H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i]; d[i] = d[i + 1] = d[i + 2] = 255; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+/**
+ * 그림을 지도 크기로 펴고 바다로 나간 부분을 잘라 낸다.
+ * Pixi 마스크로 자르면 매 프레임 다시 계산하므로(지도에서 가장 무거운 일이었다) 만들 때 한 번만 자른다
+ */
+export function cutToLand(src: HTMLCanvasElement, land: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = WORLD_W; c.height = WORLD_H;
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0, WORLD_W, WORLD_H);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(land, 0, 0);
+  return c;
+}
+
 /** 안개 구름 무늬 (가로로 이어 붙여도 이음매가 안 보이게) */
-export function fogTexture(): Texture {
+export function fogCanvas(): HTMLCanvasElement {
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
@@ -232,7 +258,7 @@ export function fogTexture(): Texture {
       g.fillRect(x + ox - s, y + oy - s, s * 2, s * 2);
     }
   }
-  return Texture.from(c);
+  return c;
 }
 
 /** 화면 가장자리만 보이게 하는 안개 가리개 (가운데는 투명) */

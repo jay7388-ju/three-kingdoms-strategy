@@ -6,7 +6,8 @@ import { cityLevel } from '../game/cityLevel';
 import { viewOrder } from '../game/attackOrder';
 import { isRuler, playerForce, seasonOf, type GameState } from '../game/state';
 import { getSettings, onSettings } from '../audio/sound';
-import { SEASON_TINT, castleSize, drawCastle, AI_TAG_W, directScale, drawOwnGround, drawOwnPlate, drawRipple, drawRoad, edgeMaskCanvas, fogTexture, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
+import { SEASON_TINT, castleSize, drawCastle, AI_TAG_W, directScale, drawOwnGround, drawOwnPlate, drawRipple, drawRoad, edgeMaskCanvas, fogCanvas, landShape, cutToLand, territoryCanvases, makeWeather, stepWeather, type Weather } from './mapArt';
+import { OwnTextures } from './ownTextures';
 import { COAST, ISLANDS, LAKES, MOUNTAINS, REGIONS, RIVERS, STREAMS, WORLD_H, WORLD_W, project } from '../data/geography';
 
 const PAPER = '#efe3c8';
@@ -39,7 +40,7 @@ function rng(seed: number) {
 }
 
 /** 종이 질감: 얼룩과 섬유 무늬를 캔버스로 한 번 그린다 */
-function paperTexture(): Texture {
+function paperCanvas(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = WORLD_W;
   c.height = WORLD_H;
@@ -64,7 +65,7 @@ function paperTexture(): Texture {
   v.addColorStop(1, 'rgba(60,40,20,0.28)');
   g.fillStyle = v;
   g.fillRect(0, 0, WORLD_W, WORLD_H);
-  return Texture.from(c);
+  return c;
 }
 
 /** 땅 모양 다각형 (해안선 + 지도 서쪽 가장자리) */
@@ -72,6 +73,16 @@ function landPolygon(): number[] {
   const pts = COAST.map(([lo, la]) => project(lo, la)).flat();
   pts.push(-50, WORLD_H + 50, -50, -50);
   return pts;
+}
+
+/** 수묵화 지도의 땅 모양 그림 */
+function inkLand(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = WORLD_W; c.height = WORLD_H;
+  const g = c.getContext('2d')!, pts = landPolygon();
+  for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.fill();
+  return c;
 }
 
 /** 이름표 후보 자리 (도시 중심 기준). ax는 글자 가로 기준점 */
@@ -164,11 +175,11 @@ function drawOrders(g: Graphics, state: GameState) {
 }
 
 /** 실제 지형 지도: 고도 데이터로 구운 그림 위에 종이결을 엷게 얹고 강·호수만 그린다 */
-function buildRealTerrain(relief: Texture, water = true): Container {
+function buildRealTerrain(relief: Texture, paperTex: Texture, water = true): Container {
   const terrain = new Container();
   const base = new Sprite(relief);
   base.setSize(WORLD_W, WORLD_H);
-  const paper = new Sprite(paperTexture());
+  const paper = new Sprite(paperTex);
   paper.blendMode = 'multiply';
   paper.alpha = water ? 0.18 : 0.08;
   terrain.addChild(base, paper);
@@ -177,14 +188,14 @@ function buildRealTerrain(relief: Texture, water = true): Container {
   return terrain;
 }
 
-function buildTerrain(): Container {
+function buildTerrain(paperTex: Texture): Container {
   const terrain = new Container();
-  terrain.addChild(new Sprite(paperTexture()));
+  terrain.addChild(new Sprite(paperTex));
 
   // 바다: 땅 바깥을 엷은 먹빛 청록으로
   const sea = new Graphics().rect(-50, -50, WORLD_W + 100, WORLD_H + 100).fill({ color: SEA, alpha: 0.35 });
   // 바다 위에 땅 모양으로 자른 종이를 다시 덮는다
-  const land = new Sprite(paperTexture());
+  const land = new Sprite(paperTex);
   const landMask = new Graphics().poly(landPolygon()).fill(0xffffff);
   land.mask = landMask;
   terrain.addChild(sea, land, landMask);
@@ -282,7 +293,7 @@ function drawWater(terrain: Container, real: boolean) {
 /** 전략 지도. 종이 바탕의 수묵화풍 지형 위에 세력 영역, 도로, 도시를 그린다. */
 export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<{ territory: Container; borders: Container; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics; camera: Container } | null>(null);
+  const layersRef = useRef<{ territory: Container; land: HTMLCanvasElement; own: OwnTextures; roads: Graphics; cities: Container; tint: Graphics; wars: Graphics; camera: Container } | null>(null);
   // 직접 다스리는 성: 확대 정도에 맞춰 크기를 바꾸는 것들과, 퍼져 나가는 금빛 물결
   const directRef = useRef<{ nodes: Container[]; ripples: Graphics[] }>({ nodes: [], ripples: [] });
   const territoryKey = useRef('');
@@ -298,6 +309,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
     const host = hostRef.current!;
     let destroyed = false;
     const app = new Application();
+    const own = new OwnTextures();
     let offSettings = () => {}, remember = () => {};
     (async () => {
       await app.init({ resizeTo: host, background: 0x7d8c86, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
@@ -314,15 +326,20 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
         } catch { relief = null; landTex = null; }
         if (destroyed) return;
       }
+      let bake = () => {};
       if (relief) {
         // 실제 지형은 그림 자체가 2배 해상도라 굽지 않고 그대로 쓴다 (굽으면 흐려진다)
-        camera.addChild(buildRealTerrain(relief, mapMode === 'real'));
+        camera.addChild(buildRealTerrain(relief, own.from(paperCanvas()), mapMode === 'real'));
       } else {
-        const terrainLayer = buildTerrain();
         // 지형은 바뀌지 않으니 한 장의 그림으로 구워 둔다 (번짐 필터를 매 프레임 다시 계산하지 않게)
-        const baked = RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 });
-        app.renderer.render({ container: terrainLayer, target: baked });
-        terrainLayer.destroy({ children: true }); // 구운 그림 밖(종이 바깥)으로 삐져나간 해안선·섬은 저절로 잘린다
+        const baked = own.add(RenderTexture.create({ width: WORLD_W, height: WORLD_H, resolution: 1.5 }));
+        bake = () => {
+          const paper = own.from(paperCanvas()), terrainLayer = buildTerrain(paper);
+          app.renderer.render({ container: terrainLayer, target: baked });
+          terrainLayer.destroy({ children: true }); // 구운 그림 밖(종이 바깥)으로 삐져나간 해안선·섬은 저절로 잘린다
+          paper.destroy(true);
+        };
+        bake();
         camera.addChild(new Sprite(baked));
       }
 
@@ -330,35 +347,25 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       const tint = new Graphics();
       tint.blendMode = 'multiply';
       const territory = new Container();
-      const landMask = () => {
-        if (!landTex) return new Graphics().poly(landPolygon()).fill(0xffffff);
-        const m = new Sprite(landTex);
-        m.setSize(WORLD_W, WORLD_H);
-        return m;
-      };
-      const territoryMask = landMask();
-      territory.mask = territoryMask;
-      const borders = new Container();
-      const bordersMask = landMask();
-      borders.mask = bordersMask;
+      const land = landTex ? landShape(landTex.source.resource as CanvasImageSource) : inkLand();
       const roads = new Graphics();
       const cities = new Container();
       const wars = new Graphics();
-      camera.addChild(tint, territory, territoryMask, borders, bordersMask, roads, wars, cities);
+      camera.addChild(tint, territory, roads, wars, cities);
       territoryKey.current = '';
-      layersRef.current = { territory, borders, roads, cities, tint, wars, camera };
+      layersRef.current = { territory, land, own, roads, cities, tint, wars, camera };
 
       // 화면 가장자리에 천천히 흘러가는 안개 (지도와 함께 움직이지 않고 화면에 붙어 있다)
-      const fog = new TilingSprite({ texture: fogTexture(), width: app.screen.width, height: app.screen.height });
+      const fog = new TilingSprite({ texture: own.from(fogCanvas()), width: app.screen.width, height: app.screen.height });
       fog.alpha = 0.85;
-      const fogMask = new Sprite(Texture.from(edgeMaskCanvas(app.screen.width, app.screen.height)));
+      const fogMask = new Sprite(own.from(edgeMaskCanvas(app.screen.width, app.screen.height)));
       fog.mask = fogMask;
       fog.eventMode = 'none';
       app.stage.addChild(fog, fogMask);
       const fitFog = () => {
         fog.width = app.screen.width; fog.height = app.screen.height;
         const old = fogMask.texture;
-        fogMask.texture = Texture.from(edgeMaskCanvas(app.screen.width, app.screen.height));
+        fogMask.texture = own.from(edgeMaskCanvas(app.screen.width, app.screen.height));
         old.destroy(true);
       };
       // 계절 날씨 (화면 효과 '낮음'이면 안개와 함께 끈다)
@@ -401,9 +408,9 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       };
 
       // 화면이 좁아 지도가 다 보이지 않으면 내 성들이 가운데 오게 시작한다
-      const { cities: all } = propsRef.current.state, own = all.filter((c) => c.forceId === playerForce(propsRef.current.state).id);
-      if (own.length) {
-        const mid = (pick: (c: (typeof own)[number]) => number) => own.reduce((a, c) => a + pick(c), 0) / own.length;
+      const { cities: all } = propsRef.current.state, held = all.filter((c) => c.forceId === playerForce(propsRef.current.state).id);
+      if (held.length) {
+        const mid = (pick: (c: (typeof held)[number]) => number) => held.reduce((a, c) => a + pick(c), 0) / held.length;
         camera.position.set(app.screen.width / 2 - mid((c) => c.x) * fit, app.screen.height / 2 - mid((c) => c.y) * fit);
         clamp();
       }
@@ -430,6 +437,9 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       };
 
       app.renderer.on('resize', () => { clamp(); fitFog(); }); // 창 크기가 바뀌어도 빈 곳이 보이지 않게
+      // 휴대폰이 뒤에 둔 게임의 그래픽 메모리를 비웠다가 되살리면, 구워 둔 지형은 저절로 돌아오지 않는다
+      // (resetState: Pixi가 예전 그래픽의 자리를 기억해 이름 하나가 검게 나오는 것을 막는다)
+      app.canvas.addEventListener('webglcontextrestored', () => { app.renderer.resetState(); bake(); draw(); });
 
       // 드래그로 이동
       app.stage.eventMode = 'static';
@@ -508,6 +518,7 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       layersRef.current = null;
       directRef.current = { nodes: [], ripples: [] };
       if (app.renderer) app.destroy(true, { children: true });
+      own.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapMode]);
@@ -538,18 +549,16 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
       territoryKey.current = key;
       const colorHex = (id: string | null) => state.forces.find((f) => f.id === id)?.color ?? null;
       const { fill, line, scale } = territoryCanvases(state.cities, colorHex);
-      for (const layer of [layers.territory, layers.borders]) layer.removeChildren().forEach((c) => c.destroy({ texture: true, textureSource: true }));
+      layers.territory.removeChildren().forEach((c) => c.destroy({ texture: true, textureSource: true }));
       // 번짐은 캔버스에서 미리 흐린다 (Pixi 필터+캐시는 큰 영역을 네모나게 잘라 먹었다)
       const soft = document.createElement('canvas');
       soft.width = fill.width; soft.height = fill.height;
       const sg = soft.getContext('2d')!;
       sg.filter = `blur(${Math.round(16 / scale)}px)`;
       sg.drawImage(fill, 0, 0);
-      const wash = new Sprite(Texture.from(soft));
-      wash.scale.set(scale);
+      const wash = new Sprite(layers.own.from(cutToLand(soft, layers.land)));
       wash.alpha = getSettings().map !== 'ink' ? 0.2 : 0.26;
-      layers.territory.addChild(wash);
-      layers.borders.addChild(new Sprite(Texture.from(line)));
+      layers.territory.addChild(wash, new Sprite(layers.own.from(cutToLand(line, layers.land))));
     }
 
     // 도로: 살짝 휘어진 붓 점선. 같은 세력 도시끼리는 그 세력색
@@ -592,10 +601,12 @@ export function MapView({ state, selectedCityId, onSelectCity, onEnterCity }: Pr
     // 내 성의 금빛 바닥은 모두 먼저 깐다 (후광이 가까운 내 성의 명패를 덮지 않게)
     for (const c of state.cities) {
       if (c.forceId !== meId) continue;
-      const ground = new Graphics();
+      const ground = new Container();
       ground.position.set(c.x, c.y);
       ground.eventMode = 'none';
-      drawOwnGround(ground, cityLevel(c), !!c.delegated);
+      const glow = new Graphics();
+      drawOwnGround(glow, cityLevel(c), !!c.delegated);
+      ground.addChild(glow);
       layers.cities.addChild(ground);
       if (c.delegated) continue;
       const ripple = new Graphics();
